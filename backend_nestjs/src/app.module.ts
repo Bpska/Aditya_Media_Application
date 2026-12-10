@@ -32,6 +32,16 @@ import { OpportunitiesModule } from './modules/opportunities/opportunities.modul
 import { InsuranceModule } from './modules/insurance/insurance.module';
 import { FinanceModule } from './modules/finance/finance.module';
 
+const hasPinoPretty = (() => {
+  if (process.env.NODE_ENV === 'production') return false;
+  try {
+    require.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration], validate: validateEnv }),
@@ -39,7 +49,7 @@ import { FinanceModule } from './modules/finance/finance.module';
       pinoHttp: {
         level: process.env.LOG_LEVEL ?? 'info',
         genReqId: (req) => (req as { id?: string }).id ?? randomUUID(),
-        transport: process.env.NODE_ENV === 'production' ? undefined : { target: 'pino-pretty' },
+        transport: hasPinoPretty ? { target: 'pino-pretty' } : undefined,
         redact: ['req.headers.authorization', 'req.headers.cookie'],
       },
     }),
