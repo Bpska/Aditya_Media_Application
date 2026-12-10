@@ -1,0 +1,859 @@
+// Aditya Media — PostgreSQL schema (Prisma)
+// Logisaar Technology Pvt Ltd
+// Target: PostgreSQL 18. Run: npx prisma migrate dev
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+enum UserRole {
+  user
+  editor
+  admin
+  superadmin
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+}
+
+enum Language {
+  od
+  en
+  hi
+}
+
+enum ArticleKind {
+  blog
+  post
+}
+
+enum ContentStatus {
+  draft
+  scheduled
+  published
+  archived
+}
+
+enum MediaType {
+  image
+  audio
+  video
+}
+
+enum MediaStatus {
+  pending
+  processing
+  ready
+  failed
+}
+
+enum ReactionType {
+  like
+  love
+  wow
+  sad
+  angry
+}
+
+enum CommentTargetType {
+  article
+  short
+}
+
+enum CorrectionStatus {
+  pending
+  approved
+  rejected
+}
+
+enum NotificationType {
+  news
+  comment
+  follow
+  reward
+  system
+}
+
+// ============================================================
+// USERS & AUTH
+// ============================================================
+model User {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone        String     @unique
+  email        String?    @unique
+  passwordHash String?
+  name         String?
+  avatarUrl    String?
+  languagePref Language   @default(od)
+  darkThemeEnabled Boolean @default(false)
+  nightModeEnabled Boolean @default(false)
+  notificationsEnabled Boolean @default(true)
+  role         UserRole   @default(user)
+  status       UserStatus @default(active)
+  points       Int        @default(0)
+  streakCount  Int        @default(0)
+  lastCheckIn  DateTime?
+  myRasi       String?
+  myVillageId  String?    @db.Uuid
+  referralCode String?    @unique
+  referredById String?    @db.Uuid
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  myVillage      Village?         @relation("UserVillage", fields: [myVillageId], references: [id])
+  referredBy     User?            @relation("Referrals", fields: [referredById], references: [id])
+  referrals      User[]           @relation("Referrals")
+  articles       Article[]        @relation("ArticleAuthor")
+  comments       Comment[]
+  reactions      Reaction[]
+  bookmarks      Bookmark[]
+  follows        Follow[]         @relation("Follower")
+  refreshTokens  RefreshToken[]
+  pollVotes      PollVote[]
+  quizAttempts   QuizAttempt[]
+  pointsLedger   PointsLedger[]
+  rewardRedemptions RewardRedemption[]
+  deviceTokens   DeviceToken[]
+  notifications  Notification[]
+  chatSessions   ChatSession[]
+  corrections    VillageCorrection[]
+  insurancePolicies InsurancePolicy[]
+  subscriptions     UserSubscription[]
+  financeTransactions FinanceTransaction[]
+
+  notificationReads NotificationRead[]
+  castingApplications CastingApplication[]
+  savedOpportunities SavedOpportunity[]
+
+  @@index([status])
+  @@index([role])
+  @@map("users")
+}
+
+model OtpRequest {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone     String
+  codeHash  String
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, consumed])
+  @@map("otp_requests")
+}
+
+model RefreshToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revoked])
+  @@map("refresh_tokens")
+}
+
+// ============================================================
+// CONTENT: CATEGORIES & ARTICLES
+// ============================================================
+model Category {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String   @unique
+  nameOd    String
+  nameEn    String
+  nameHi    String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  articles Article[]
+
+  @@map("categories")
+}
+
+model Article {
+  kind ArticleKind @default(blog)
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String
+  slug         String        @unique
+  summary      String?
+  body         String
+  language     Language      @default(od)
+  status       ContentStatus @default(draft)
+  categoryId   String        @db.Uuid
+  authorId     String?       @db.Uuid
+  coverMediaId String?       @db.Uuid
+  audioMediaId String?       @db.Uuid
+  isBreaking   Boolean       @default(false)
+  viewCount    Int           @default(0)
+  publishedAt  DateTime?
+  scheduledAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  category   Category    @relation(fields: [categoryId], references: [id])
+  author     User?       @relation("ArticleAuthor", fields: [authorId], references: [id])
+  coverMedia MediaAsset? @relation("ArticleCover", fields: [coverMediaId], references: [id])
+  audioMedia MediaAsset? @relation("ArticleAudio", fields: [audioMediaId], references: [id])
+  comments   Comment[]
+  bookmarks  Bookmark[]
+
+  /// Maintained by a DB trigger (see prisma/sql/001_fulltext.sql); do not set from the app.
+  searchVector Unsupported("tsvector")?
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([isBreaking])
+  @@index([searchVector], type: Gin, map: "articles_search_vector_idx")
+  @@map("articles")
+}
+
+// ============================================================
+// JATRA SHORTS (reels) & TROUPES
+// ============================================================
+model Troupe {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  district   String?
+  avatarUrl  String?
+  isVerified Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  shorts  JatraShort[]
+  follows Follow[]     @relation("TroupeFollow")
+
+  @@map("troupes")
+}
+
+model JatraShort {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caption      String?
+  language     Language      @default(od)
+  status       ContentStatus @default(published)
+  troupeId     String?       @db.Uuid
+  videoMediaId String        @db.Uuid
+  likeCount    Int           @default(0)
+  viewCount    Int           @default(0)
+  publishedAt  DateTime?     @default(now())
+  createdAt    DateTime      @default(now())
+  deletedAt    DateTime?
+
+  troupe     Troupe?    @relation(fields: [troupeId], references: [id])
+  videoMedia MediaAsset @relation("ShortVideo", fields: [videoMediaId], references: [id])
+  comments   Comment[]
+  reactions  Reaction[]
+
+  @@index([status, publishedAt])
+  @@map("jatra_shorts")
+}
+
+// ============================================================
+// SOCIAL: COMMENTS / REACTIONS / BOOKMARKS / FOLLOWS
+// ============================================================
+model Comment {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  body       String
+  userId     String            @db.Uuid
+  targetType CommentTargetType
+  articleId  String?           @db.Uuid
+  shortId    String?           @db.Uuid
+  parentId   String?           @db.Uuid
+  isHidden   Boolean           @default(false)
+  createdAt  DateTime          @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article Article?    @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  short   JatraShort? @relation(fields: [shortId], references: [id], onDelete: Cascade)
+  parent  Comment?    @relation("CommentReplies", fields: [parentId], references: [id])
+  replies Comment[]   @relation("CommentReplies")
+
+  @@index([articleId])
+  @@index([shortId])
+  @@map("comments")
+}
+
+model Reaction {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String       @db.Uuid
+  shortId   String       @db.Uuid
+  type      ReactionType @default(like)
+  createdAt DateTime     @default(now())
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  short JatraShort @relation(fields: [shortId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, shortId])
+  @@map("reactions")
+}
+
+model Bookmark {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  articleId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, articleId])
+  @@map("bookmarks")
+}
+
+model Follow {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  troupeId  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user   User   @relation("Follower", fields: [userId], references: [id], onDelete: Cascade)
+  troupe Troupe @relation("TroupeFollow", fields: [troupeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, troupeId])
+  @@map("follows")
+}
+
+// ============================================================
+// ASTROLOGY & PANCHANG
+// ============================================================
+model AstrologyRasi {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rasi        String
+  date        DateTime @db.Date
+  language    Language @default(od)
+  prediction  String
+  luckyNumber String?
+  luckyColor  String?
+  luckyStar   String?
+  createdAt   DateTime @default(now())
+
+  @@unique([rasi, date, language])
+  @@index([date])
+  @@map("astrology_rasi")
+}
+
+model Panchang {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  date      DateTime @unique @db.Date
+  tithi     String?
+  nakshatra String?
+  sunrise   String?
+  sunset    String?
+  festival  String?
+  createdAt DateTime @default(now())
+
+  @@map("panchang")
+}
+
+// ============================================================
+// ODISHA VILLAGE DIRECTORY
+// ============================================================
+model Village {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  pin           String?
+  policeStation String?
+  block         String?
+  district      String
+  state         String   @default("Odisha")
+  latitude      Float?
+  longitude     Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  corrections VillageCorrection[]
+  residents   User[]              @relation("UserVillage")
+
+  /// Maintained by a DB trigger (see prisma/sql/001_fulltext.sql); do not set from the app.
+  searchVector Unsupported("tsvector")?
+
+  @@index([pin])
+  @@index([district])
+  @@index([name])
+  @@index([searchVector], type: Gin, map: "villages_search_vector_idx")
+  @@map("villages")
+}
+
+model VillageCorrection {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  villageId   String           @db.Uuid
+  userId      String?          @db.Uuid
+  field       String
+  suggested   String
+  note        String?
+  status      CorrectionStatus @default(pending)
+  reviewedBy  String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+
+  village Village @relation(fields: [villageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@index([status])
+  @@map("village_corrections")
+}
+
+// ============================================================
+// DAILY ENGAGEMENT: POLLS / QUIZZES / EVENTS / POINTS / REWARDS
+// ============================================================
+model Poll {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  question  String
+  isActive  Boolean   @default(true)
+  closesAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  options PollOption[]
+  votes   PollVote[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id     String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pollId String @db.Uuid
+  label  String
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@map("poll_options")
+}
+
+model PollVote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pollId    String   @db.Uuid
+  optionId  String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+  @@map("poll_votes")
+}
+
+model Quiz {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  question    String
+  options     String[]
+  answerIndex Int
+  points      Int      @default(10)
+  forDate     DateTime @db.Date
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  attempts QuizAttempt[]
+
+  @@index([forDate])
+  @@map("quizzes")
+}
+
+model QuizAttempt {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId    String   @db.Uuid
+  userId    String   @db.Uuid
+  chosen    Int
+  isCorrect Boolean
+  pointsAwarded Int?
+  createdAt DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, userId])
+  @@map("quiz_attempts")
+}
+
+model Event {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String
+  district  String?
+  venue     String?
+  startsAt  DateTime
+  endsAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([startsAt])
+  @@map("events")
+}
+
+model PointsLedger {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  delta     Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("points_ledger")
+}
+
+model Reward {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  description String?
+  costPoints  Int
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  redemptions RewardRedemption[]
+
+  @@map("rewards")
+}
+
+// ============================================================
+// MEDIA ASSETS (images / audio / video+HLS)
+// ============================================================
+model MediaAsset {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type        MediaType
+  status      MediaStatus @default(pending)
+  originalUrl String?
+  cdnUrl      String?
+  hlsUrl      String?
+  posterUrl   String?
+  width       Int?
+  height      Int?
+  durationSec Int?
+  sizeBytes   Int?
+  uploadedBy  String?     @db.Uuid
+  createdAt   DateTime    @default(now())
+
+  image MediaImage?
+  articleCovers Article[]    @relation("ArticleCover")
+  articleAudios Article[]    @relation("ArticleAudio")
+  shortVideos   JatraShort[] @relation("ShortVideo")
+
+  @@index([type, status])
+  @@map("media_assets")
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?          @db.Uuid
+  type      NotificationType @default(system)
+  title     String
+  body      String?
+  data      Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reads NotificationRead[]
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model NotificationRead {
+  notificationId String   @db.Uuid
+  userId         String   @db.Uuid
+  readAt         DateTime @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
+  @@map("notification_reads")
+}
+
+// ============================================================
+// AI CHATBOT
+// ============================================================
+model ChatSession {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?  @db.Uuid
+  language  Language @default(od)
+  createdAt DateTime @default(now())
+
+  user     User?         @relation(fields: [userId], references: [id])
+  messages ChatMessage[]
+
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId String   @db.Uuid
+  role      String // 'user' | 'assistant'
+  content   String
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("chat_messages")
+}
+
+// App-wide key/value settings (languages, legal pages, app text)
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+// ============================================================
+// ADMIN AUDIT LOG (append-only; written by AdminService)
+// ============================================================
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String   @db.Uuid
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entity, entityId])
+  @@index([entity, createdAt])
+  @@map("audit_logs")
+}
+
+model RewardRedemption {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rewardId   String   @db.Uuid
+  userId     String   @db.Uuid
+  pointsPaid Int
+  createdAt  DateTime @default(now())
+
+  reward Reward @relation(fields: [rewardId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([rewardId])
+  @@map("reward_redemptions")
+}
+
+model DeviceToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  token     String   @unique
+  platform  String   @default("android")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+model InsurancePlan {
+  id            String   @id
+  nameEnglish   String
+  nameOdia      String
+  yearlyPremium Int
+  coverAmount   Int
+  description   String
+  isPopular     Boolean  @default(false)
+  isPublished   Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@map("insurance_plans")
+}
+
+model InsurancePolicy {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @db.Uuid
+  planId          String
+  planName        String
+  yearlyPremium   Int
+  coverAmount     Int?
+  policyNumber    String   @unique
+  fullName        String
+  aadhaarLast4    String
+  team            String?
+  artistRole      String?
+  nomineeName     String
+  nomineeRelation String
+  dpdpConsent     Boolean  @default(true)
+  status          String   @default("pending")
+  validUntil      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([planId])
+  @@index([createdAt])
+  @@map("insurance_policies")
+}
+
+model GreetingTemplate {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique
+  label     String
+  greeting  String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("greeting_templates")
+}
+
+model LegalPage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String
+  language  Language @default(en)
+  title     String
+  bodyHtml  String
+  updatedAt DateTime @updatedAt
+
+  @@unique([slug, language])
+  @@map("legal_pages")
+}
+
+enum CastingType {
+  audition
+  casting
+}
+
+enum CastingApplicationStatus {
+  submitted
+  reviewing
+  accepted
+  declined
+}
+
+model CastingOpportunity {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  description String
+  location    String
+  eligibility String
+  type        CastingType
+  imageUrl    String?
+  deadline    DateTime
+  status      ContentStatus @default(draft)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  applications CastingApplication[]
+  saves SavedOpportunity[]
+
+  @@index([status, deadline])
+  @@map("casting_opportunities")
+}
+
+model CastingApplication {
+  id            String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  opportunityId String                    @db.Uuid
+  userId        String                    @db.Uuid
+  statement     String
+  status        CastingApplicationStatus  @default(submitted)
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  opportunity   CastingOpportunity        @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  user          User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([opportunityId, userId])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("casting_applications")
+}
+
+model SavedOpportunity {
+  opportunityId String             @db.Uuid
+  userId        String             @db.Uuid
+  createdAt     DateTime           @default(now())
+  opportunity   CastingOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, userId])
+  @@index([userId])
+  @@map("saved_opportunities")
+}
+
+model MediaImage {
+  assetId     String @id @db.Uuid
+  contentType String
+  bytes       Bytes
+  asset       MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("media_images")
+}
+
+model SubscriptionPlan {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique
+  name         String
+  description  String?
+  priceInr     Int
+  durationDays Int      @default(30)
+  features     String[]
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions UserSubscription[]
+
+  @@index([isActive, sortOrder])
+  @@map("subscription_plans")
+}
+
+model UserSubscription {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @db.Uuid
+  planId     String   @db.Uuid
+  status     String   @default("active")
+  amountInr  Int
+  paymentRef String?
+  startedAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([userId, status])
+  @@index([planId])
+  @@map("user_subscriptions")
+}
+
+model FinanceTransaction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?  @db.Uuid
+  type      String
+  amountInr Int
+  status    String   @default("completed")
+  reference String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([type, createdAt])
+  @@map("finance_transactions")
+}

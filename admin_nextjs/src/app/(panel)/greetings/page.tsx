@@ -1,0 +1,185 @@
+'use client';
+import { useState } from 'react';
+import { Pencil, Plus, Sparkle, Trash2, X } from 'lucide-react';
+import { PageHeader, Card, Status, td } from '@/components/ui';
+import Pager from '@/components/Pager';
+import {
+  Field, Notice, engInput, engBtnPrimary, engBtnGhost, stickyTh, TableSkeleton, EmptyState, IconAction,
+} from '@/components/engagement';
+import { useList } from '@/lib/useList';
+import { api } from '@/lib/client';
+
+type GreetingRow = {
+  id: string;
+  key: string;
+  label: string;
+  greeting: string;
+  isActive: boolean;
+  sortOrder: number;
+};
+
+export default function GreetingsPage() {
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useList<GreetingRow>('admin/greetings', { page });
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const [label, setLabel] = useState('');
+  const [greeting, setGreeting] = useState('');
+  const [sortOrder, setSortOrder] = useState(0);
+  const [isActive, setIsActive] = useState(true);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  function resetForm() {
+    setEditingId(null);
+    setKey('');
+    setLabel('');
+    setGreeting('');
+    setSortOrder(0);
+    setIsActive(true);
+    setErr('');
+  }
+
+  function startEdit(g: GreetingRow) {
+    setEditingId(g.id);
+    setKey(g.key);
+    setLabel(g.label);
+    setGreeting(g.greeting);
+    setSortOrder(g.sortOrder);
+    setIsActive(g.isActive);
+    setErr('');
+    setOk('');
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setErr('');
+    setOk('');
+    setBusy(true);
+    try {
+      const payload = {
+        key: key.trim().toLowerCase(),
+        label: label.trim(),
+        greeting: greeting.trim(),
+        sortOrder: Number(sortOrder) || 0,
+        isActive,
+      };
+      if (editingId) {
+        await api(`admin/greetings/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        setOk('Template updated.');
+      } else {
+        await api('admin/greetings', { method: 'POST', body: JSON.stringify(payload) });
+        setOk('Template created.');
+      }
+      resetForm();
+      reload();
+    } catch (ex) {
+      setErr((ex as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function del(g: GreetingRow) {
+    if (!confirm(`Delete greeting template "${g.label}"?`)) return;
+    setErr('');
+    setOk('');
+    try {
+      await api(`admin/greetings/${g.id}`, { method: 'DELETE' });
+      if (editingId === g.id) resetForm();
+      setOk('Template deleted.');
+      reload();
+    } catch (ex) {
+      setErr((ex as Error).message);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Greeting Templates" sub="Festival greeting card templates shown in the mobile app's card generator." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="h-fit p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit template' : 'New template'}</h2>
+            {editingId && (
+              <button type="button" onClick={resetForm} className={engBtnGhost}>
+                <X className="h-4 w-4" /> Cancel
+              </button>
+            )}
+          </div>
+          <form onSubmit={save} className="space-y-4">
+            <Field label="Template key" hint="Short unique identifier, e.g. rath, durga, nuakhai.">
+              <input className={engInput} value={key} onChange={(e) => setKey(e.target.value)} maxLength={40} placeholder="rath" required />
+            </Field>
+            <Field label="Festival tab label">
+              <input className={engInput} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="ରଥ ଯାତ୍ରା" required />
+            </Field>
+            <Field label="Greeting text" hint="Use {name} where the user's name should appear.">
+              <textarea rows={2} className={engInput} value={greeting} onChange={(e) => setGreeting(e.target.value)} maxLength={200} placeholder="ରଥଯାତ୍ରାର ଶୁଭକାମନା — {name}" required />
+            </Field>
+            <Field label="Display order">
+              <input type="number" min={0} className={engInput} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
+            </Field>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4 accent-amber" />
+              Active in mobile app
+            </label>
+            {err && <Notice kind="error">{err}</Notice>}
+            {ok && <Notice kind="ok">{ok}</Notice>}
+            <button disabled={busy} className={`w-full ${engBtnPrimary}`}>
+              <Plus className="h-4 w-4" />
+              {busy ? 'Saving…' : editingId ? 'Save changes' : 'Create template'}
+            </button>
+          </form>
+        </Card>
+
+        <Card className="overflow-x-auto lg:col-span-2">
+          {error ? (
+            <div className="p-5"><Notice kind="error">{error}</Notice></div>
+          ) : loading && !data ? (
+            <table className="w-full">
+              <thead><tr><th className={stickyTh}>Order</th><th className={stickyTh}>Festival</th><th className={stickyTh}>Greeting</th><th className={stickyTh}>Status</th><th className={`${stickyTh} text-right`}>Actions</th></tr></thead>
+              <tbody><TableSkeleton cols={5} /></tbody>
+            </table>
+          ) : !data?.items.length ? (
+            <EmptyState icon={<Sparkle className="h-6 w-6" />} title="No custom templates yet" hint="Add a template and set it active to show it in the mobile app." />
+          ) : (
+            <table className="w-full min-w-[600px]">
+              <thead>
+                <tr>
+                  <th className={stickyTh}>Order</th>
+                  <th className={stickyTh}>Festival</th>
+                  <th className={stickyTh}>Greeting</th>
+                  <th className={stickyTh}>Status</th>
+                  <th className={`${stickyTh} text-right`}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((g) => (
+                  <tr key={g.id} className="border-t border-line hover:bg-subtle/40">
+                    <td className={`${td} tabular-nums text-muted`}>{g.sortOrder}</td>
+                    <td className={td}>
+                      <div className="font-medium text-ink">{g.label}</div>
+                      <div className="font-mono text-xs text-placeholder">{g.key}</div>
+                    </td>
+                    <td className={`${td} max-w-[260px] truncate`}>{g.greeting}</td>
+                    <td className={td}><Status value={g.isActive ? 'active' : 'inactive'} /></td>
+                    <td className={`${td} text-right`}>
+                      <div className="inline-flex items-center gap-1">
+                        <IconAction label="Edit template" onClick={() => startEdit(g)}><Pencil className="h-4 w-4" /></IconAction>
+                        <IconAction label="Delete template" tone="danger" onClick={() => del(g)}><Trash2 className="h-4 w-4" /></IconAction>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {data && <Pager page={page} limit={data.limit} total={data.total} onPage={setPage} />}
+        </Card>
+      </div>
+    </>
+  );
+}

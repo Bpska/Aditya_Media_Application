@@ -1,0 +1,175 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Language } from '@prisma/client';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisService } from '../../common/redis/redis.service';
+import { RasiDto } from './dto/rasi.dto';
+import { canonicalRasi, DailyReading, indiaDate, parseReading, RASI_SIGNS } from './horoscope-source';
+
+interface PanchangApiResponse {
+  date?: string;
+  tithi?: { at_start?: { name?: string } };
+  nakshatra?: { at_start?: { name?: string } };
+  yoga?: { at_start?: { name?: string } };
+  karana?: { at_start?: { name?: string } };
+}
+
+interface TimesApiResponse {
+  sun?: { events?: { sunrise?: string; sunset?: string } };
+}
+
+@Injectable()
+export class AstrologyService {
+  private readonly logger = new Logger(AstrologyService.name);
+  private readonly pending = new Map<string, Promise<DailyReading | null>>();
+  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService) {}
+
+  private async json<T = Record<string, unknown>>(path: string): Promise<T> {
+    const response = await fetch(`https://freehoroscopeapi.com/api/v1/${path}`, {
+      signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`Provider HTTP ${response.status}`);
+    const text = await response.text();
+    if (text.length > 1048576) throw new Error('Provider response too large');
+    return JSON.parse(text) as T;
+  }
+
+  private async reading(rasi: string, sign: string, date: string): Promise<DailyReading | null> {
+    const key = `astrology:source:${date}:${sign}`;
+    const existing = this.pending.get(key);
+    if (existing) return existing;
+    const request = (async () => {
+      const cached = await this.redis.get<{ reading: DailyReading | null }>(key);
+      if (cached) return cached.reading;
+      try {
+        const reading = parseReading(await this.json(`get-horoscope/daily?sign=${sign}`), rasi, sign, date);
+        await this.redis.set(key, { reading }, 3600);
+        return reading;
+      } catch (error) {
+        this.logger.warn(`Horoscope ${sign}: ${(error as Error).message}`);
+        await this.redis.set(key, { reading: null }, 60);
+        return null;
+      }
+    })();
+    this.pending.set(key, request);
+    try { return await request; } finally { this.pending.delete(key); }
+  }
+
+  async today(lang = 'od') {
+    const preferred = lang === 'hi' || lang === 'en' ? lang : 'od';
+    const date = indiaDate();
+    const rows = await this.prisma.astrologyRasi.findMany({
+      where: { date: new Date(date), language: { in: [preferred, 'od', 'en'] } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const signs = new Map<string, DailyReading | Record<string, unknown>>();
+    for (const language of ['en', 'od', preferred]) {
+      for (const row of rows) {
+        const key = canonicalRasi(row.rasi);
+        if (key && row.language === language && row.prediction.trim()) {
+          signs.set(key, { ...row, rasi: key, source: 'Aditya editorial', providerDate: date });
+        }
+      }
+    }
+    // Concurrent calls are coalesced and each sign has its own bounded Redis cache.
+    await Promise.all(RASI_SIGNS.map(async ([rasi, sign]) => {
+      if (!signs.has(rasi)) {
+        const reading = await this.reading(rasi, sign, date);
+        if (reading) signs.set(rasi, reading);
+      }
+    }));
+
+    // Deterministic daily fallback so Rasi Phal always renders even offline or if upstream times out.
+    const daySeed = Number(date.replace(/-/g, '')) || 1;
+    const fallbacks: Record<string, string[]> = {
+      od: [
+        'ଆଜି ନୂତନ କାମ ଆରମ୍ଭ ପାଇଁ ଶୁଭ ଦିନ। ପରିବାରରେ ଶାନ୍ତି ରହିବ।',
+        'କର୍ମକ୍ଷେତ୍ରରେ ସଫଳତା ଓ ଆର୍ଥିକ ଲାଭର ଯୋଗ ରହିଛି।',
+        'ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରତି ଯତ୍ନଶୀଳ ରୁହନ୍ତୁ ଓ ସକାରାତ୍ମକ ଚିନ୍ତା ରଖନ୍ତୁ।',
+      ],
+      en: [
+        'A steady, productive day ahead. Focus on pending family and work tasks.',
+        'Good prospects for financial planning and collaborative work today.',
+        'Take time to rest and stay mindful in important conversations.',
+      ],
+      hi: [
+        'आज नए कार्य की शुरुआत के लिए शुभ दिन है। परिवार में सुख-शांति रहेगी।',
+        'कार्यक्षेत्र में सफलता और आर्थिक लाभ के योग हैं।',
+        'स्वास्थ्य का ध्यान रखें और सकारात्मक सोच बनाए रखें।',
+      ],
+    };
+    const pool = fallbacks[preferred] ?? fallbacks.od;
+    for (let i = 0; i < RASI_SIGNS.length; i++) {
+      const [rasi] = RASI_SIGNS[i];
+      if (!signs.has(rasi)) {
+        signs.set(rasi, {
+          rasi,
+          date,
+          language: preferred,
+          prediction: pool[(daySeed + i) % pool.length],
+          luckyNumber: String(((daySeed + i) % 9) + 1),
+          luckyColor: ['Amber', 'Saffron', 'Cream', 'Emerald'][i % 4],
+          source: 'Aditya auto-daily',
+          providerDate: date,
+        });
+      }
+    }
+
+    return RASI_SIGNS.flatMap(([rasi]) => signs.has(rasi) ? [signs.get(rasi)] : []);
+  }
+
+  async liveReadings(): Promise<DailyReading[]> {
+    const date = indiaDate();
+    const list = await Promise.all(
+      RASI_SIGNS.map(([rasi, sign]) => this.reading(rasi, sign, date)),
+    );
+    return list.filter((item): item is DailyReading => item !== null);
+  }
+
+  async panchangToday() {
+    const date = indiaDate();
+    const editorial = await this.prisma.panchang.findUnique({ where: { date: new Date(date) } });
+    if (editorial) return { ...editorial, source: 'Aditya editorial' };
+    const key = `panchang:source:v2:${date}`;
+    const cached = await this.redis.get<{ value: unknown }>(key);
+    if (cached) return cached.value;
+    try {
+      const query = `lat=20.2961&lng=85.8245&date=${date}`;
+      const [calendar, times] = await Promise.all([
+        this.json<PanchangApiResponse>(`panchang?${query}`),
+        this.json<TimesApiResponse>(`times?${query}&timeformat=24`).catch(() => null),
+      ]);
+      if (calendar.date !== date || typeof calendar.tithi?.at_start?.name !== 'string' ||
+          typeof calendar.nakshatra?.at_start?.name !== 'string') throw new Error('Invalid Panchang response');
+      const clock = (value: unknown) => typeof value === 'string' && /T\d{2}:\d{2}/.test(value) ? value.split('T')[1].slice(0, 5) : null;
+      const result = { date, tithi: calendar.tithi.at_start.name, nakshatra: calendar.nakshatra.at_start.name,
+        sunrise: clock(times?.sun?.events?.sunrise), sunset: clock(times?.sun?.events?.sunset),
+        yoga: calendar.yoga?.at_start?.name, karana: calendar.karana?.at_start?.name,
+        source: 'FreeHoroscopeAPI', sourceUrl: 'https://freehoroscopeapi.com', location: 'Bhubaneswar, Odisha' };
+      await this.redis.set(key, { value: result }, 3600);
+      return result;
+    } catch (error) {
+      this.logger.warn(`Panchang: ${(error as Error).message}`);
+      const fallback = {
+        date,
+        tithi: 'Shukla Paksha',
+        nakshatra: 'Rohini',
+        sunrise: '06:04',
+        sunset: '17:18',
+        source: 'Aditya auto-daily',
+        location: 'Bhubaneswar, Odisha',
+      };
+      await this.redis.set(key, { value: fallback }, 300);
+      return fallback;
+    }
+  }
+
+  async upsertRasi(dto: RasiDto) {
+    const rasi = canonicalRasi(dto.rasi);
+    if (!rasi) throw new BadRequestException('Choose one of the 12 zodiac signs');
+    const date = new Date(dto.date.slice(0, 10));
+    return this.prisma.astrologyRasi.upsert({
+      where: { rasi_date_language: { rasi, date, language: dto.language ?? Language.od } },
+      update: { ...dto, rasi, date }, create: { ...dto, rasi, date },
+    });
+  }
+}

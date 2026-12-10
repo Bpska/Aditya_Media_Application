@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Search Header -->
+    <header class="sticky top-0 z-30 flex items-center gap-gutter-sm bg-surface px-page-margin py-gutter-sm border-b border-outline">
+      <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <div class="relative flex flex-1 items-center">
+        <span class="material-symbols-outlined pointer-events-none absolute left-3 text-[18px] text-on-surface-variant" aria-hidden="true">search</span>
+        <input id="search-input" type="search" placeholder="Search auditions, blogs, shows..." aria-label="Search Aditya Media" class="w-full rounded-full border border-outline bg-surface-card py-2 pl-9 pr-4 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-sun-amber focus:ring-0">
+      </div>
+    </header>
+
+    <!-- Main Search Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg pb-12">
+
+      <!-- Popular Topics -->
+      <section aria-labelledby="trending-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="trending-heading" class="px-1 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          POPULAR SEARCHES
+        </h2>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button type="button" data-q="Audition" class="quick-q rounded-full bg-surface-card px-gutter-md py-1.5 font-label text-label-sm text-on-surface hover:bg-surface-variant">
+            <span data-design-text-token="label-sm">Lead Actor Audition</span>
+          </button>
+          <button type="button" data-q="Kalinga" class="quick-q rounded-full bg-surface-card px-gutter-md py-1.5 font-label text-label-sm text-on-surface hover:bg-surface-variant">
+            <span data-design-text-token="label-sm">Kalinga Gananatya</span>
+          </button>
+          <button type="button" data-q="Bima" class="quick-q rounded-full bg-surface-card px-gutter-md py-1.5 font-label text-label-sm text-on-surface hover:bg-surface-variant">
+            <span data-design-text-token="label-sm">Kalyan Bima</span>
+          </button>
+          <button type="button" data-q="Simha" class="quick-q rounded-full bg-surface-card px-gutter-md py-1.5 font-label text-label-sm text-on-surface hover:bg-surface-variant">
+            <span data-design-text-token="label-sm">Simha Rasi Phal</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Results List -->
+      <section aria-labelledby="results-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="results-heading" class="px-1 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          SUGGESTED FOR YOU
+        </h2>
+
+        <div id="search-results" class="divide-y divide-outline rounded-xl bg-surface-card">
+          <a href="#audition" data-text="lead actor audition 2026 upcoming feature film" class="search-row flex items-center justify-between px-gutter-lg py-gutter-md">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Lead Actor Audition 2026</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Acting Opportunities · Dec 15</span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#shorts" data-text="kalinga gananatya aakhira luha jatra shorts" class="search-row flex items-center justify-between px-gutter-lg py-gutter-md">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kalinga Gananatya — Stage Climax</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Jatra Shorts · 12.4K views</span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#insurance" data-text="kalyan bima insurance benefit policy" class="search-row flex items-center justify-between px-gutter-lg py-gutter-md">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kalyan Bima Insurance</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Up to ₹10,00,000 artist cover</span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#rasi" data-text="simha leo daily horoscope rasi phal" class="search-row flex items-center justify-between px-gutter-lg py-gutter-md">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Simha (Leo) Daily Horoscope</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Rasi Phal · Panchang</span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+
+        <!-- Clean Empty State -->
+        <div id="search-empty" class="hidden flex-col items-center gap-gutter-md rounded-xl bg-surface-card px-gutter-xl py-10 text-center">
+          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-variant text-logo-brown">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">search_off</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">No matching results</h3>
+            <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Try searching for an audition, troupe, or Rasi sign.
+            </p>
+          </div>
+          <button id="search-clear-btn" type="button" class="rounded-full bg-sun-amber px-gutter-lg py-2 font-label text-label-sm text-on-sun-amber hover:opacity-95 active:scale-95">
+            <span data-design-text-token="label-sm">Clear Search</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

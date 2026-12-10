@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Contextual Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-surface px-page-margin py-gutter-sm border-b border-outline">
+      <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">
+        Notifications
+      </h1>
+
+      <button id="mark-read-btn" type="button" class="font-label text-label-sm text-crimson-accent hover:underline">
+        <span data-design-text-token="label-sm">Mark all read</span>
+      </button>
+    </header>
+
+    <!-- Main Notifications Feed -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg pb-12">
+
+      <!-- Today -->
+      <section aria-labelledby="today-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="today-heading" class="px-1 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          TODAY
+        </h2>
+
+        <div class="divide-y divide-outline rounded-xl bg-surface-card">
+          <div class="notif-row flex items-center gap-gutter-md px-gutter-lg py-gutter-md">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-sun-amber">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+            </div>
+            <div class="flex flex-1 flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Lead Actor Audition Update</span>
+              <span class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                Cuttack screening dates for Dec 15 are now confirmed.
+              </span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">2h ago</span>
+            </div>
+            <span class="unread-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-crimson-accent" aria-label="Unread"></span>
+          </div>
+
+          <div class="notif-row flex items-center gap-gutter-md px-gutter-lg py-gutter-md">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-success">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+            </div>
+            <div class="flex flex-1 flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Kalyan Bima Review</span>
+              <span class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                Your artist ID verification is in progress for policy AM-JKB-2026-0418.
+              </span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">5h ago</span>
+            </div>
+            <span class="unread-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-crimson-accent" aria-label="Unread"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Earlier -->
+      <section aria-labelledby="earlier-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="earlier-heading" class="px-1 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          EARLIER
+        </h2>
+
+        <div class="divide-y divide-outline rounded-xl bg-surface-card">
+          <div class="flex items-start gap-gutter-md px-gutter-lg py-gutter-md">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-logo-brown">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wb_sunny</span>
+            </div>
+            <div class="flex flex-1 flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Simha Rasi Phal Ready</span>
+              <span class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                Check your daily career and lucky number outlook.
+              </span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Yesterday</span>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-gutter-md px-gutter-lg py-gutter-md">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-crimson-accent">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_display</span>
+            </div>
+            <div class="flex flex-1 flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">New Jatra Short</span>
+              <span class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                Kalinga Gananatya posted Aakhira Luha — Stage Climax.
+              </span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Nov 30</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

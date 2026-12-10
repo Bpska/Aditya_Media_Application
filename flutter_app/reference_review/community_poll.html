@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community Poll — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Contextual Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-surface px-page-margin py-gutter-sm border-b border-outline">
+      <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">
+        Community Poll
+      </h1>
+
+      <button type="button" aria-label="Share poll" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">share</span>
+      </button>
+    </header>
+
+    <!-- Main Poll Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg pb-12">
+
+      <!-- Active Weekly Poll -->
+      <section aria-labelledby="active-poll-heading" class="flex flex-col gap-gutter-lg rounded-xl bg-surface-card p-gutter-xl">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm uppercase tracking-wider text-crimson-accent" data-design-text-token="label-sm">
+            Weekly Topic
+          </span>
+          <span id="poll-votes" class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+            1,428 votes
+          </span>
+        </div>
+
+        <h2 id="active-poll-heading" class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+          Which Jatra play genre do you enjoy watching most this season?
+        </h2>
+
+        <div id="poll-options" class="flex flex-col gap-gutter-sm" role="radiogroup" aria-label="Poll choices">
+          <button type="button" data-pct="46" class="poll-opt relative overflow-hidden rounded-xl border border-outline bg-surface px-gutter-lg py-gutter-md text-left transition-colors duration-state-change">
+            <div class="poll-bar absolute inset-y-0 left-0 w-0 bg-surface-variant transition-all duration-surface-enter" aria-hidden="true"></div>
+            <div class="relative z-10 flex items-center justify-between">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Social &amp; Family Drama</span>
+              <span class="poll-pct hidden font-label text-label-sm text-crimson-accent tabular-nums" data-design-text-token="label-sm">46%</span>
+            </div>
+          </button>
+
+          <button type="button" data-pct="31" class="poll-opt relative overflow-hidden rounded-xl border border-outline bg-surface px-gutter-lg py-gutter-md text-left transition-colors duration-state-change">
+            <div class="poll-bar absolute inset-y-0 left-0 w-0 bg-surface-variant transition-all duration-surface-enter" aria-hidden="true"></div>
+            <div class="relative z-10 flex items-center justify-between">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Mythological Classics</span>
+              <span class="poll-pct hidden font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">31%</span>
+            </div>
+          </button>
+
+          <button type="button" data-pct="23" class="poll-opt relative overflow-hidden rounded-xl border border-outline bg-surface px-gutter-lg py-gutter-md text-left transition-colors duration-state-change">
+            <div class="poll-bar absolute inset-y-0 left-0 w-0 bg-surface-variant transition-all duration-surface-enter" aria-hidden="true"></div>
+            <div class="relative z-10 flex items-center justify-between">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Comedy &amp; Satire</span>
+              <span class="poll-pct hidden font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">23%</span>
+            </div>
+          </button>
+        </div>
+
+        <p id="poll-status" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Tap an option to cast your vote.
+        </p>
+      </section>
+
+      <!-- Previous Poll Results -->
+      <section aria-labelledby="past-poll-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="past-poll-heading" class="px-1 font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          PREVIOUS RESULTS
+        </h2>
+
+        <article class="flex flex-col gap-gutter-sm rounded-xl bg-surface-card p-gutter-lg">
+          <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">
+            Preferred audition city for 2026–27?
+          </h3>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Cuttack · 58%</span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">2,140 votes</span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

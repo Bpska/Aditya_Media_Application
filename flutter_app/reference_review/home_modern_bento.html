@@ -1,0 +1,251 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home (Modern Bento) — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .liquid-glass-dock {
+      background: linear-gradient(180deg, rgba(255, 253, 243, 0.86) 0%, rgba(253, 248, 236, 0.74) 100%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      box-shadow:
+        0 14px 32px -8px rgba(43, 14, 6, 0.24),
+        0 4px 12px -2px rgba(69, 24, 12, 0.12),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+        inset 0 -1px 1px rgba(230, 215, 195, 0.5);
+    }
+    .liquid-glass-pill {
+      background: linear-gradient(180deg, #FFB326 0%, #FE9A00 100%);
+      box-shadow:
+        0 6px 14px -3px rgba(254, 154, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.65);
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Brand Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-surface px-page-margin py-gutter-sm border-b border-outline">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="#home" class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-sun-amber bg-logo-brown">
+          <img src="../assets/design/brand_logo.jpeg" alt="Aditya Media Logo" class="h-full w-full object-cover">
+        </a>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Aditya Media</span>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Good evening, Subham</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button type="button" aria-label="Search" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+        </button>
+
+        <button type="button" aria-label="Notifications" class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
+          <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-crimson-accent" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-md pb-28">
+
+      <!-- Clean Cinematic Hero Card -->
+      <section aria-label="Featured Spotlight" class="relative overflow-hidden rounded-xl bg-deep-maroon">
+        <img src="" alt="Aditya Media cinema stage and camera" class="absolute inset-0 h-full w-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-r from-deep-maroon via-logo-brown/85 to-transparent" aria-hidden="true"></div>
+
+        <div class="relative z-10 flex flex-col items-start gap-gutter-xs p-gutter-lg">
+          <h1 class="font-display text-display-lg-mobile text-on-deep-maroon text-balance" data-design-text-token="display-lg-mobile">
+            Welcome to <span class="text-sun-amber">Aditya Media</span>
+          </h1>
+          <p class="font-body text-body-md text-on-deep-maroon/85 text-pretty" data-design-text-token="body-md">
+            Dream. Act. Achieve.
+          </p>
+
+          <div class="pt-gutter-sm">
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-sun-amber px-5 py-2.5 text-on-sun-amber transition-opacity duration-state-change hover:opacity-95 active:scale-95">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Explore Opportunities</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clean 2-Up Feature Cards + 4-Item Utility Strip -->
+      <section aria-label="Quick Actions" class="flex flex-col gap-gutter-md">
+        <div class="grid grid-cols-2 items-stretch gap-gutter-md">
+          <a href="#acting-opportunities" class="flex h-full flex-col justify-between gap-gutter-md rounded-xl bg-surface-card p-gutter-lg transition-colors duration-state-change hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[26px] text-sun-amber" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Acting Calls</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">3 open auditions</span>
+            </div>
+          </a>
+
+          <a href="#insurance-benefit" class="flex h-full flex-col justify-between gap-gutter-md rounded-xl bg-surface-card p-gutter-lg transition-colors duration-state-change hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[26px] text-crimson-accent" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kalyan Bima</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Up to ₹10L cover</span>
+            </div>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-4 items-stretch gap-gutter-sm">
+          <a href="#news" class="flex h-full flex-col items-center justify-center gap-1.5 rounded-xl bg-surface-card py-gutter-md text-center hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[22px] text-crimson-accent" aria-hidden="true">newspaper</span>
+            <span class="font-label text-label-sm text-on-surface-card" data-design-text-token="label-sm">News</span>
+          </a>
+          <a href="#rasi" class="flex h-full flex-col items-center justify-center gap-1.5 rounded-xl bg-surface-card py-gutter-md text-center hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[22px] text-sun-amber" aria-hidden="true">wb_sunny</span>
+            <span class="font-label text-label-sm text-on-surface-card" data-design-text-token="label-sm">Rasi Phal</span>
+          </a>
+          <a href="#calendar" class="flex h-full flex-col items-center justify-center gap-1.5 rounded-xl bg-surface-card py-gutter-md text-center hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">event</span>
+            <span class="font-label text-label-sm text-on-surface-card" data-design-text-token="label-sm">Calendar</span>
+          </a>
+          <a href="#profile" class="flex h-full flex-col items-center justify-center gap-1.5 rounded-xl bg-surface-card py-gutter-md text-center hover:bg-surface-variant">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">person</span>
+            <span class="font-label text-label-sm text-on-surface-card" data-design-text-token="label-sm">Profile</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Jatra Shorts Spotlight Strip -->
+      <section aria-labelledby="shorts-strip-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="shorts-strip-heading" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+            Jatra Shorts
+          </h2>
+          <a href="#shorts" class="inline-flex items-center gap-1 text-crimson-accent hover:opacity-80">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">See All</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <a href="#reel-1" class="relative aspect-[4/5] overflow-hidden rounded-xl bg-deep-maroon">
+            <img src="" alt="Jatra stage climax reel" class="h-full w-full object-cover">
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-deep-maroon via-deep-maroon/70 to-transparent p-gutter-sm">
+              <div class="flex items-center gap-1 text-sun-amber">
+                <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">12.4K</span>
+              </div>
+            </div>
+          </a>
+
+          <a href="#reel-2" class="relative aspect-[4/5] overflow-hidden rounded-xl bg-deep-maroon">
+            <img src="" alt="Behind the scenes audition reel" class="h-full w-full object-cover">
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-deep-maroon via-deep-maroon/70 to-transparent p-gutter-sm">
+              <div class="flex items-center gap-1 text-sun-amber">
+                <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">8.9K</span>
+              </div>
+            </div>
+          </a>
+
+          <a href="#reel-3" class="relative aspect-[4/5] overflow-hidden rounded-xl bg-deep-maroon">
+            <img src="" alt="Talent hunt stage reel" class="h-full w-full object-cover">
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-deep-maroon via-deep-maroon/70 to-transparent p-gutter-sm">
+              <div class="flex items-center gap-1 text-sun-amber">
+                <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">6.2K</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Latest News Editorial Card -->
+      <section aria-labelledby="latest-news-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 id="latest-news-heading" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+            Latest News
+          </h2>
+          <a href="#all-news" class="inline-flex items-center gap-1 text-crimson-accent hover:opacity-80">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">View All</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+
+        <article class="flex items-center gap-gutter-md rounded-xl bg-surface-card p-gutter-md">
+          <img src="" alt="Aditya Media headquarters building" class="h-20 w-24 shrink-0 rounded-md object-cover">
+          <div class="flex flex-1 flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">
+              Aditya Media Expands
+            </h3>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+              Nov 21, 2026 · 4 min read
+            </span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Floating Liquid Glass Bottom Navbar (4 Tabs: Home, Shorts, Rasi, Services) -->
+    <div class="fixed bottom-3 left-1/2 z-30 w-full max-w-md -translate-x-1/2 px-page-margin">
+      <nav aria-label="Primary Navigation" class="liquid-glass-dock w-full rounded-full border border-surface/70 px-gutter-sm py-gutter-xs">
+        <ul class="grid grid-cols-4 items-center gap-1">
+          <li>
+            <a href="#home" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1">
+              <span class="liquid-glass-pill flex h-8 w-12 items-center justify-center rounded-full text-on-sun-amber">
+                <span class="material-symbols-outlined text-[21px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+              </span>
+              <span class="font-label text-label-sm text-logo-brown" data-design-text-token="label-sm">Home</span>
+            </a>
+          </li>
+          <li>
+            <a href="#shorts" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">smart_display</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Shorts</span>
+            </a>
+          </li>
+          <li>
+            <a href="#rasi" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">wb_sunny</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Rasi</span>
+            </a>
+          </li>
+          <li>
+            <a href="#services" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">grid_view</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Services</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+  </div>
+
+
+</body></html>

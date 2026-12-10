@@ -1,0 +1,73 @@
+Aditya Media integration handoff
+================================
+
+Local setup
+-----------
+
+Use the installed lockfiles and runtime versions from the workspace README. Use dedicated local PostgreSQL and Redis instances. On Windows, setup-db.ps1 applies committed Prisma migrations and seeds development fixtures. For a database that already contains data, point backend_nestjs/.env at that database and run npm run prisma:deploy from backend_nestjs. Seed only disposable development or test databases.
+
+1. In backend_nestjs, configure .env from .env.example, run npm run prisma:generate and npm run prisma:deploy, then npm run start:dev. The default API is http://localhost:5100/api/v1 and Swagger is under /api/v1/docs in development.
+2. In admin_nextjs, copy .env.example to .env.local, set API_BASE_URL=http://localhost:5100/api/v1 and COOKIE_SECURE=false for localhost, then run npm run dev. The default dashboard is http://localhost:3100.
+3. In flutter_app, run flutter pub get and flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5100/api/v1 on the Android emulator. A physical phone can use an accessible development host or ADB reverse and http://127.0.0.1:5100/api/v1. Match LEGAL_BASE_URL to that host if testing public legal links.
+
+Configuration placeholders
+--------------------------
+
+Backend local essentials: DATABASE_URL=postgresql://<user>:<password>@127.0.0.1:5432/<database>, REDIS_HOST=127.0.0.1, REDIS_PORT=6379, REDIS_PASSWORD=<local-secret-if-required>, JWT_ACCESS_SECRET=<random-secret>, JWT_REFRESH_SECRET=<different-random-secret>, SMS_PROVIDER=mock, DEV_DEFAULT_OTP=<six-digit-local-fixture>, CORS_ORIGINS=http://localhost:3100.
+
+For real delivery, SMS_MSG91_AUTH_KEY and SMS_MSG91_TEMPLATE_ID or SMS_TWILIO_SID, SMS_TWILIO_TOKEN and SMS_TWILIO_FROM must be supplied for the chosen SMS provider. FCM_PROJECT_ID, FCM_CLIENT_EMAIL and FCM_PRIVATE_KEY are required for live push, plus a configured handset build and test registration. Upload and video processing need the selected STORAGE_PROVIDER, STORAGE_BUCKET, STORAGE_PUBLIC_URL, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, and the applicable endpoint/region and VIDEO_CDN_PROVIDER settings shown in backend_nestjs/.env.example. A public HTTPS URL for each original standalone Stitch artwork is needed to verify the corresponding image end to end. The supplied HTML links require Google sign-in.
+
+Screen-to-admin matrix
+----------------------
+
+Mobile | Admin / API / records | Publish and access rules | Remaining
+Splash, login, profile | Staff and Users / auth, users / users, OTP, refresh tokens | Public entry and mock OTP tested through the API. Account actions require authentication. | Verify phone session lifecycle, all reminder preferences, public branding beyond Home and account deletion on a handset.
+Home | Settings / engagement/home / app settings and casting opportunities | Superadmin writes four hero fields; public read is allowlisted. The count includes published auditions with a future deadline. App refreshes on foreground and pull. | Configurable action destination, tile order/visibility, featured articles/Shorts and image upload workflow.
+Acting Opportunities | Acting Opportunities / opportunities, admin/opportunities / opportunities, saves, applications and audit logs | Editor and above author and publish. Admin and superadmin review. Public list hides draft, archived and expired calls. Applicant sees personal records and status. | Android submission and status-screen evidence, plus unified search integration. Artwork accepts an HTTPS URL.
+Blogs and article | Articles, Categories, Moderation / articles and social routes / articles, categories, comments, bookmarks | Public detail resolves published slug and legacy UUID. Bookmark writes are authenticated and repeatable. Public comments exclude hidden records. | Full scheduled publishing workflow, preview and durable article reactions.
+Shorts and troupes | Shorts, Troupes / shorts, media and social / shorts, media, troupes and engagement records | Existing authoring, playback and interaction code remains in use. | Run upload-to-ready, HLS, Home removal on unpublish and provider failures against isolated storage/video services.
+Rasi Phal and Panchang | Astrology / astrology / predictions and Panchang | Existing date and language editor and mobile queries. | Structured outlook fields and language fallback validation.
+Services, rewards and referrals | Streaks, Rewards, Users / engagement and referral / points ledger, rewards and redemptions | Existing admin catalog and points controls. Check-in and its ledger award share a transaction, and concurrent redemption cannot oversell stock or overdraw the account. | Redemption idempotency across repeat requests and mobile catalog, history and redemption UI.
+Daily Quiz | Daily Quizzes / admin/quizzes, engagement/quiz / questions, attempts and ledger | Editor and above order and publish questions for the Asia/Kolkata date. Answer keys are withheld until submission. Repeated submissions return the original outcome. | Whole-quiz preview/reporting and automatic resume at last question after reopening.
+Community Polls | Polls / admin/polls, engagement/polls / polls, options and votes | One vote per account; same-option retry returns the original vote. Closed polls show stored totals. | Future activation scheduler and exportable reporting.
+Jatra Calendar | Events / engagement/events/upcoming / events | Existing staff event editor and public upcoming list. | Per-user server reminders, delivery reconciliation and cancellation.
+Greeting Card Studio | Greetings / engagement/greetings / greeting templates | Active rows publish in display order. Sender and message edits remain local to the card. | Per-language publishing and per-template artwork, Android share-sheet evidence.
+Insurance | Insurance / insurance and admin review / plans and policies | Admins edit published plans. A consented application snapshots server-owned name, premium and coverage. Review moves a pending application to active or rejected and the owner sees that state. | Confirmation of the full application and review on Android. Historical policies retain the values they originally stored; legacy coverage amounts may be empty.
+Search, Notifications | Notifications / articles search, notification routes / searchable content, messages and notification reads | Published articles can be searched. Broadcasts have independent read receipts; private messages are owner-scoped. | Unified search, managed suggestions, delivery preview and a live push receipt.
+Village Directory, Support and Legal | Villages, Settings, Legal / villages and legal / village corrections, settings and legal pages | Existing public legal and directory views and admin controls. | Confirm approved corrections update the public directory, connect mobile support settings and verify deletion entry points.
+
+API changes
+-----------
+
+All paths are relative to /api/v1 and retain the project's response envelope.
+
+- GET /engagement/home returns the configured home.heroTitle, home.heroSubtitle, home.heroImageUrl and home.heroActionLabel keys when set, plus openAuditions.
+- GET /opportunities accepts page, limit, type and search. GET /opportunities/:id returns published details, including the deadline for a closed published call. GET /opportunities/mine returns saved rows and applicant statuses. PUT and DELETE /opportunities/:id/save are repeatable. POST /opportunities/:id/applications accepts statement and returns the same application after a retry.
+- GET and POST /admin/opportunities and PATCH /admin/opportunities/:id manage listings. PATCH accepts the complete editable record and a timezone-qualified deadline. GET /admin/opportunities/applications lists applicant records. PATCH /admin/opportunities/applications/:id accepts status and an internal note. GET /admin/opportunities/applications/:id/history returns review history.
+- GET /engagement/quiz/today/questions returns ordered published questions; /engagement/quiz/today retains the first-question response. POST /engagement/quiz/:id/answer accepts chosen and returns the original chosen, isCorrect, correctIndex and earned on repeats. Admin create/edit accept sortOrder and isPublished. Existing question rows keep published status.
+- GET /engagement/polls/results returns up to 20 closed polls with stored counts. The existing vote path returns a previous matching vote on retry, rejects cross-poll options and enforces closure.
+- GET /engagement/greetings returns active templates. GET, PUT and DELETE /articles/:id/bookmark read, create and remove the current account's bookmark. The existing toggle remains available.
+- GET /insurance/plans returns the published tiers and current values. GET /admin/insurance/plans and PUT /admin/insurance/plans/:id manage the three existing tier records. POST /insurance/kyc accepts planId, identity and consent; optional legacy name and pricing fields are accepted for compatibility while server values determine the snapshot.
+- GET /notifications/unread-count and PATCH /notifications/read-all use server state. PATCH /notifications/:id/read also supports broadcasts. Previously device-only bookmarks, casting saves and broadcast receipts have no server backfill.
+
+Verification commands
+---------------------
+
+From backend_nestjs, run npm run build, set ADITYA_TEST_DATABASE_URL to an isolated loopback PostgreSQL maintenance URL with CREATE DATABASE permission, then run node scripts/verify-integration.mjs. Repeat with ADITYA_TEST_UPGRADE=1 for the upgrade from the original migration history. ADITYA_TEST_CHROME can point to a local Chrome executable after the admin production build to also run the browser test. For a disposable booted Android emulator and the default debug APK, set ADITYA_TEST_ANDROID_SERIAL to its emulator serial and ADITYA_TEST_API_PORT=5100. To let the suite boot its own read-only AVD after migration, also set ADITYA_TEST_ANDROID_AVD to the AVD name and use an unused emulator serial. Set ADITYA_TEST_REDIS_PORT/ADITYA_TEST_REDIS_PASSWORD if the local test Redis differs from defaults. The suite starts a temporary NestJS process, checks migration drift and deletes its disposable database. Run npm test -- --runInBand, npm run typecheck and npm run prisma:validate separately.
+
+From admin_nextjs run npm run typecheck and npm run build. The admin lint command currently requires an ESLint dependency/configuration in this project. The backend global lint command reports extensive existing formatting violations. From flutter_app run flutter analyze --no-pub, flutter test --no-pub and flutter build apk --debug --no-pub.
+
+The test accounts use mock SMS. External SMS, production databases and live pushes are outside these local test runs.
+
+
+Verification report
+-------------------
+
+- A new disposable PostgreSQL database applied all eight migrations. An upgrade from the two original migrations preserved a pre-existing user. Prisma reported no schema drift on either path. The migrations install the committed search indexes/triggers and add the missing insurance, greeting and legal records.
+- NestJS TypeScript checks, Prisma validation, the API build and six Jest tests passed. The running HTTP suite verified mock OTP and staff login, role and ownership denial, simultaneous retries, deadline and vote closure enforcement, publication and archive, Home and greeting public reads, article slug and UUID compatibility, bookmark persistence, ordered quiz questions and one ledger award, server-owned insurance snapshots and review, independent broadcast read receipts, one daily check-in award, and reward stock and balance guards under concurrent requests.
+- For the HTTP server-error check, a temporary database trigger failed a Home setting update. The API returned HTTP 500 and the previously published setting stayed readable. The trigger was dropped during the test.
+- The admin TypeScript and production build passed. Flutter analysis and 34 tests passed. Tests with fixtures cover mobile layout, navigation and error handling. The API test uses a live database, a real NestJS instance and mock SMS.
+- Repository-wide lint remains open. The backend emits large numbers of Prettier errors, many for existing source formatting and line endings. The admin lint command cannot find ESLint in its installed dependencies. No production data, real SMS, storage or external push credentials were used.
+
+- Headless Chrome verified staff login and the HTTP-only session, rendered the casting listing and review queue, and published a new audition through the dashboard form. The running public API returned that new record. The smoke test exposed an origin mismatch when Next.js used its internal listener hostname. The proxy now compares the request Origin to the browser-facing Host, using the request protocol.
+- The current Android debug APK built successfully at flutter_app/build/app/outputs/flutter-apk/app-debug.apk. An initial emulator run installed and launched the app, but the emulator's System UI stopped responding before the live Home check could be confirmed. The isolated retry failed when ADB timed out transferring the APK. Live Home refresh on Android remains unverified.

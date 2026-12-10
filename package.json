@@ -1,0 +1,12 @@
+{
+  "name": "aditya-media-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Root workspace runner for Aditya Media backend and admin dashboard",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm --prefix backend_nestjs run start:dev",
+    "dev:admin": "npm --prefix admin_nextjs run dev",
+    "build": "npm --prefix backend_nestjs run build && npm --prefix admin_nextjs run build"
+  }
+}

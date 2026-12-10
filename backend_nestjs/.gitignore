@@ -1,0 +1,20 @@
+# dependencies
+/node_modules
+# build
+/dist
+/build
+# env & secrets
+.env
+.env.local
+*.pem
+# logs
+*.log
+logs
+# prisma
+prisma/*.db
+# os / editor
+.DS_Store
+.idea
+.vscode
+# test
+/coverage

@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: aditya_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aditya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aditya}
+      POSTGRES_DB: ${POSTGRES_DB:-aditya_media}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-aditya} -d ${POSTGRES_DB:-aditya_media}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    container_name: aditya_redis
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:6379:6379'
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend_nestjs
+      dockerfile: Dockerfile
+    container_name: aditya_backend
+    restart: unless-stopped
+    env_file: ./backend_nestjs/.env
+    environment:
+      PORT: 5100
+      DATABASE_URL: postgresql://${POSTGRES_USER:-aditya}:${POSTGRES_PASSWORD:-aditya}@postgres:5432/${POSTGRES_DB:-aditya_media}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - '5100:5100'
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:5100/api/v1/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  admin:
+    build:
+      context: ./admin_nextjs
+      dockerfile: Dockerfile
+    container_name: aditya_admin
+    restart: unless-stopped
+    environment:
+      PORT: 3100
+      API_BASE_URL: http://backend:5100/api/v1
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - '3100:3100'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

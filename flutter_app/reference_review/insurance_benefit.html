@@ -1,0 +1,182 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Insurance Benefit — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Deep Maroon Contextual Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-deep-maroon px-page-margin py-gutter-sm text-on-deep-maroon">
+      <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-deep-maroon transition-colors duration-state-change hover:bg-logo-brown active:scale-95">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-title-md text-on-deep-maroon" data-design-text-token="title-md">
+        Insurance Benefit
+      </h1>
+
+      <button type="button" aria-label="Helpline" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-deep-maroon transition-colors duration-state-change hover:bg-logo-brown active:scale-95">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl pb-12">
+
+      <!-- Clean Maroon Hero -->
+      <section class="bg-deep-maroon px-page-margin py-gutter-lg text-on-deep-maroon">
+        <div class="flex items-center gap-gutter-md">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-logo-brown text-sun-amber">
+            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <h2 class="font-headline text-headline-md text-sun-amber" data-design-text-token="headline-md">
+              Your Safety, Our Priority
+            </h2>
+            <p class="font-body text-body-sm text-on-deep-maroon/85" data-design-text-token="body-sm">
+              Kalyan Bima coverage for registered artists
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coverage & Application Status Card -->
+      <section class="px-page-margin">
+        <article class="flex flex-col gap-gutter-lg rounded-xl border border-outline bg-surface p-gutter-xl">
+          <div class="flex flex-col items-center gap-1 text-center">
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">COVERAGE UP TO</span>
+            <span class="font-display text-display-lg-mobile text-crimson-accent tabular-nums" data-design-text-token="display-lg-mobile">
+              ₹10,00,000
+            </span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              For all verified actors &amp; stage crew
+            </span>
+          </div>
+
+          <div class="flex items-center gap-gutter-md rounded-md bg-surface-card p-gutter-md">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success text-on-success">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Insurance Applied</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Application is under review</span>
+            </div>
+          </div>
+
+          <button id="track-status-btn" type="button" aria-expanded="false" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-sun-amber px-5 py-3 text-on-sun-amber transition-opacity duration-state-change hover:opacity-95 active:scale-95">
+            <span id="track-status-label" class="font-label text-label-lg" data-design-text-token="label-lg">Track Application Status</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </button>
+
+          <!-- Interactive Application Timeline -->
+          <div id="status-timeline" class="hidden flex-col gap-gutter-sm rounded-md bg-surface-card p-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Application Submitted</span>
+              <span class="font-body text-body-sm text-success" data-design-text-token="body-sm">Done</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Artist ID Verification</span>
+              <span class="font-body text-body-sm text-crimson-accent" data-design-text-token="body-sm">In Progress</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Policy Card Issuance</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Pending</span>
+            </div>
+          </div>
+
+          <ul class="flex flex-col gap-gutter-sm border-t border-outline pt-gutter-md">
+            <li class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] text-success" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Financial security for your family</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] text-success" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Cashless medical &amp; stage injury support</span>
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <!-- Clean Plan Options -->
+      <section aria-labelledby="plans-heading" class="flex flex-col gap-gutter-md px-page-margin">
+        <h2 id="plans-heading" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+          Available Plans
+        </h2>
+
+        <div class="flex flex-col gap-gutter-sm" role="radiogroup" aria-label="Insurance Plans">
+          <button type="button" role="radio" aria-checked="false" class="plan-card flex w-full items-center justify-between rounded-xl bg-surface-card p-gutter-lg text-left transition-colors duration-state-change">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Silver Plan</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">₹3,00,000 stage cover</span>
+            </div>
+            <span class="font-headline text-title-md text-logo-brown tabular-nums" data-design-text-token="title-md">₹365/yr</span>
+          </button>
+
+          <button type="button" role="radio" aria-checked="true" class="plan-card flex w-full items-center justify-between rounded-xl border-2 border-sun-amber bg-surface-card p-gutter-lg text-left transition-colors duration-state-change">
+            <div class="flex flex-col gap-0.5">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Gold Plan</span>
+                <span class="font-label text-label-sm text-crimson-accent" data-design-text-token="label-sm">Recommended</span>
+              </div>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">₹6,00,000 family &amp; medical</span>
+            </div>
+            <span class="font-headline text-title-md text-logo-brown tabular-nums" data-design-text-token="title-md">₹750/yr</span>
+          </button>
+
+          <button type="button" role="radio" aria-checked="false" class="plan-card flex w-full items-center justify-between rounded-xl bg-surface-card p-gutter-lg text-left transition-colors duration-state-change">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Platinum Plan</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">₹10,00,000 full protection</span>
+            </div>
+            <span class="font-headline text-title-md text-logo-brown tabular-nums" data-design-text-token="title-md">₹1,200/yr</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Digital Policy Card -->
+      <section aria-labelledby="policy-card-heading" class="px-page-margin">
+        <article class="flex items-center justify-between gap-gutter-md rounded-xl bg-logo-brown p-gutter-lg text-on-logo-brown">
+          <div class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">DIGITAL POLICY</span>
+            <h2 id="policy-card-heading" class="font-title text-title-md text-on-logo-brown tabular-nums" data-design-text-token="title-md">
+              AM-JKB-2026-0418
+            </h2>
+            <span class="font-body text-body-sm text-on-logo-brown/80" data-design-text-token="body-sm">Valid thru Dec 31, 2027</span>
+          </div>
+          <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-surface text-on-surface">
+            <span class="material-symbols-outlined text-[36px]" aria-hidden="true">qr_code_2</span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

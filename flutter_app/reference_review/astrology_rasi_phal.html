@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astrology / Rasi Phal — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .liquid-glass-dock {
+      background: linear-gradient(180deg, rgba(255, 253, 243, 0.84) 0%, rgba(253, 248, 236, 0.72) 100%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      box-shadow:
+        0 14px 32px -8px rgba(43, 14, 6, 0.24),
+        0 4px 12px -2px rgba(69, 24, 12, 0.12),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+        inset 0 -1px 1px rgba(230, 215, 195, 0.5);
+    }
+    .liquid-glass-pill {
+      background: linear-gradient(180deg, #FFB326 0%, #FE9A00 100%);
+      box-shadow:
+        0 6px 14px -3px rgba(254, 154, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.65);
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-surface px-page-margin py-gutter-sm border-b border-outline">
+      <div class="flex flex-col">
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+          Daily Horoscope
+        </h1>
+        <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+          Dec 02, 2026 · Panchang
+        </span>
+      </div>
+
+      <button type="button" aria-label="Share daily horoscope" class="inline-flex items-center gap-1.5 rounded-full bg-success px-gutter-md py-1.5 text-on-success transition-opacity duration-state-change hover:opacity-95">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Share</span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl px-page-margin pt-gutter-lg pb-28">
+
+      <!-- Highlighted "Your Sign" Card -->
+      <section aria-label="Your Zodiac Sign">
+        <article class="flex flex-col gap-gutter-lg rounded-xl bg-logo-brown p-gutter-lg text-on-logo-brown">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-md">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sun-amber text-on-sun-amber">
+                <span id="active-rasi-icon" class="material-symbols-outlined text-[26px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">wb_sunny</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">YOUR SIGN</span>
+                <h2 id="active-rasi-name" class="font-headline text-headline-md text-on-logo-brown" data-design-text-token="headline-md">
+                  Simha (Leo)
+                </h2>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 rounded-full bg-deep-maroon px-gutter-md py-1">
+              <span class="material-symbols-outlined text-[16px] text-sun-amber" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+              <span id="active-rasi-rating" class="font-label text-label-sm text-on-deep-maroon tabular-nums" data-design-text-token="label-sm">4.5</span>
+            </div>
+          </div>
+
+          <!-- Clean 3-Stat Divider Row -->
+          <div class="grid grid-cols-3 divide-x divide-deep-maroon rounded-md bg-deep-maroon/70 py-gutter-sm text-center">
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-on-deep-maroon/75" data-design-text-token="body-sm">Lucky No.</span>
+              <span id="active-rasi-number" class="font-title text-title-md text-sun-amber tabular-nums" data-design-text-token="title-md">9</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-on-deep-maroon/75" data-design-text-token="body-sm">Color</span>
+              <span id="active-rasi-color" class="font-title text-title-md text-sun-amber" data-design-text-token="title-md">Gold</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-on-deep-maroon/75" data-design-text-token="body-sm">Nakshatra</span>
+              <span id="active-rasi-nakshatra" class="font-title text-title-md text-sun-amber" data-design-text-token="title-md">Magha</span>
+            </div>
+          </div>
+
+          <!-- Clean 2x2 Daily Outlook -->
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">Career</span>
+              <span id="active-rasi-career" class="font-body text-body-sm text-on-logo-brown/90" data-design-text-token="body-sm">New creative offers ahead</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">Finance</span>
+              <span id="active-rasi-finance" class="font-body text-body-sm text-on-logo-brown/90" data-design-text-token="body-sm">Steady income growth</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">Love</span>
+              <span id="active-rasi-love" class="font-body text-body-sm text-on-logo-brown/90" data-design-text-token="body-sm">Warm family moments</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-sun-amber" data-design-text-token="label-sm">Health</span>
+              <span id="active-rasi-health" class="font-body text-body-sm text-on-logo-brown/90" data-design-text-token="body-sm">High energy all day</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- All 12 Zodiac Signs -->
+      <section aria-labelledby="all-rasi-heading" class="flex flex-col gap-gutter-md">
+        <h2 id="all-rasi-heading" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+          All 12 Signs
+        </h2>
+
+        <div class="grid grid-cols-3 items-stretch overflow-hidden rounded-xl border border-outline bg-surface-card">
+          <button type="button" data-rasi="mesha" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">local_fire_department</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Mesha</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Aries</span>
+          </button>
+
+          <button type="button" data-rasi="brusha" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">eco</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Brusha</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Taurus</span>
+          </button>
+
+          <button type="button" data-rasi="mithuna" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">air</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Mithuna</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Gemini</span>
+          </button>
+
+          <button type="button" data-rasi="karkata" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">water_drop</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Karkata</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Cancer</span>
+          </button>
+
+          <button type="button" data-rasi="simha" aria-pressed="true" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline bg-surface-variant py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-crimson-accent" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">wb_sunny</span>
+            <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Simha</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Leo</span>
+          </button>
+
+          <button type="button" data-rasi="kanya" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">spa</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kanya</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Virgo</span>
+          </button>
+
+          <button type="button" data-rasi="tula" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">balance</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Tula</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Libra</span>
+          </button>
+
+          <button type="button" data-rasi="bicha" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">nights_stay</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Bicha</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Scorpio</span>
+          </button>
+
+          <button type="button" data-rasi="dhanu" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-b border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">explore</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Dhanu</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Sagittarius</span>
+          </button>
+
+          <button type="button" data-rasi="makara" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">landscape</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Makara</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Capricorn</span>
+          </button>
+
+          <button type="button" data-rasi="kumbha" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 border-r border-outline py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">waves</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kumbha</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Aquarius</span>
+          </button>
+
+          <button type="button" data-rasi="mina" class="rasi-tile flex h-full flex-col items-center justify-center gap-1 py-gutter-md text-center transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px] text-logo-brown" aria-hidden="true">auto_awesome</span>
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Mina</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Pisces</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Liquid Glass Bottom Navbar (Rasi Active) -->
+    <div class="fixed bottom-3 left-1/2 z-30 w-full max-w-md -translate-x-1/2 px-page-margin">
+      <nav aria-label="Primary Navigation" class="liquid-glass-dock w-full rounded-full border border-surface/70 px-gutter-sm py-gutter-xs">
+        <ul class="grid grid-cols-4 items-center gap-1">
+          <li>
+            <a href="#home" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">home</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+            </a>
+          </li>
+          <li>
+            <a href="#shorts" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">smart_display</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Shorts</span>
+            </a>
+          </li>
+          <li>
+            <a href="#rasi" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1">
+              <span class="liquid-glass-pill flex h-8 w-12 items-center justify-center rounded-full text-on-sun-amber">
+                <span class="material-symbols-outlined text-[21px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">wb_sunny</span>
+              </span>
+              <span class="font-label text-label-sm text-logo-brown" data-design-text-token="label-sm">Rasi</span>
+            </a>
+          </li>
+          <li>
+            <a href="#services" class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-on-surface-variant hover:text-on-surface">
+              <span class="flex h-8 w-12 items-center justify-center rounded-full">
+                <span class="material-symbols-outlined text-[21px]" aria-hidden="true">grid_view</span>
+              </span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Services</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+  </div>
+
+  
+
+
+</body></html>

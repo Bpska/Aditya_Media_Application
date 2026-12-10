@@ -1,0 +1,212 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Settings as SettingsIcon, Users, ScrollText, ArrowRight } from 'lucide-react';
+import { PageHeader, Card, Empty, th, td } from '@/components/ui';
+import Pager from '@/components/Pager';
+import { Field, inputCls, btnPrimary, Notice } from '@/components/form';
+import { useList } from '@/lib/useList';
+import { api } from '@/lib/client';
+import { ImagePicker, imagePreviewUrl } from '@/components/ImageLibrary';
+
+const TABS = [
+  { key: 'config', label: 'App config', icon: SettingsIcon },
+  { key: 'staff', label: 'Staff & roles', icon: Users },
+  { key: 'audit', label: 'Audit log', icon: ScrollText },
+] as const;
+type TabKey = (typeof TABS)[number]['key'];
+
+const CONFIG: { key: string; label: string; hint: string; type: 'number' | 'text' | 'bool' }[] = [
+  { key: 'home.heroHeight', label: 'Hero height', hint: '220–440 pixels. Default 290. Controls the banner size on the phone.', type: 'number' },
+  { key: 'home.heroTitle', label: 'Hero title', hint: 'Leave blank for the bundled title.', type: 'text' },
+  { key: 'home.heroSubtitle', label: 'Hero subtitle', hint: 'Leave blank for the bundled subtitle.', type: 'text' },
+  { key: 'home.heroImageUrl', label: 'Hero image', hint: 'Choose a library image, enter a public HTTPS URL, or leave blank for the bundled image.', type: 'text' },
+  { key: 'home.heroActionLabel', label: 'Hero button label', hint: 'This button opens Acting Opportunities.', type: 'text' },
+  { key: 'support.whatsapp', label: 'WhatsApp support', hint: 'Enter a country code and number using digits only.', type: 'text' },
+  { key: 'support.email', label: 'Support email', hint: 'Used when no WhatsApp number is available.', type: 'text' },
+  { key: 'points.checkin', label: 'Daily check-in points', hint: 'Default 5', type: 'number' },
+  { key: 'points.referrer', label: 'Referrer reward', hint: 'Default 50', type: 'number' },
+  { key: 'points.newUser', label: 'New user reward', hint: 'Default 25', type: 'number' },
+  { key: 'app.minVersion', label: 'Minimum app version', hint: 'Older versions are asked to update', type: 'text' },
+  { key: 'app.announcement', label: 'In-app announcement', hint: 'Shown on the app home. Leave empty for none.', type: 'text' },
+  { key: 'app.maintenance', label: 'Maintenance mode', hint: 'Blocks the app with a maintenance screen', type: 'bool' },
+];
+
+function SettingsSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <Card className="p-5">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      {description && <p className="mt-1 text-xs text-muted">{description}</p>}
+      <div className="mt-4 divide-y divide-line">{children}</div>
+    </Card>
+  );
+}
+
+function AppConfig() {
+  const [vals, setVals] = useState<Record<string, unknown>>({});
+  const [msg, setMsg] = useState<Record<string, { k: 'ok' | 'error'; t: string }>>({});
+  useEffect(() => { api<Record<string, unknown>>('admin/settings').then(setVals).catch(() => {}); }, []);
+  async function save(key: string, type: string) {
+    const raw = vals[key];
+    const value = type === 'number' ? Number(raw ?? 0) : type === 'bool' ? !!raw : String(raw ?? '');
+    try { await api(`admin/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }); setMsg((m) => ({ ...m, [key]: { k: 'ok', t: 'Saved' } })); }
+    catch (e) { setMsg((m) => ({ ...m, [key]: { k: 'error', t: (e as Error).message } })); }
+  }
+  const points = CONFIG.filter((c) => c.key.startsWith('points.'));
+  const home = CONFIG.filter((c) => c.key.startsWith('home.'));
+  const app = CONFIG.filter((c) => c.key.startsWith('app.'));
+
+  const heroImages = Array.isArray(vals['home.heroImages'])
+    ? (vals['home.heroImages'] as unknown[]).filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+    : [];
+
+  async function saveSlider(nextList = heroImages) {
+    try {
+      await api('admin/settings/home.heroImages', { method: 'PUT', body: JSON.stringify({ value: nextList }) });
+      setMsg((m) => ({ ...m, 'home.heroImages': { k: 'ok', t: `Saved ${nextList.length} slider image${nextList.length === 1 ? '' : 's'}` } }));
+    } catch (e) {
+      setMsg((m) => ({ ...m, 'home.heroImages': { k: 'error', t: (e as Error).message } }));
+    }
+  }
+
+  function addSliderImage(url: string) {
+    if (!url || heroImages.includes(url) || heroImages.length >= 10) return;
+    const next = [...heroImages, url];
+    setVals((v) => ({ ...v, 'home.heroImages': next }));
+  }
+
+  function moveSliderImage(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= heroImages.length) return;
+    const next = [...heroImages];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setVals((v) => ({ ...v, 'home.heroImages': next }));
+  }
+
+  function removeSliderImage(idx: number) {
+    const next = heroImages.filter((_, i) => i !== idx);
+    setVals((v) => ({ ...v, 'home.heroImages': next }));
+  }
+
+  const row = (c: (typeof CONFIG)[number]) => (
+    <div key={c.key} className="flex items-end gap-4 py-4 first:pt-0 last:pb-0 max-[700px]:flex-col max-[700px]:items-stretch">
+      <div className="flex-1">
+        <Field label={c.label} hint={c.hint}>
+          {c.type === 'bool'
+            ? <input type="checkbox" className="h-4 w-4 accent-amber" checked={!!vals[c.key]} onChange={(e) => setVals({ ...vals, [c.key]: e.target.checked })} />
+            : <input className={inputCls} type={c.type} value={String(vals[c.key] ?? '')} onChange={(e) => setVals({ ...vals, [c.key]: e.target.value })} />}
+        </Field>
+        {c.key === 'home.heroImageUrl' && (
+          <div className="mt-3">
+            <ImagePicker value={typeof vals[c.key] === 'string' ? vals[c.key] as string : null}
+              onChoose={(image) => setVals((values) => ({ ...values, [c.key]: image.cdnUrl }))}
+              onClear={() => setVals((values) => ({ ...values, [c.key]: '' }))} />
+          </div>
+        )}
+      </div>
+      <button className={btnPrimary} onClick={() => save(c.key, c.type)}>Save</button>
+      <div className="w-24">{msg[c.key] && <Notice kind={msg[c.key].k}>{msg[c.key].t}</Notice>}</div>
+    </div>
+  );
+
+  return (
+    <div className="grid grid-cols-2 gap-6 max-[900px]:grid-cols-1">
+      <SettingsSection title="Rewards & points" description="Default point values awarded across the app.">
+        {points.map(row)}
+      </SettingsSection>
+      <SettingsSection title="Mobile Home" description="Saved changes appear when Home reloads on the phone.">
+        {home.map(row)}
+        <div className="py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-ink">Hero Slider Images (Multiple)</p>
+              <p className="text-xs text-muted">Upload or pick multiple images; they slide one by one on the app Home banner (up to 10).</p>
+            </div>
+            <button type="button" className={btnPrimary} onClick={() => saveSlider()}>Save slider</button>
+          </div>
+          {msg['home.heroImages'] && <div className="mt-2"><Notice kind={msg['home.heroImages'].k}>{msg['home.heroImages'].t}</Notice></div>}
+          {heroImages.length > 0 && (
+            <div className="mt-3 grid grid-cols-2 gap-3 max-[600px]:grid-cols-1">
+              {heroImages.map((src, i) => (
+                <div key={`${src}-${i}`} className="flex items-center gap-2 rounded-lg border border-line bg-subtle p-2">
+                  <img src={imagePreviewUrl(src)} alt={`Slide ${i + 1}`} className="h-12 w-16 rounded object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium text-ink">Slide {i + 1}</div>
+                    <div className="truncate text-[11px] text-muted">{src}</div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => moveSliderImage(i, -1)} disabled={i === 0} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move left">↑</button>
+                    <button type="button" onClick={() => moveSliderImage(i, 1)} disabled={i === heroImages.length - 1} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move right">↓</button>
+                    <button type="button" onClick={() => removeSliderImage(i)} className="rounded border border-red-200 px-1.5 py-0.5 text-xs text-red-600" title="Remove">×</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-3">
+            <ImagePicker value={null} onChoose={(image) => addSliderImage(image.cdnUrl)} onClear={() => {}} />
+          </div>
+        </div>
+      </SettingsSection>
+      <SettingsSection title="App behaviour" description="Version gating, announcements and maintenance mode.">
+        {app.map(row)}
+        {CONFIG.filter((c) => c.key.startsWith('support.')).map(row)}
+      </SettingsSection>
+    </div>
+  );
+}
+
+function StaffTab() {
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Staff &amp; role management</h2>
+          <p className="mt-1 text-sm text-muted">
+            Staff invitations, role updates, and access revocation are managed in the dedicated Staff directory.
+          </p>
+        </div>
+        <Link href="/staff" className={`${btnPrimary} inline-flex items-center gap-2`}>
+          Open Staff Management <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+type A = { id: string; actorId: string; action: string; entity: string; entityId: string | null; createdAt: string };
+function AuditTab() {
+  const [page, setPage] = useState(1);
+  const { data, error } = useList<A>('admin/audit', { page, limit: 25 });
+  return (
+    <Card className="overflow-x-auto">
+      {error ? <div className="p-5"><Notice kind="error">{error}</Notice></div> : !data?.items.length ? <Empty text="No actions recorded yet." /> : (
+        <table className="w-full min-w-[640px]"><thead><tr><th className={th}>When</th><th className={th}>Action</th><th className={th}>Item</th><th className={th}>By</th></tr></thead>
+          <tbody>{data.items.map((a) => <tr key={a.id} className="border-b border-line last:border-b-0"><td className={`${td} whitespace-nowrap text-muted`}>{new Date(a.createdAt).toLocaleString('en-IN')}</td><td className={td}>{a.action}</td><td className={`${td} text-xs text-placeholder`}>{a.entity}{a.entityId ? ` · ${a.entityId.slice(0, 8)}` : ''}</td><td className={`${td} text-xs text-placeholder`}>{a.actorId.slice(0, 8)}</td></tr>)}</tbody></table>
+      )}
+      {data && <Pager page={page} limit={data.limit} total={data.total} onPage={setPage} />}
+    </Card>
+  );
+}
+
+export default function Settings() {
+  const [tab, setTab] = useState<TabKey>('config');
+  return (
+    <>
+      <PageHeader title="Settings" sub="Superadmin only" />
+      <div role="tablist" className="mb-6 flex gap-1 border-b border-line">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm ${tab === key ? 'border-amber font-semibold text-amber-text' : 'border-transparent text-muted hover:text-ink'}`}
+          >
+            <Icon className="h-4 w-4" /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'config' && <AppConfig />}
+      {tab === 'staff' && <StaffTab />}
+      {tab === 'audit' && <AuditTab />}
+    </>
+  );
+}

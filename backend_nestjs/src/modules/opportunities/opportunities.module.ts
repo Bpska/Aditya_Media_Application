@@ -1,0 +1,387 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CastingApplicationStatus, CastingType, ContentStatus, Prisma } from '@prisma/client';
+import {
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUrl,
+  MaxLength,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { AdminListDto } from '../admin/dto/admin.dto';
+
+const publicationStates = ['draft', 'published', 'archived'] as const;
+const reviewStates = ['reviewing', 'accepted', 'declined'] as const;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+class OpportunityDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(160) title!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(6000) description!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(160) location!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) eligibility!: string;
+  @IsEnum(CastingType) type!: CastingType;
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(2048)
+  imageUrl?: string | null;
+  @IsDateString({ strict: true }) deadline!: string;
+  @IsIn(publicationStates) status!: (typeof publicationStates)[number];
+}
+
+class OpportunityQuery extends AdminListDto {
+  @IsOptional() @IsEnum(CastingType) type?: CastingType;
+}
+
+class ApplyDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) statement!: string;
+}
+
+class ReviewDto {
+  @IsIn(reviewStates) status!: (typeof reviewStates)[number];
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(1000) note!: string;
+}
+
+class ToggleOpportunityStatusDto {
+  @IsIn(publicationStates) status!: (typeof publicationStates)[number];
+}
+
+@Injectable()
+export class OpportunitiesService {
+  constructor(private readonly db: PrismaService) {}
+
+  private async isAuditionsOpen(): Promise<boolean> {
+    const row = await this.db.appSetting.findUnique({
+      where: { key: 'auditions.open' },
+      select: { value: true },
+    });
+    return row?.value !== false;
+  }
+
+  async list(query: OpportunityQuery, isPublic: boolean) {
+    const { page, limit, type, search, status } = query;
+    if (isPublic && !(await this.isAuditionsOpen())) {
+      return { items: [], total: 0, page, limit, totalPages: 0, auditionsOpen: false };
+    }
+    if (!isPublic && status && !publicationStates.some((state) => state === status)) {
+      throw new BadRequestException('Invalid publication status');
+    }
+    const where: Prisma.CastingOpportunityWhereInput = {
+      type,
+      status: isPublic ? ContentStatus.published : (status as ContentStatus | undefined),
+      deadline: isPublic ? { gt: new Date() } : undefined,
+      OR: search?.trim()
+        ? [
+            { title: { contains: search.trim(), mode: 'insensitive' } },
+            { location: { contains: search.trim(), mode: 'insensitive' } },
+          ]
+        : undefined,
+    };
+    const [items, total] = await this.db.$transaction([
+      this.db.castingOpportunity.findMany({
+        where,
+        orderBy: [{ deadline: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.db.castingOpportunity.count({ where }),
+    ]);
+    return { items, total, page, limit, totalPages: Math.ceil(total / limit), auditionsOpen: true };
+  }
+
+  async detail(id: string) {
+    const row = await this.db.castingOpportunity.findFirst({ where: { id, status: 'published' } });
+    if (!row) throw new NotFoundException('Opportunity not found');
+    return row;
+  }
+
+  async mine(userId: string) {
+    const [saved, applications] = await this.db.$transaction([
+      this.db.savedOpportunity.findMany({
+        where: { userId, opportunity: { status: 'published' } },
+        select: { opportunityId: true, opportunity: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.db.castingApplication.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          status: true,
+          opportunityId: true,
+          opportunity: { select: { title: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+    return { saved, applications };
+  }
+
+  async save(id: string, userId: string) {
+    await this.detail(id);
+    await this.db.savedOpportunity.createMany({
+      data: { opportunityId: id, userId },
+      skipDuplicates: true,
+    });
+    return { saved: true };
+  }
+
+  async unsave(id: string, userId: string) {
+    await this.db.savedOpportunity.deleteMany({ where: { opportunityId: id, userId } });
+    return { saved: false };
+  }
+
+  async apply(id: string, userId: string, statement: string) {
+    if (!(await this.isAuditionsOpen())) {
+      throw new ConflictException('Auditions are currently closed by admin');
+    }
+    return this.db.$transaction(async (tx) => {
+      // Serialize publishes, deadline changes, and concurrent submissions for this opportunity.
+      const [row] = await tx.$queryRaw<{ status: ContentStatus; deadline: Date }[]>`
+        SELECT status, deadline FROM casting_opportunities WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      const key = { opportunityId: id, userId };
+      const current = await tx.castingApplication.findUnique({
+        where: { opportunityId_userId: key },
+      });
+      if (current) return current;
+      if (row?.status !== 'published') throw new NotFoundException('Opportunity not found');
+      if (row.deadline <= new Date()) throw new ConflictException('Applications are closed');
+      return tx.castingApplication.create({ data: { ...key, statement } });
+    });
+  }
+
+  write(actorId: string, dto: OpportunityDto, id?: string) {
+    const deadline = new Date(dto.deadline);
+    if (!/(Z|[+-]\d{2}:\d{2})$/i.test(dto.deadline) || !Number.isFinite(deadline.valueOf())) {
+      throw new BadRequestException('Deadline must include a UTC offset');
+    }
+    const data = { ...dto, imageUrl: dto.imageUrl ?? null, deadline };
+    return this.db.$transaction(async (tx) => {
+      if (
+        id &&
+        !(await tx.castingOpportunity.findUnique({ where: { id }, select: { id: true } }))
+      ) {
+        throw new NotFoundException('Opportunity not found');
+      }
+      const row = id
+        ? await tx.castingOpportunity.update({ where: { id }, data })
+        : await tx.castingOpportunity.create({ data });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: id ? 'update' : 'create',
+          entity: 'casting_opportunity',
+          entityId: row.id,
+          meta: { status: row.status },
+        },
+      });
+      return row;
+    });
+  }
+
+  async setStatus(id: string, actorId: string, status: (typeof publicationStates)[number]) {
+    const existing = await this.db.castingOpportunity.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) throw new NotFoundException('Opportunity not found');
+    return this.db.$transaction(async (tx) => {
+      const row = await tx.castingOpportunity.update({ where: { id }, data: { status } });
+      await tx.auditLog.create({
+        data: { actorId, action: 'status', entity: 'casting_opportunity', entityId: id, meta: { status } },
+      });
+      return row;
+    });
+  }
+
+  async applications({ page, limit, status }: AdminListDto) {
+    if (status && !Object.values(CastingApplicationStatus).some((state) => state === status)) {
+      throw new BadRequestException('Invalid application status');
+    }
+    const where = { status: status as CastingApplicationStatus | undefined };
+    const [items, total] = await this.db.$transaction([
+      this.db.castingApplication.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          status: true,
+          statement: true,
+          createdAt: true,
+          opportunity: { select: { title: true } },
+          user: { select: { name: true, phone: true, id: true } },
+        },
+      }),
+      this.db.castingApplication.count({ where }),
+    ]);
+    return { items, total, page, limit };
+  }
+
+  history(id: string) {
+    return this.db.auditLog.findMany({
+      where: { entity: 'casting_application', entityId: id },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true, meta: true },
+    });
+  }
+
+  review(id: string, actorId: string, dto: ReviewDto) {
+    return this.db.$transaction(async (tx) => {
+      const row = await tx.castingApplication.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (!row) throw new NotFoundException('Application not found');
+      if (row.status === dto.status) return row;
+      if (row.status === 'accepted' || row.status === 'declined')
+        throw new ConflictException('Review is closed');
+      const result = await tx.castingApplication.updateMany({
+        where: { id, status: row.status },
+        data: { status: dto.status },
+      });
+      if (!result.count) throw new ConflictException('Application changed. Refresh and retry.');
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'review',
+          entity: 'casting_application',
+          entityId: id,
+          meta: { previous: row.status, status: dto.status, note: dto.note },
+        },
+      });
+      return { status: dto.status };
+    });
+  }
+}
+
+@ApiTags('opportunities')
+@Controller('opportunities')
+class OpportunitiesController {
+  constructor(private readonly opportunities: OpportunitiesService) {}
+
+  @Public()
+  @Get()
+  list(@Query() query: OpportunityQuery) {
+    return this.opportunities.list(query, true);
+  }
+
+  @ApiBearerAuth()
+  @Get('mine')
+  mine(@CurrentUser('id') userId: string) {
+    return this.opportunities.mine(userId);
+  }
+
+  @Public()
+  @Get(':id')
+  detail(@Param('id', ParseUUIDPipe) id: string) {
+    return this.opportunities.detail(id);
+  }
+
+  @ApiBearerAuth()
+  @Put(':id/save')
+  save(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {
+    return this.opportunities.save(id, userId);
+  }
+
+  @ApiBearerAuth()
+  @Delete(':id/save')
+  unsave(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {
+    return this.opportunities.unsave(id, userId);
+  }
+
+  @ApiBearerAuth()
+  @Post(':id/applications')
+  apply(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: ApplyDto,
+  ) {
+    return this.opportunities.apply(id, userId, body.statement);
+  }
+}
+
+@ApiTags('admin opportunities')
+@ApiBearerAuth()
+@Roles('editor', 'admin', 'superadmin')
+@Controller('admin/opportunities')
+class AdminOpportunitiesController {
+  constructor(private readonly opportunities: OpportunitiesService) {}
+
+  @Get()
+  list(@Query() query: OpportunityQuery) {
+    return this.opportunities.list(query, false);
+  }
+
+  @Post()
+  create(@CurrentUser('id') actorId: string, @Body() dto: OpportunityDto) {
+    return this.opportunities.write(actorId, dto);
+  }
+
+  @Patch(':id')
+  edit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+    @Body() dto: OpportunityDto,
+  ) {
+    return this.opportunities.write(actorId, dto, id);
+  }
+
+  @Patch(':id/status')
+  setStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+    @Body() dto: ToggleOpportunityStatusDto,
+  ) {
+    return this.opportunities.setStatus(id, actorId, dto.status);
+  }
+
+  @Roles('admin', 'superadmin')
+  @Get('applications')
+  applications(@Query() query: AdminListDto) {
+    return this.opportunities.applications(query);
+  }
+
+  @Roles('admin', 'superadmin')
+  @Get('applications/:id/history')
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.opportunities.history(id);
+  }
+
+  @Roles('admin', 'superadmin')
+  @Patch('applications/:id')
+  review(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+    @Body() dto: ReviewDto,
+  ) {
+    return this.opportunities.review(id, actorId, dto);
+  }
+}
+
+@Module({
+  controllers: [OpportunitiesController, AdminOpportunitiesController],
+  providers: [OpportunitiesService],
+})
+export class OpportunitiesModule {}

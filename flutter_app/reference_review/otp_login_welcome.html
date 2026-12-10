@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OTP Login / Welcome — Aditya Media</title>
+  
+  
+  
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="mx-auto flex min-h-[884px] w-full max-w-md flex-col bg-deep-maroon" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Clean Deep Maroon Header -->
+    <header class="flex flex-col items-center gap-gutter-sm px-page-margin pt-gutter-xl pb-gutter-xl text-center text-on-deep-maroon">
+      <div class="h-16 w-16 overflow-hidden rounded-full border-2 border-sun-amber bg-logo-brown">
+        <img src="../assets/design/brand_logo.jpeg" alt="Aditya Media logo" class="h-full w-full object-cover">
+      </div>
+      <span class="font-headline text-headline-md text-sun-amber" data-design-text-token="headline-md">
+        Aditya Media
+      </span>
+    </header>
+
+    <!-- Warm Cream Verification Sheet -->
+    <main class="flex flex-1 flex-col justify-between rounded-t-xl bg-surface px-page-margin pt-gutter-xl pb-gutter-lg text-on-surface">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-1">
+          <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">
+            Verify your number
+          </h1>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">
+              Code sent to +91 98610 42190
+            </span>
+            <button type="button" class="font-label text-label-sm text-crimson-accent hover:underline">
+              <span data-design-text-token="label-sm">Change</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6-Box OTP Input -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div id="otp-grid" class="grid grid-cols-6 gap-gutter-sm">
+            <input type="text" inputmode="numeric" maxlength="1" value="4" aria-label="OTP digit 1" class="otp-input h-12 w-full rounded-md border border-outline bg-surface-card text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+            <input type="text" inputmode="numeric" maxlength="1" value="8" aria-label="OTP digit 2" class="otp-input h-12 w-full rounded-md border border-outline bg-surface-card text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+            <input type="text" inputmode="numeric" maxlength="1" value="2" aria-label="OTP digit 3" class="otp-input h-12 w-full rounded-md border border-outline bg-surface-card text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+            <input type="text" inputmode="numeric" maxlength="1" value aria-label="OTP digit 4" class="otp-input h-12 w-full rounded-md border-2 border-sun-amber bg-surface text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+            <input type="text" inputmode="numeric" maxlength="1" value aria-label="OTP digit 5" class="otp-input h-12 w-full rounded-md border border-outline bg-surface-card text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+            <input type="text" inputmode="numeric" maxlength="1" value aria-label="OTP digit 6" class="otp-input h-12 w-full rounded-md border border-outline bg-surface-card text-center font-headline text-headline-md text-on-surface tabular-nums focus:border-sun-amber focus:ring-0">
+          </div>
+
+          <p id="otp-error" class="hidden font-body text-body-sm text-crimson-accent" role="alert" data-design-text-token="body-sm">
+            Please enter all 6 digits of your verification code.
+          </p>
+
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <span id="resend-timer" class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+              Resend code in 00:45
+            </span>
+            <button id="resend-btn" type="button" class="font-label text-label-sm text-crimson-accent hover:underline">
+              <span data-design-text-token="label-sm">Resend OTP</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Action & Guest Link -->
+        <div class="flex flex-col gap-gutter-md">
+          <button id="verify-btn" type="button" class="inline-flex w-full items-center justify-center rounded-full bg-sun-amber px-5 py-3 text-on-sun-amber transition-opacity duration-state-change hover:opacity-95 active:scale-95">
+            <span id="verify-label" class="font-label text-label-lg" data-design-text-token="label-lg">Verify &amp; Continue</span>
+          </button>
+
+          <a href="#home" class="self-center font-label text-label-lg text-on-surface-variant hover:text-on-surface">
+            <span data-design-text-token="label-lg">Continue as Guest</span>
+          </a>
+        </div>
+      </div>
+
+      <footer class="pt-gutter-xl text-center">
+        <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+          Protected under DPDP Privacy Policy &amp; Terms.
+        </p>
+      </footer>
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

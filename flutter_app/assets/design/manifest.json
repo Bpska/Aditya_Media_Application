@@ -1,0 +1,107 @@
+{
+  "acting_opportunities": [
+    {
+      "asset": "assets/design/acting_opportunities_0.png",
+      "alt": "Lead Actor Audition"
+    },
+    {
+      "asset": "assets/design/acting_opportunities_1.png",
+      "alt": "Supporting Actors Casting Call"
+    },
+    {
+      "asset": "assets/design/acting_opportunities_2.png",
+      "alt": "Fresh Talent Hunt"
+    }
+  ],
+  "article_detail": [
+    {
+      "asset": "assets/design/article_detail_0.png",
+      "alt": "Aditya Media film production soundstage"
+    },
+    {
+      "asset": "assets/design/article_detail_1.png",
+      "alt": "Actors rehearsing scripts on stage"
+    }
+  ],
+  "astrology_rasi_phal": [],
+  "community_poll": [],
+  "daily_jatra_quiz": [],
+  "greeting_card_studio": [
+    {
+      "asset": "assets/design/greeting_card_studio_0.png",
+      "alt": "Aditya Media emblem"
+    }
+  ],
+  "home_modern_bento": [
+    {
+      "asset": "assets/design/home_modern_bento_0.png",
+      "alt": "Aditya Media Logo"
+    },
+    {
+      "asset": "assets/design/home_modern_bento_1.png",
+      "alt": "Aditya Media cinema stage and camera"
+    },
+    {
+      "asset": "assets/design/home_modern_bento_2.png",
+      "alt": "Jatra stage climax reel"
+    },
+    {
+      "asset": "assets/design/home_modern_bento_3.png",
+      "alt": "Behind the scenes audition reel"
+    },
+    {
+      "asset": "assets/design/home_modern_bento_4.png",
+      "alt": "Talent hunt stage reel"
+    },
+    {
+      "asset": "assets/design/home_modern_bento_5.png",
+      "alt": "Aditya Media headquarters building"
+    }
+  ],
+  "insurance_benefit": [],
+  "jatra_event_calendar": [],
+  "notifications": [],
+  "otp_login_welcome": [
+    {
+      "asset": "assets/design/otp_login_welcome_0.png",
+      "alt": "Aditya Media logo"
+    }
+  ],
+  "profile_settings": [
+    {
+      "asset": "assets/design/profile_settings_0.png",
+      "alt": "Subham Mohanty"
+    }
+  ],
+  "search": [],
+  "services_engagement": [
+    {
+      "asset": "assets/design/services_engagement_0.png",
+      "alt": "Profile"
+    }
+  ],
+  "shorts_blogs": [
+    {
+      "asset": "assets/design/shorts_blogs_0.png",
+      "alt": "Kalinga Gananatya Jatra stage performance"
+    },
+    {
+      "asset": "assets/design/shorts_blogs_1.png",
+      "alt": "Aditya Media film production soundstage"
+    },
+    {
+      "asset": "assets/design/shorts_blogs_2.png",
+      "alt": "Actors rehearsing scripts"
+    },
+    {
+      "asset": "assets/design/shorts_blogs_3.png",
+      "alt": "Aditya Media studio building"
+    }
+  ],
+  "splash": [
+    {
+      "asset": "assets/design/splash_0.png",
+      "alt": "Aditya Media emblem"
+    }
+  ]
+}

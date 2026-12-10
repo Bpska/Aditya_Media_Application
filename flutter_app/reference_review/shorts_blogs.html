@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shorts &amp; Blogs — Aditya Media</title>
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+<link rel="stylesheet" href="reference.css"><style>
+@font-face{font-family:Sora;src:url('../assets/fonts/Sora[wght].ttf');font-weight:100 900}
+@font-face{font-family:'Noto Sans';src:url('../assets/fonts/NotoSans[wdth,wght].ttf');font-weight:100 900}
+@font-face{font-family:'Material Symbols Outlined';src:url('../assets/fonts/MaterialSymbolsOutlined.ttf');font-weight:100 700}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-feature-settings:'liga';font-variation-settings:'opsz' 24,'wght' 400,'FILL' 0,'GRAD' 0;}
+</style></head>
+<body class="bg-deep-maroon text-on-deep-maroon antialiased">
+  <div id="pane-root" class="relative mx-auto flex min-h-[884px] w-full max-w-md flex-col justify-between overflow-hidden bg-deep-maroon" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- SHORTS VIEW (Default Active) -->
+    <div id="shorts-pane" class="relative flex flex-1 flex-col justify-between">
+      <!-- Full-Screen Vertical Video Stage -->
+      <img src="" alt="Kalinga Gananatya Jatra stage performance" class="absolute inset-0 h-full w-full object-cover">
+      <div class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-deep-maroon/85 to-transparent" aria-hidden="true"></div>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-deep-maroon via-deep-maroon/80 to-transparent" aria-hidden="true"></div>
+
+      <!-- Top Overlay Bar with Shorts / Blogs Switcher -->
+      <header class="relative z-20 flex items-center justify-between px-page-margin pt-gutter-md">
+        <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-deep-maroon/65 text-on-deep-maroon transition-colors duration-state-change hover:bg-logo-brown active:scale-95">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <!-- Unified Pane Switcher: Shorts | Blogs -->
+        <div class="inline-flex items-center rounded-full bg-deep-maroon/75 p-1 border border-sun-amber/30" role="tablist" aria-label="Media format">
+          <button type="button" role="tab" aria-selected="true" data-pane="shorts" class="pane-tab rounded-full bg-sun-amber px-gutter-lg py-1 font-label text-label-sm text-on-sun-amber">
+            <span data-design-text-token="label-sm">Shorts</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-pane="blogs" class="pane-tab rounded-full px-gutter-lg py-1 font-label text-label-sm text-on-deep-maroon/85 hover:text-on-deep-maroon">
+            <span data-design-text-token="label-sm">Blogs</span>
+          </button>
+        </div>
+
+        <button id="mute-btn" type="button" aria-label="Toggle mute" aria-pressed="false" class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-deep-maroon/65 text-on-deep-maroon transition-colors duration-state-change hover:bg-logo-brown active:scale-95">
+          <span id="mute-icon" class="material-symbols-outlined text-[22px]" aria-hidden="true">volume_up</span>
+        </button>
+      </header>
+
+      <!-- Minimal Center Play/Pause Tap Target -->
+      <div class="relative z-20 flex items-center justify-center py-gutter-xl">
+        <button id="reel-play-btn" type="button" aria-label="Play or pause video" class="inline-flex h-16 w-16 items-center justify-center rounded-full bg-deep-maroon/65 border border-sun-amber/70 text-sun-amber transition-transform duration-state-change active:scale-95">
+          <span id="reel-play-icon" class="material-symbols-outlined text-[34px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+        </button>
+      </div>
+
+      <!-- Bottom Metadata + Right Action Rail -->
+      <div class="relative z-20 flex flex-col gap-gutter-md pb-gutter-sm">
+        <div class="flex items-end justify-between gap-gutter-md px-page-margin">
+          <div class="flex flex-1 flex-col items-start gap-gutter-sm pb-gutter-xs">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <div class="inline-flex items-center gap-1.5">
+                <span class="font-title text-title-md text-on-deep-maroon" data-design-text-token="title-md">Kalinga Gananatya</span>
+                <span class="material-symbols-outlined text-[16px] text-success" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified</span>
+              </div>
+
+              <button id="follow-btn" type="button" aria-pressed="false" class="rounded-full border border-sun-amber px-gutter-md py-0.5 font-label text-label-sm text-sun-amber transition-colors duration-state-change active:scale-95">
+                <span id="follow-label" data-design-text-token="label-sm">Follow</span>
+              </button>
+            </div>
+
+            <h1 class="font-headline text-title-md text-on-deep-maroon" data-design-text-token="title-md">
+              Aakhira Luha — Stage Climax
+            </h1>
+
+            <div class="inline-flex items-center gap-1.5 text-on-deep-maroon/80">
+              <span class="material-symbols-outlined text-[16px] text-sun-amber" aria-hidden="true">music_note</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">
+                Original Stage Audio
+              </span>
+            </div>
+          </div>
+
+          <aside aria-label="Video actions" class="flex flex-col items-center gap-gutter-md">
+            <button id="reel-like-btn" type="button" aria-label="Like video" aria-pressed="false" class="flex flex-col items-center gap-1">
+              <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-deep-maroon/70 text-on-deep-maroon">
+                <span id="reel-like-icon" class="material-symbols-outlined text-[24px]" aria-hidden="true">favorite</span>
+              </span>
+              <span id="reel-like-count" class="font-label text-label-sm text-on-deep-maroon tabular-nums" data-design-text-token="label-sm">12.4K</span>
+            </button>
+
+            <button type="button" aria-label="Comments" class="flex flex-col items-center gap-1">
+              <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-deep-maroon/70 text-on-deep-maroon">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">chat_bubble</span>
+              </span>
+              <span class="font-label text-label-sm text-on-deep-maroon tabular-nums" data-design-text-token="label-sm">386</span>
+            </button>
+
+            <button type="button" aria-label="Share video" class="flex flex-col items-center gap-1">
+              <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-deep-maroon/70 text-on-deep-maroon">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">share</span>
+              </span>
+              <span class="font-label text-label-sm text-on-deep-maroon" data-design-text-token="label-sm">Share</span>
+            </button>
+
+            <button id="reel-save-btn" type="button" aria-label="Save video" aria-pressed="false" class="flex flex-col items-center gap-1">
+              <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-deep-maroon/70 text-on-deep-maroon">
+                <span id="reel-save-icon" class="material-symbols-outlined text-[24px]" aria-hidden="true">bookmark</span>
+              </span>
+              <span class="font-label text-label-sm text-on-deep-maroon" data-design-text-token="label-sm">Save</span>
+            </button>
+          </aside>
+        </div>
+
+        <div class="px-page-margin">
+          <div class="h-1 w-full overflow-hidden rounded-full bg-logo-brown">
+            <div class="h-full w-2/5 rounded-full bg-sun-amber"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOGS VIEW (Same Pane, Toggled via Header Switcher) -->
+    <div id="blogs-pane" class="hidden flex-1 flex-col bg-surface text-on-surface">
+      <!-- Blogs Header with Shorts / Blogs Switcher -->
+      <header class="sticky top-0 z-30 flex items-center justify-between bg-surface px-page-margin py-gutter-sm border-b border-outline">
+        <button type="button" aria-label="Go back" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <div class="inline-flex items-center rounded-full bg-surface-card p-1 border border-outline" role="tablist" aria-label="Media format">
+          <button type="button" role="tab" aria-selected="false" data-pane="shorts" class="pane-tab rounded-full px-gutter-lg py-1 font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+            <span data-design-text-token="label-sm">Shorts</span>
+          </button>
+          <button type="button" role="tab" aria-selected="true" data-pane="blogs" class="pane-tab rounded-full bg-sun-amber px-gutter-lg py-1 font-label text-label-sm text-on-sun-amber">
+            <span data-design-text-token="label-sm">Blogs</span>
+          </button>
+        </div>
+
+        <button type="button" aria-label="Search blogs" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-variant active:scale-95">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+        </button>
+      </header>
+
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-8">
+        <!-- Category Filter Pills -->
+        <div class="grid grid-cols-4 gap-gutter-xs" role="tablist" aria-label="Blog categories">
+          <button type="button" role="tab" aria-selected="true" data-cat="all" class="blog-tab rounded-full bg-crimson-accent py-2 font-label text-label-sm text-on-crimson-accent">
+            <span data-design-text-token="label-sm">All</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-cat="studio" class="blog-tab rounded-full bg-surface-card py-2 font-label text-label-sm text-on-surface">
+            <span data-design-text-token="label-sm">Studio</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-cat="jatra" class="blog-tab rounded-full bg-surface-card py-2 font-label text-label-sm text-on-surface">
+            <span data-design-text-token="label-sm">Jatra</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-cat="artist" class="blog-tab rounded-full bg-surface-card py-2 font-label text-label-sm text-on-surface">
+            <span data-design-text-token="label-sm">Artists</span>
+          </button>
+        </div>
+
+        <!-- Featured Blog Card -->
+        <article data-cat="studio" class="blog-card overflow-hidden rounded-xl bg-surface-card">
+          <img src="" alt="Aditya Media film production soundstage" class="aspect-video w-full object-cover">
+          <div class="flex flex-col gap-1.5 p-gutter-lg">
+            <span class="font-label text-label-sm uppercase tracking-wider text-crimson-accent" data-design-text-token="label-sm">Studio Expansion</span>
+            <h2 class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+              Aditya Media Expands Its Vision Across Regional Cinema
+            </h2>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+              Nov 21, 2026 · 4 min read
+            </span>
+          </div>
+        </article>
+
+        <!-- Blog Feed List -->
+        <div class="flex flex-col gap-gutter-md">
+          <article data-cat="jatra" class="blog-card flex items-center gap-gutter-md rounded-xl bg-surface-card p-gutter-md">
+            <img src="" alt="Actors rehearsing scripts" class="h-20 w-24 shrink-0 rounded-md object-cover">
+            <div class="flex flex-1 flex-col gap-1">
+              <span class="font-label text-label-sm text-crimson-accent" data-design-text-token="label-sm">Jatra</span>
+              <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Inside the Cuttack Script Workshop</h3>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Nov 18, 2026 · 3 min read</span>
+            </div>
+          </article>
+
+          <article data-cat="artist" class="blog-card flex items-center gap-gutter-md rounded-xl bg-surface-card p-gutter-md">
+            <img src="" alt="Aditya Media studio building" class="h-20 w-24 shrink-0 rounded-md object-cover">
+            <div class="flex flex-1 flex-col gap-1">
+              <span class="font-label text-label-sm text-crimson-accent" data-design-text-token="label-sm">Artists</span>
+              <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Kalyan Bima Coverage Guide</h3>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Nov 14, 2026 · 2 min read</span>
+            </div>
+          </article>
+        </div>
+      </main>
+    </div>
+
+    <!-- 4-Tab Overlaid Bottom Nav -->
+    <nav id="bottom-nav" aria-label="Primary Navigation" class="relative z-30 border-t border-logo-brown bg-deep-maroon px-gutter-xs py-gutter-sm">
+      <ul class="grid grid-cols-4 items-center">
+        <li>
+          <a href="#home" class="flex flex-col items-center gap-0.5 text-on-deep-maroon/80 hover:text-on-deep-maroon">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+          </a>
+        </li>
+        <li>
+          <a href="#shorts" aria-current="page" class="flex flex-col items-center gap-0.5 text-sun-amber">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">smart_display</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Shorts</span>
+          </a>
+        </li>
+        <li>
+          <a href="#rasi" class="flex flex-col items-center gap-0.5 text-on-deep-maroon/80 hover:text-on-deep-maroon">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">wb_sunny</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Rasi</span>
+          </a>
+        </li>
+        <li>
+          <a href="#services" class="flex flex-col items-center gap-0.5 text-on-deep-maroon/80 hover:text-on-deep-maroon">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">grid_view</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Services</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  
+
+
+</body></html>
