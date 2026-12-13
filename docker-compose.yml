@@ -90,7 +90,7 @@ services:
       NEXT_PUBLIC_API_URL: https://api.adityamedia.in/api/v1
       NEXT_PUBLIC_SITE_URL: https://adityamedia.in
     ports:
-      - '3000:3000'
+      - '3200:3000'
     depends_on:
       backend:
         condition: service_healthy
