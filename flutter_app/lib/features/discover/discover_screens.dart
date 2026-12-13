@@ -148,43 +148,12 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
       context.push('/login');
       return;
     }
-    final formKey = GlobalKey<FormState>();
-    var statement = '';
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text('Apply for ${row.title}'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            maxLength: 2000,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: 'Tell us about your experience',
-            ),
-            onChanged: (value) => statement = value.trim(),
-            validator: (_) =>
-                statement.isEmpty ? 'Enter an application statement' : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(dialog, statement);
-              }
-            },
-            child: const Text('Submit application'),
-          ),
-        ],
-      ),
+    final submitted = await context.push<bool>(
+      '/opportunities/${row.id}/apply',
+      extra: {'title': row.title, 'location': row.location},
     );
-    if (result != null && mounted) {
-      await _change(row, 'submit', statement: result);
+    if (submitted == true && mounted) {
+      ref.invalidate(_castingMine);
     }
   }
 

@@ -49,7 +49,7 @@ export class MediaController {
   @UseInterceptors(
     FileInterceptor('file', {
       dest: 'uploads/tmp',
-      limits: { fileSize: 100 * 1024 * 1024 },
+      limits: { fileSize: 1024 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         if (!/^video\//i.test(file.mimetype)) {
           return cb(new BadRequestException('Only video files are allowed'), false);
@@ -58,12 +58,13 @@ export class MediaController {
       },
     }),
   )
-  @ApiOperation({ summary: 'Direct video upload (up to 100 MB) with automatic ffmpeg compression' })
+  @ApiOperation({ summary: 'Direct video upload (up to 1 GB) with automatic ffmpeg compression' })
   uploadDirectVideo(
     @CurrentUser('id') userId: string,
     @UploadedFile() file: { originalname: string; mimetype: string; size: number; path: string },
+    @Body('quality') quality?: string,
   ) {
-    return this.media.uploadDirectVideo(userId, file);
+    return this.media.uploadDirectVideo(userId, file, quality);
   }
 
   @Public()

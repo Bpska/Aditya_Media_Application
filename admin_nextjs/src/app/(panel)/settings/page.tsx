@@ -17,14 +17,15 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 const CONFIG: { key: string; label: string; hint: string; type: 'number' | 'text' | 'bool' }[] = [
-  { key: 'home.heroHeight', label: 'Hero height', hint: '220–440 pixels. Default 290. Controls the banner size on the phone.', type: 'number' },
-  { key: 'home.heroTitle', label: 'Hero title', hint: 'Leave blank for the bundled title.', type: 'text' },
-  { key: 'home.heroSubtitle', label: 'Hero subtitle', hint: 'Leave blank for the bundled subtitle.', type: 'text' },
-  { key: 'home.heroImageUrl', label: 'Hero image', hint: 'Choose a library image, enter a public HTTPS URL, or leave blank for the bundled image.', type: 'text' },
+  { key: 'home.heroHeight', label: 'Hero height', hint: '160–240 pixels. Default 186. Controls the banner size on the phone.', type: 'number' },
+  { key: 'home.heroTitle', label: 'Campaign / Hero title (optional)', hint: 'Leave blank to show your marketing banner image cleanly without overlay text.', type: 'text' },
+  { key: 'home.heroSubtitle', label: 'Campaign / Hero subtitle (optional)', hint: 'Leave blank for a clean full-bleed banner.', type: 'text' },
+  { key: 'home.heroImageUrl', label: 'Primary campaign / hero image', hint: 'Upload or pick a marketing banner image. Shown in the app Home hero section.', type: 'text' },
   { key: 'home.heroActionLabel', label: 'Hero button label', hint: 'This button opens Acting Opportunities.', type: 'text' },
   { key: 'support.whatsapp', label: 'WhatsApp support', hint: 'Enter a country code and number using digits only.', type: 'text' },
   { key: 'support.email', label: 'Support email', hint: 'Used when no WhatsApp number is available.', type: 'text' },
-  { key: 'points.checkin', label: 'Daily check-in points', hint: 'Default 5', type: 'number' },
+  { key: 'streak.enabled', label: 'Daily streak feature', hint: 'Turn Daily Streak & auto check-in rewards On or Off for mobile users.', type: 'bool' },
+  { key: 'points.checkin', label: 'Daily check-in points', hint: 'Default 9', type: 'number' },
   { key: 'points.referrer', label: 'Referrer reward', hint: 'Default 50', type: 'number' },
   { key: 'points.newUser', label: 'New user reward', hint: 'Default 25', type: 'number' },
   { key: 'app.minVersion', label: 'Minimum app version', hint: 'Older versions are asked to update', type: 'text' },
@@ -52,7 +53,7 @@ function AppConfig() {
     try { await api(`admin/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }); setMsg((m) => ({ ...m, [key]: { k: 'ok', t: 'Saved' } })); }
     catch (e) { setMsg((m) => ({ ...m, [key]: { k: 'error', t: (e as Error).message } })); }
   }
-  const points = CONFIG.filter((c) => c.key.startsWith('points.'));
+  const points = CONFIG.filter((c) => c.key.startsWith('points.') || c.key === 'streak.enabled');
   const home = CONFIG.filter((c) => c.key.startsWith('home.'));
   const app = CONFIG.filter((c) => c.key.startsWith('app.'));
 
@@ -73,6 +74,7 @@ function AppConfig() {
     if (!url || heroImages.includes(url) || heroImages.length >= 10) return;
     const next = [...heroImages, url];
     setVals((v) => ({ ...v, 'home.heroImages': next }));
+    void saveSlider(next);
   }
 
   function moveSliderImage(idx: number, dir: -1 | 1) {
@@ -81,11 +83,13 @@ function AppConfig() {
     const next = [...heroImages];
     [next[idx], next[target]] = [next[target], next[idx]];
     setVals((v) => ({ ...v, 'home.heroImages': next }));
+    void saveSlider(next);
   }
 
   function removeSliderImage(idx: number) {
     const next = heroImages.filter((_, i) => i !== idx);
     setVals((v) => ({ ...v, 'home.heroImages': next }));
+    void saveSlider(next);
   }
 
   const row = (c: (typeof CONFIG)[number]) => (
@@ -114,13 +118,13 @@ function AppConfig() {
       <SettingsSection title="Rewards & points" description="Default point values awarded across the app.">
         {points.map(row)}
       </SettingsSection>
-      <SettingsSection title="Mobile Home" description="Saved changes appear when Home reloads on the phone.">
+      <SettingsSection title="Marketing Campaign & Mobile Home" description="Upload marketing campaign banners or slider images; saved changes appear live on the app Home hero section.">
         {home.map(row)}
         <div className="py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-medium text-ink">Hero Slider Images (Multiple)</p>
-              <p className="text-xs text-muted">Upload or pick multiple images; they slide one by one on the app Home banner (up to 10).</p>
+              <p className="text-sm font-medium text-ink">Hero Slider Images (5–6 Sliding Banners · {heroImages.length}/10 active)</p>
+              <p className="text-xs text-muted">Upload 5 to 6 campaign banners (up to 10 supported). Adding, reordering, or removing auto-saves immediately and slides one by one on the app Home screen.</p>
             </div>
             <button type="button" className={btnPrimary} onClick={() => saveSlider()}>Save slider</button>
           </div>

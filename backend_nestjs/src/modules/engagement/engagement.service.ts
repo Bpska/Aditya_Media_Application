@@ -63,20 +63,22 @@ export class EngagementService {
     const items = await this.prisma.greetingTemplate.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true, key: true, label: true, greeting: true, sortOrder: true },
+      select: { id: true, key: true, label: true, greeting: true, imageUrl: true, sortOrder: true },
     });
     return items;
   }
 
   private checkInPoints(value: unknown): number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000 ? value : 5;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000 ? value : 9;
   }
 
   async streak(userId: string) {
-    const [user, setting] = await Promise.all([
+    const [user, setting, enabledSetting] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       this.prisma.appSetting.findUnique({ where: { key: 'points.checkin' } }),
+      this.prisma.appSetting.findUnique({ where: { key: 'streak.enabled' } }),
     ]);
+    const streakEnabled = enabledSetting?.value !== false;
     const today = startOfToday();
     const yesterday = new Date(today.getTime() - dayMs);
     const checkedInToday = !!user.lastCheckIn && user.lastCheckIn >= today;
@@ -88,11 +90,16 @@ export class EngagementService {
       points: user.points,
       lastCheckIn: user.lastCheckIn,
       rewardPerCheckIn: this.checkInPoints(setting?.value),
+      streakEnabled,
     };
   }
 
   checkIn(userId: string) {
     return this.prisma.$transaction(async (tx) => {
+      const enabledSetting = await tx.appSetting.findUnique({ where: { key: 'streak.enabled' } });
+      if (enabledSetting?.value === false) {
+        throw new BadRequestException('Daily streak feature is currently disabled by admin');
+      }
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
       const now = new Date();
@@ -175,6 +182,23 @@ export class EngagementService {
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       take,
     });
+  }
+
+  async quizLeaderboard() {
+    const users = await this.prisma.user.findMany({
+      where: { status: 'active', deletedAt: null },
+      select: { id: true, name: true, streakCount: true, points: true, myRasi: true },
+      orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
+      take: 20,
+    });
+    return users.map((u, idx) => ({
+      rank: idx + 1,
+      id: u.id,
+      name: u.name?.trim() || 'Aditya Member',
+      streakCount: u.streakCount,
+      points: u.points,
+      myRasi: u.myRasi,
+    }));
   }
 
   answerQuiz(quizId: string, userId: string, chosen: number) {

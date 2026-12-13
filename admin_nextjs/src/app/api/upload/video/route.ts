@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { API, getTokens } from '@/lib/session';
 import { isStaff } from '@/lib/rbac';
 
-const MAX_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
 
 export async function POST(req: NextRequest) {
   const { at, role } = await getTokens();
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
 
   const contentLength = Number(req.headers.get('content-length') ?? 0);
   if (contentLength > MAX_BYTES + 1024 * 1024) {
-    return NextResponse.json({ message: 'Video exceeds 100 MB limit' }, { status: 413 });
+    return NextResponse.json({ message: 'Video exceeds 1 GB limit' }, { status: 413 });
   }
 
   try {
@@ -22,17 +22,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Missing video file' }, { status: 400 });
     }
     if (file.size > MAX_BYTES) {
-      return NextResponse.json({ message: 'Video exceeds 100 MB limit' }, { status: 413 });
+      return NextResponse.json({ message: 'Video exceeds 1 GB limit' }, { status: 413 });
     }
 
+    const quality = form.get('quality');
     const upstreamForm = new FormData();
     upstreamForm.append('file', file, file.name);
+    if (typeof quality === 'string' && quality.trim()) {
+      upstreamForm.append('quality', quality.trim());
+    }
 
     const res = await fetch(`${API}/media/upload-video`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${at}` },
       body: upstreamForm,
-      signal: AbortSignal.timeout(300_000),
+      signal: AbortSignal.timeout(900_000),
     });
 
     const json = await res.json().catch(() => ({}));

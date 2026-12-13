@@ -90,6 +90,7 @@ export class GreetingTemplateDto {
   @IsString() @MaxLength(40) key!: string;
   @IsString() @MaxLength(80) label!: string;
   @IsString() @MaxLength(200) greeting!: string;
+  @IsOptional() @IsString() @MaxLength(2048) imageUrl?: string | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) sortOrder?: number;
 }

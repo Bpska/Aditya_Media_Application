@@ -93,6 +93,7 @@ model User {
   email        String?    @unique
   passwordHash String?
   name         String?
+  gender       String?
   avatarUrl    String?
   languagePref Language   @default(od)
   darkThemeEnabled Boolean @default(false)
@@ -715,6 +716,7 @@ model GreetingTemplate {
   key       String   @unique
   label     String
   greeting  String
+  imageUrl  String?
   isActive  Boolean  @default(true)
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())

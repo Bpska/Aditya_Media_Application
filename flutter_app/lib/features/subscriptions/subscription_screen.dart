@@ -99,6 +99,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     setState(() => _busyId = plan.id);
     try {
       await ref.read(financeRepositoryProvider).subscribe(plan.id);
+      await ref.read(authControllerProvider.notifier).bootstrap();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Subscribed to ${plan.name}')),

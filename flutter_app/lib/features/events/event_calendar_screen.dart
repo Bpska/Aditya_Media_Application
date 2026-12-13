@@ -140,7 +140,7 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                     await ref.read(upcomingEventsProvider.future);
                   },
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
                     children: [
                       for (final e in list) ...[
                         DesignCard(

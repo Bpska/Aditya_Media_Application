@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, FileText, MessageSquareWarning, Gift, Bell, Settings, LogOut,
-  BarChart3, HelpCircle, Sparkles, MapPin, Clapperboard, Users, Lock, Unlock,
+  BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock,
   Calendar, Tv, Flame, ShieldCheck, Shield, Sparkle, Scale, Image as ImageIcon,
   CreditCard, Wallet, ChevronDown,
 } from 'lucide-react';
@@ -29,7 +29,7 @@ const GROUPS: NavGroup[] = [
       { area: 'villages', href: '/villages', label: 'Villages', icon: MapPin },
       { area: 'events', href: '/events', label: 'Events', icon: Calendar },
       { area: 'greetings', href: '/greetings', label: 'Greetings', icon: Sparkle },
-      { area: 'astrology', href: '/astrology', label: 'Rasi & Panchang', icon: Sparkles },
+      { area: 'astrology', href: '/astrology', label: 'Rasi & Panchang', icon: Sun },
       { area: 'polls', href: '/polls', label: 'Polls', icon: BarChart3 },
       { area: 'quizzes', href: '/quizzes', label: 'Quizzes', icon: HelpCircle },
       { area: 'rewards', href: '/rewards', label: 'Rewards', icon: Gift },
@@ -131,7 +131,7 @@ export default function Sidebar({ role }: { role: string }) {
     <aside
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-white transition-[width] duration-200 ease-out ${
+      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-surface transition-[width] duration-200 ease-out ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >
@@ -140,7 +140,7 @@ export default function Sidebar({ role }: { role: string }) {
           <img
             src="/brand-logo.jpeg"
             alt="Aditya Media"
-            className="h-9 w-9 shrink-0 rounded-md object-cover transition-transform duration-200 hover:scale-105"
+            className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm transition-transform duration-200 hover:scale-105"
           />
           {!collapsed && (
             <span className="truncate font-display text-base font-semibold tracking-wide text-ink">

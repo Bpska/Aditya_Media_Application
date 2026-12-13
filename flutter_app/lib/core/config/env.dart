@@ -4,14 +4,16 @@ class Env {
   /// 10.0.2.2 is the Android emulator alias for the host machine's localhost.
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:5100/api/v1',
+    // defaultValue: 'http://201.18.209.116:5100/api/v1',
+    defaultValue: 'http://127.0.0.1:5100/api/v1',
   );
 
   /// Public legal pages (must be reachable without login for Google Play).
   /// Production: pass your HTTPS site, e.g. --dart-define=LEGAL_BASE_URL=https://adityamedia.app/legal
   static const String legalBaseUrl = String.fromEnvironment(
     'LEGAL_BASE_URL',
-    defaultValue: 'http://10.0.2.2:5100/api/v1/legal',
+    // defaultValue: 'http://201.18.209.116:5100/api/v1/legal',
+    defaultValue: 'http://127.0.0.1:5100/api/v1/legal',
   );
   static String get privacyPolicyUrl => '$legalBaseUrl/privacy';
   static String get termsUrl => '$legalBaseUrl/terms';

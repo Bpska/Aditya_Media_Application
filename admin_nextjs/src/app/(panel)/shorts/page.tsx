@@ -34,6 +34,7 @@ export default function ShortsPage() {
   const [playbackUrl, setPlaybackUrl] = useState('');
   const [posterUrl, setPosterUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [quality, setQuality] = useState<'720p' | '1080p' | '2k' | '4k'>('1080p');
   const [videoMediaId, setVideoMediaId] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -73,11 +74,12 @@ export default function ShortsPage() {
           body: JSON.stringify({ url: playbackUrl.trim(), posterUrl: posterUrl.trim() || undefined }) });
         mediaId = asset.id;
       } else if (file) {
-        if (file.size > 100 * 1024 * 1024) {
-          throw new Error('Video exceeds 100 MB maximum size.');
+        if (file.size > 1024 * 1024 * 1024) {
+          throw new Error('Video exceeds 1 GB maximum size.');
         }
         const form = new FormData();
         form.append('file', file, file.name);
+        form.append('quality', quality);
         const uploadRes = await fetch('/api/upload/video', {
           method: 'POST',
           body: form,
@@ -145,11 +147,11 @@ export default function ShortsPage() {
             <Field label="Poster image link (optional)">
               <input type="url" className={engInput} value={posterUrl} onChange={e => setPosterUrl(e.target.value)} placeholder="https://…/poster.jpg" />
             </Field>
-            <Field label="Direct video upload (up to 100 MB)" hint="MP4/MOV/WebM up to 100 MB. Automatically compressed with ffmpeg on upload.">
+            <Field label="Direct video upload (up to 1 GB)" hint="MP4/MOV/WebM up to 1 GB. Automatically compressed with ffmpeg on upload.">
               <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-line bg-subtle/40 px-3 py-2.5 text-sm text-ink hover:bg-subtle">
                 <Upload className="h-4 w-4 text-muted" />
                 <span className="truncate">
-                  {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` : 'Choose video file (max 100 MB)…'}
+                  {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` : 'Choose video file (max 1 GB)…'}
                 </span>
                 <input
                   type="file"
@@ -157,8 +159,8 @@ export default function ShortsPage() {
                   className="hidden"
                   onChange={(e) => {
                     const picked = e.target.files?.[0] ?? null;
-                    if (picked && picked.size > 100 * 1024 * 1024) {
-                      setErr('Video exceeds 100 MB maximum size.');
+                    if (picked && picked.size > 1024 * 1024 * 1024) {
+                      setErr('Video exceeds 1 GB maximum size.');
                       setFile(null);
                       return;
                     }
@@ -167,6 +169,18 @@ export default function ShortsPage() {
                   }}
                 />
               </label>
+            </Field>
+            <Field label="Compression Quality">
+              <select
+                className={engInput}
+                value={quality}
+                onChange={(e) => setQuality(e.target.value as '720p' | '1080p' | '2k' | '4k')}
+              >
+                <option value="720p">720p (Standard HD)</option>
+                <option value="1080p">1080p (Full HD)</option>
+                <option value="2k">2K (1440p)</option>
+                <option value="4k">4K (2160p)</option>
+              </select>
             </Field>
             <Field label="Or Media Asset UUID" hint="Optional if you already uploaded via the media API.">
               <input

@@ -99,36 +99,50 @@ class _InsuranceScreenState extends ConsumerState<InsuranceScreen> {
           padding: const EdgeInsets.only(bottom: 48),
           children: [
             Container(
-              color: AppColors.brownDeep,
-              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.brownDeep, AppColors.brown, Color(0xFF0057C2)],
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.brown,
-                    child: Icon(
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.20),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.amber.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: const Icon(
                       StitchIcons.verified_user,
                       size: 26,
                       fill: 1,
                       color: AppColors.amber,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Your Safety, Our Priority',
-                          style: t.headlineSmall?.copyWith(
-                            color: AppColors.amber,
+                          style: t.titleLarge?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
-                          'Kalyan Bima coverage for registered artists',
+                          'Jatra Kalyan Bima coverage for registered artists',
                           style: t.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: .85),
+                            color: Colors.white.withValues(alpha: .88),
                           ),
                         ),
                       ],

@@ -1,35 +1,72 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/responsive/responsive.dart';
-
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/app_language.dart';
 import '../../core/theme/app_colors.dart';
+import '../../widgets/design_widgets.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../data/models/rewards_model.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/rewards_provider.dart';
 import '../../widgets/async_views.dart';
 
-/// Daily streak + check-in and the refer-a-friend system.
-class RewardsScreen extends ConsumerWidget {
+/// Unified Puraskara (Rewards) dashboard:
+/// 1. Wallet & Daily Streak (9 pts/day auto-claimed on daily login when enabled)
+/// 2. Cashback / Claim Status & Redeemable Rewards
+/// 3. Invite & Refer
+class RewardsScreen extends ConsumerStatefulWidget {
   const RewardsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RewardsScreen> createState() => _RewardsScreenState();
+}
+
+class _RewardsScreenState extends ConsumerState<RewardsScreen> {
+  bool _autoClaimed = false;
+
+  @override
+  Widget build(BuildContext context) {
     final streak = ref.watch(streakProvider);
     final referral = ref.watch(referralProvider);
+    final catalog = ref.watch(rewardsCatalogProvider);
+    final redemptions = ref.watch(myRedemptionsProvider);
+
+    // Auto-claim daily login streak points (default 9 pts/day) when enabled by admin
+    streak.whenData((s) {
+      if (!_autoClaimed && s.streakEnabled && !s.checkedInToday) {
+        _autoClaimed = true;
+        final messenger = ScaffoldMessenger.of(context);
+        Future.microtask(() async {
+          try {
+            final earned = await ref.read(rewardsRepositoryProvider).checkIn();
+            if (!mounted) return;
+            ref.invalidate(streakProvider);
+            if (earned > 0) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text('Daily login bonus claimed: +$earned points!'),
+                ),
+              );
+            }
+          } catch (_) {}
+        });
+      }
+    });
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Rewards')),
+      appBar: DesignHeader(AppLanguage.text(context, 'Puraskara')),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(streakProvider);
           ref.invalidate(referralProvider);
+          ref.invalidate(rewardsCatalogProvider);
+          ref.invalidate(myRedemptionsProvider);
         },
         child: ListView(
-          padding: context.listPadding,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           children: [
             streak.when(
               loading: () => const LoadingView(),
@@ -38,6 +75,16 @@ class RewardsScreen extends ConsumerWidget {
                 onRetry: () => ref.invalidate(streakProvider),
               ),
               data: (s) => _StreakCard(streak: s),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _CashbackClaimCard(
+              catalog: catalog,
+              redemptions: redemptions,
+              onRedeemed: () {
+                ref.invalidate(streakProvider);
+                ref.invalidate(rewardsCatalogProvider);
+                ref.invalidate(myRedemptionsProvider);
+              },
             ),
             const SizedBox(height: AppSpacing.xl),
             const _MoreActivitiesCard(),
@@ -61,11 +108,10 @@ class _MoreActivitiesCard extends StatelessWidget {
   const _MoreActivitiesCard();
 
   static const _items = [
-    (Icons.event_available_rounded, 'ଦୈନିକ ଚେକ୍-ଇନ୍ ବିବରଣୀ', '/check-in'),
-    (Icons.quiz_outlined, 'ଦୈନିକ ଜାତ୍ରା କୁଇଜ୍', '/quiz'),
-    (Icons.poll_outlined, 'ସମ୍ପ୍ରଦାୟ ସର୍ଭେ', '/polls'),
-    (Icons.calendar_month_rounded, 'ଜାତ୍ରା କ୍ୟାଲେଣ୍ଡର୍', '/events'),
-    (Icons.card_giftcard_outlined, 'ଶୁଭେଚ୍ଛା କାର୍ଡ ତିଆରି', '/greeting-card'),
+    (Icons.event_available_rounded, 'Daily Check-In Details', '/check-in'),
+    (Icons.quiz_outlined, 'Dainika Quiz', '/quiz'),
+    (Icons.calendar_month_rounded, 'Jatra Event Calendar', '/events'),
+    (Icons.card_giftcard_outlined, 'Greeting Card Studio', '/greeting-card'),
   ];
 
   @override
@@ -76,7 +122,7 @@ class _MoreActivitiesCard extends StatelessWidget {
           for (final item in _items)
             ListTile(
               leading: Icon(item.$1, color: AppColors.brown),
-              title: Text(item.$2),
+              title: Text(AppLanguage.text(context, item.$2)),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push(item.$3),
             ),
@@ -178,14 +224,22 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Check in every day to keep your streak. +${s.rewardPerCheckIn} points per day.',
+              s.streakEnabled
+                  ? 'Auto-claimed on daily login: +${s.rewardPerCheckIn} points per day.'
+                  : 'Daily streak rewards are currently paused by admin.',
               style: t.bodySmall,
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: (s.checkedInToday || _busy) ? null : _checkIn,
+              onPressed: (!s.streakEnabled || s.checkedInToday || _busy)
+                  ? null
+                  : _checkIn,
               child: Text(
-                s.checkedInToday ? 'Checked in today ✓' : 'Check in today',
+                !s.streakEnabled
+                    ? 'Streak paused by admin'
+                    : (s.checkedInToday
+                          ? 'Claimed today ✓'
+                          : 'Claim +${s.rewardPerCheckIn} pts'),
               ),
             ),
           ],
@@ -250,7 +304,7 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Invite friends', style: t.titleLarge),
+            Text(AppLanguage.text(context, 'Invite & Refer'), style: t.titleLarge),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Earn ${r.rewardPerReferral} points for every friend who joins with your code.',
@@ -361,6 +415,126 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
           Text(value, style: t.titleLarge?.copyWith(color: AppColors.brown)),
           Text(label, style: t.bodySmall),
         ],
+      ),
+    );
+  }
+}
+
+class _CashbackClaimCard extends ConsumerStatefulWidget {
+  const _CashbackClaimCard({
+    required this.catalog,
+    required this.redemptions,
+    required this.onRedeemed,
+  });
+
+  final AsyncValue<List<Map<String, dynamic>>> catalog;
+  final AsyncValue<List<Map<String, dynamic>>> redemptions;
+  final VoidCallback onRedeemed;
+
+  @override
+  ConsumerState<_CashbackClaimCard> createState() => _CashbackClaimCardState();
+}
+
+class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
+  String? _busyId;
+
+  Future<void> _redeem(String id, String title) async {
+    setState(() => _busyId = id);
+    try {
+      await ref.read(rewardsRepositoryProvider).redeem(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Claimed "$title"! Check claim status below.')),
+      );
+      widget.onRedeemed();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final items = widget.catalog.asData?.value ?? const [];
+    final claims = widget.redemptions.asData?.value ?? const [];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppLanguage.text(context, 'Cashback & Claim Status'),
+              style: t.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Redeem your Puraskara points and track claim status.',
+              style: t.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (items.isEmpty && claims.isEmpty)
+              Text(
+                'No active cashback offers or claims yet. Keep building your daily streak!',
+                style: t.bodySmall?.copyWith(color: AppColors.muted),
+              ),
+            for (final reward in items.take(4))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.redeem_rounded,
+                  color: AppColors.brown,
+                ),
+                title: Text(reward['title'] as String? ?? 'Reward'),
+                subtitle: Text('${reward['costPoints'] ?? 0} points'),
+                trailing: FilledButton(
+                  onPressed: _busyId == reward['id']
+                      ? null
+                      : () => _redeem(
+                          reward['id'] as String,
+                          reward['title'] as String? ?? 'Reward',
+                        ),
+                  child: Text(_busyId == reward['id'] ? '…' : 'Claim'),
+                ),
+              ),
+            if (claims.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text('Recent Claims', style: t.titleSmall),
+              const SizedBox(height: 6),
+              for (final claim in claims.take(5))
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    (claim['reward'] as Map<String, dynamic>?)?['title']
+                            as String? ??
+                        'Reward Claim',
+                  ),
+                  subtitle: Text('${claim['pointsPaid'] ?? 0} pts'),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      (claim['status'] as String? ?? 'pending').toUpperCase(),
+                      style: t.labelSmall?.copyWith(color: AppColors.brown),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }

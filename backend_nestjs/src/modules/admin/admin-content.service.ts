@@ -11,7 +11,7 @@ import {
   PromoteDto, RewardDto, SaveAstrologyDto, TroupeDto, VillageDto,
 } from './dto/content.dto';
 
-const ALLOWED_SETTINGS = ['points.checkin', 'points.referrer', 'points.newUser', 'app.minVersion', 'app.maintenance', 'app.announcement', 'home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'support.whatsapp', 'support.email', 'auditions.open'];
+const ALLOWED_SETTINGS = ['points.checkin', 'points.referrer', 'points.newUser', 'streak.enabled', 'app.minVersion', 'app.maintenance', 'app.announcement', 'home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'support.whatsapp', 'support.email', 'auditions.open'];
 
 @Injectable()
 export class AdminContentService {
@@ -461,6 +461,7 @@ export class AdminContentService {
         key: dto.key.trim().toLowerCase(),
         label: dto.label.trim(),
         greeting: dto.greeting.trim(),
+        imageUrl: dto.imageUrl?.trim() || null,
         isActive: dto.isActive ?? true,
         sortOrder: dto.sortOrder ?? 0,
       },
@@ -476,6 +477,7 @@ export class AdminContentService {
         key: dto.key.trim().toLowerCase(),
         label: dto.label.trim(),
         greeting: dto.greeting.trim(),
+        imageUrl: dto.imageUrl?.trim() || null,
         isActive: dto.isActive ?? true,
         sortOrder: dto.sortOrder ?? 0,
       },

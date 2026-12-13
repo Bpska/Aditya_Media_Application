@@ -17,6 +17,12 @@ final quizQuestionsProvider = FutureProvider.autoDispose<List<QuizModel>>((
   return ref.watch(engagementRepositoryProvider).quizQuestions();
 });
 
+/// Top users & streaks for Dainika Quiz leaderboard.
+final quizLeaderboardProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      return ref.watch(engagementRepositoryProvider).quizLeaderboard();
+    });
+
 /// Upcoming Jatra events for the calendar screen.
 final upcomingEventsProvider =
     FutureProvider.autoDispose<List<JatraEventModel>>((ref) async {

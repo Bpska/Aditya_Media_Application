@@ -10,7 +10,6 @@ import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/content_feed_provider.dart';
 import '../../providers/shorts_provider.dart';
-import '../../widgets/comments_section.dart';
 import '../../widgets/design_widgets.dart';
 
 class MediaFeedScreen extends ConsumerStatefulWidget {
@@ -25,6 +24,7 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
   final _scroll = ScrollController();
   final Set<String> _likedIds = {};
   final Set<String> _savedIds = {};
+  final Set<String> _viewedIds = {};
 
   static const ContentFilter _query = (
     categoryId: null,
@@ -46,9 +46,13 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
     );
     Future.microtask(() {
       _loadBookmarks();
-      if (mounted &&
-          (ref.read(contentFeedProvider(_query)).error != null ||
-              ref.read(shortsFeedProvider).error != null)) {
+      if (!mounted) return;
+      final articlesState = ref.read(contentFeedProvider(_query));
+      final videosState = ref.read(shortsFeedProvider);
+      if (articlesState.error != null ||
+          videosState.error != null ||
+          (articlesState.items.isEmpty && !articlesState.isLoading) ||
+          (videosState.items.isEmpty && !videosState.isLoading)) {
         _refresh();
       }
     });
@@ -155,10 +159,10 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
     final videos = ref.watch(shortsFeedProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final outlineColor = isDark ? theme.dividerColor : const Color(0xFFE6D7C3);
+    final outlineColor = isDark ? theme.dividerColor : AppColors.outline;
     final cardSurface = isDark
         ? theme.colorScheme.surfaceContainerHighest
-        : const Color(0xFFFDF8EC);
+        : AppColors.n50;
 
     final entries =
         <
@@ -172,6 +176,7 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
               String? audioUrl,
               String? text,
               int likes,
+              int views,
               VoidCallback open,
             })
           >[
@@ -188,8 +193,11 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                     article.summary ??
                     (article.kind == 'post' ? article.body : null),
                 likes: article.likeCount,
-                open: () =>
-                    context.push('/article/${article.slug}', extra: article),
+                views: article.viewCount,
+                open: () {
+                  setState(() => _viewedIds.add(article.id));
+                  context.push('/article/${article.slug}', extra: article);
+                },
               ),
             for (final video in videos.items)
               (
@@ -202,7 +210,12 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                 audioUrl: null,
                 text: null,
                 likes: video.likeCount,
-                open: () => context.push('/shorts/video/${video.id}'),
+                views: video.viewCount,
+                open: () {
+                  setState(() => _viewedIds.add(video.id));
+                  ref.read(dioClientProvider).dio.post('/shorts/${video.id}/view').ignore();
+                  context.push('/shorts/video/${video.id}');
+                },
               ),
           ]
           ..sort((a, b) {
@@ -215,7 +228,7 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
     final visible = entries
         .where((item) => _filter == 0 || item.type == _filter)
         .toList();
-    final loading = articles.isLoading && videos.isLoading;
+    final loading = (articles.isLoading || videos.isLoading) && visible.isEmpty;
     final loadingMore = articles.isLoadingMore || videos.isLoadingMore;
     final hasMore = articles.hasMore || videos.hasMore;
     final bothFailed = articles.error != null && videos.error != null;
@@ -225,7 +238,9 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(57),
         child: Material(
-          color: theme.scaffoldBackgroundColor,
+          color: theme.brightness == Brightness.dark
+              ? AppColors.darkSkyNav
+              : AppColors.lightSkyNav,
           child: SafeArea(
             bottom: false,
             child: Container(
@@ -263,7 +278,10 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
         onRefresh: _refresh,
         child: ListView.builder(
           controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(700),
           padding: const EdgeInsets.only(bottom: 112),
           itemCount: visible.length + 1,
           itemBuilder: (context, index) {
@@ -321,7 +339,7 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                 decoration: BoxDecoration(
-                  color: isDark ? null : const Color(0xFFFFFDF8),
+                  color: isDark ? null : AppColors.card,
                   border: Border(bottom: BorderSide(color: outlineColor)),
                 ),
                 child: IntrinsicHeight(
@@ -572,46 +590,26 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                     ),
                                   ),
                                 ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(99),
-                                  onTap: () => showModalBottomSheet(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    showDragHandle: true,
-                                    builder: (_) => SizedBox(
-                                      height: MediaQuery.sizeOf(context).height * .7,
-                                      child: CommentsSection(
-                                        endpoint:
-                                            '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/comments',
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.visibility_outlined,
+                                      size: 18,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${item.views + (_viewedIds.contains(item.id) ? 1 : 0)}',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.chat_bubble_outline_rounded,
-                                          size: 20,
-                                          color: theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          AppLanguage.text(context, 'Comment'),
-                                          style: theme.textTheme.bodySmall?.copyWith(
-                                            color: theme.colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  ],
                                 ),
                                 InkWell(
                                   borderRadius: BorderRadius.circular(99),
-                                  onTap: () {
+                                  onTap: () async {
                                     ref
                                         .read(dioClientProvider)
                                         .dio
@@ -619,12 +617,23 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                           '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/share',
                                         )
                                         .ignore();
-                                    SharePlus.instance.share(
-                                      ShareParams(
-                                        text:
-                                            '${item.title}\n${item.text ?? ''}\nAditya Media',
-                                      ),
-                                    );
+                                    try {
+                                      await SharePlus.instance.share(
+                                        ShareParams(
+                                          text:
+                                              '${item.title}\n${item.text ?? ''}\nAditya Media',
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text('Could not share: $e'),
+                                          ),
+                                        );
+                                      }
+                                    }
                                   },
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(

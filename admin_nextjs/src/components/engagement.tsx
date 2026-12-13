@@ -6,15 +6,15 @@ import type { ReactNode } from 'react';
  *  pages owned by other agents (that file still references the old `brown` tokens). */
 
 export const engInput =
-  'w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition-colors ' +
+  'w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-colors ' +
   'placeholder:text-placeholder focus:border-amber focus:ring-4 focus:ring-amber-50';
 
 export const engBtnPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-amber px-4 py-2 text-sm font-semibold text-white ' +
-  'transition-all hover:bg-amber-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#00BAF2] to-[#002E9E] px-4 py-2 text-sm font-semibold text-white shadow-sm ' +
+  'transition-all hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60';
 
 export const engBtnGhost =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-white px-4 py-2 text-sm text-ink ' +
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink ' +
   'transition-all hover:bg-subtle active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60';
 
 export const engLabel = 'block text-sm font-medium text-muted';

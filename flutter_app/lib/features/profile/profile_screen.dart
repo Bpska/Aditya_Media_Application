@@ -22,6 +22,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+
   Future<void> _update({
     String? name,
     bool? night,
@@ -64,20 +65,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       whatsapp = contacts['support.whatsapp'] as String? ?? whatsapp;
       email = contacts['support.email'] as String? ?? email;
     } catch (_) {
-      // The bundled contacts remain available offline.
+      // Bundled contacts remain available offline.
     }
     if (!mounted) return;
+    final cleanWhatsapp = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
     try {
-      if (whatsapp.isNotEmpty &&
+      if (cleanWhatsapp.isNotEmpty &&
           await launchUrl(
-            Uri.https('wa.me', '/$whatsapp'),
+            Uri.https('wa.me', '/$cleanWhatsapp'),
             mode: LaunchMode.externalApplication,
           )) {
         return;
       }
       if (await launchUrl(Uri(scheme: 'mailto', path: email))) return;
     } catch (_) {
-      // Show a readable contact when no app handles the link.
+      // Show readable contact when no app handles the link.
     }
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -86,6 +88,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _language(String code) async {
+    final current = ref.read(languageProvider);
+    if (current == code) return;
+    final label = switch (code) {
+      'od' => 'ଓଡ଼ିଆ (Odia)',
+      'hi' => 'हिन्दी (Hindi)',
+      _ => 'English',
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(AppLanguage.text(context, 'Change Language?')),
+        content: Text(
+          '${AppLanguage.text(context, 'Switch app language to')} $label?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(AppLanguage.text(context, 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(AppLanguage.text(context, 'Yes, Change')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await ref.read(languageProvider.notifier).setLanguage(code);
@@ -128,6 +157,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             }
             return ListView(
               shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
               children: [
                 for (final troupe in items)
                   ListTile(
@@ -159,15 +189,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c, '__delete_account__'),
-            child: const Text(
-              'Delete account',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-          TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: Text(AppLanguage.text(context, 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, controller.text.trim()),
@@ -176,45 +199,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ],
       ),
     );
-    // The dialog route animates out while its field still references the controller.
     await Future<void>.delayed(const Duration(milliseconds: 250));
     controller.dispose();
-    if (value == '__delete_account__' && mounted) {
-      await _delete();
-      return;
-    }
     if (value != null && value.isNotEmpty && mounted) {
       await _update(name: value);
-    }
-  }
-
-  Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete account?'),
-        content: const Text('This permanently deletes your account and data.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      await ref.read(userRepositoryProvider).deleteAccount();
-      await ref.read(authControllerProvider.notifier).logout();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
-      }
     }
   }
 
@@ -222,166 +210,175 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
-    final t = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final t = theme.textTheme;
+    final isDark = theme.brightness == Brightness.dark;
     final lang = ref.watch(languageProvider);
     final dark = user?.darkThemeEnabled ?? ref.watch(guestThemeProvider);
-    const rowBorder = Divider(height: 1, color: AppColors.outline);
+    final dividerColor = isDark ? theme.dividerColor : AppColors.outline;
+    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
+    final rasiEntry = user?.myRasi == null
+        ? null
+        : RasiCatalog.byKey(user!.myRasi!);
+    final rasiIndex = rasiEntry == null
+        ? -1
+        : RasiCatalog.all.indexOf(rasiEntry);
+
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBg : AppColors.n50,
       appBar: DesignHeader(
         'Profile & Settings',
         actions: [
-          IconButton(
-            tooltip: 'Edit profile',
-            onPressed: user == null || _busy ? null : _edit,
-            icon: const Icon(StitchIcons.edit_outlined, size: 20),
-          ),
+          if (user != null)
+            IconButton(
+              tooltip: 'Edit profile',
+              onPressed: _busy ? null : _edit,
+              icon: const Icon(StitchIcons.edit_outlined, size: 20),
+            ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
         children: [
-          DesignCard(
-            color: AppColors.brown,
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.amber, width: 2),
-                  ),
-                  child: CircleAvatar(
-                    backgroundColor: AppColors.brown,
-                    backgroundImage: user?.avatarUrl == null
-                        ? null
-                        : NetworkImage(user!.avatarUrl!),
-                    child: user?.avatarUrl == null
-                        ? Text(
-                            user?.name?.isNotEmpty == true
-                                ? user!.name![0].toUpperCase()
-                                : 'A',
-                            style: t.headlineSmall?.copyWith(
-                              color: AppColors.amber,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.name ?? (auth.isGuest ? 'Guest' : 'Aditya Media'),
-                        style: t.headlineSmall?.copyWith(color: Colors.white),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user == null
-                            ? 'Sign in to personalise your profile'
-                            : '${user.phone}${user.district == null ? '' : ' · ${user.district}, Odisha'}',
-                        style: t.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: .85),
-                        ),
-                      ),
-                    ],
-                  ),
+          // Paytm-style Royal Blue → Deep Navy Account Card
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.brownDeep,
+                  AppColors.brown,
+                  Color(0xFF0057C2),
+                ],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brown.withValues(alpha: 0.22),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
-          ),
-          if (user == null) ...[
-            const SizedBox(height: 16),
-            DesignButton('Sign In', onPressed: () => context.go('/login')),
-          ],
-          const SizedBox(height: 24),
-          _heading('PREFERENCES'),
-          const SizedBox(height: 8),
-          DesignCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _row(
-                  StitchIcons.auto_awesome,
-                  'My Rasi',
-                  iconColor: AppColors.amber,
-                  value: user?.myRasi == null
-                      ? 'Choose sign'
-                      : '${user!.myRasi} (${RasiCatalog.byKey(user.myRasi!).english})',
-                  onTap: () => context.push('/astrology'),
-                ),
-                rowBorder,
-                _row(
-                  StitchIcons.theater_comedy,
-                  'Followed Troupes',
-                  value: user == null ? null : '${user.followedTroupesCount}',
-                  onTap: user == null
-                      ? () => context.push('/login')
-                      : _followedTroupes,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          _heading('APP SETTINGS'),
-          const SizedBox(height: 8),
-          DesignCard(
-            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                  child: Row(
                     children: [
-                      Text(
-                        AppLanguage.text(context, 'Language'),
-                        style: t.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.all(4),
+                        width: 64,
+                        height: 64,
+                        padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(99),
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [AppColors.amber, Colors.white],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.amber.withValues(alpha: 0.35),
+                              blurRadius: 10,
+                            ),
+                          ],
                         ),
-                        child: Row(
+                        child: CircleAvatar(
+                          backgroundColor: AppColors.brownDeep,
+                          backgroundImage: user?.avatarUrl == null
+                              ? null
+                              : NetworkImage(user!.avatarUrl!),
+                          child: user?.avatarUrl == null
+                              ? Text(
+                                  user?.name?.isNotEmpty == true
+                                      ? user!.name![0].toUpperCase()
+                                      : 'A',
+                                  style: t.headlineSmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            for (int i = 0; i < 3; i++) ...[
-                              if (i > 0) const SizedBox(width: 4),
-                              Expanded(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(99),
-                                  onTap: _busy
-                                      ? null
-                                      : () => _language(['od', 'en', 'hi'][i]),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: lang == ['od', 'en', 'hi'][i]
-                                          ? AppColors.amber
-                                          : null,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Text(
-                                      ['Odia', 'English', 'Hindi'][i],
-                                      style: t.labelSmall?.copyWith(
-                                        color: lang == ['od', 'en', 'hi'][i]
-                                            ? AppColors.ink
-                                            : null,
-                                      ),
-                                      textAlign: TextAlign.center,
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    user?.name ?? 'Aditya Media Member',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t.titleLarge?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
+                                ),
+                                if (user != null && user.isSubscribed) ...[
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    size: 18,
+                                    color: AppColors.amber,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.amber.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: AppColors.amber.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'VERIFIED',
+                                      style: t.labelSmall?.copyWith(
+                                        fontSize: 9.5,
+                                        letterSpacing: 0.5,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              user == null
+                                  ? 'Sign in with your mobile number to sync rewards & auditions'
+                                  : [
+                                      if (user.phone.isNotEmpty) user.phone,
+                                      if (user.district != null)
+                                        '${user.district}, Odisha',
+                                    ].join(' · '),
+                              style: t.bodySmall?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.86),
+                              ),
+                            ),
+                            if (user?.email != null &&
+                                user!.email!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                user.email!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.bodySmall?.copyWith(
+                                  fontSize: 11.5,
+                                  color: AppColors.amber,
                                 ),
                               ),
                             ],
@@ -391,198 +388,585 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ),
-                rowBorder,
-                SwitchListTile(
-                  title: Text(
-                    AppLanguage.text(context, 'Dark Mode'),
-                    style: t.titleMedium,
+                if (user != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.18),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(20),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        _statMetric(
+                          context,
+                          label: AppLanguage.text(context, 'Reward Points'),
+                          value: '${user.points}',
+                          icon: Icons.stars_rounded,
+                          accent: AppColors.gold,
+                          onTap: () => context.push('/rewards'),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 28,
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                        _statMetric(
+                          context,
+                          label: AppLanguage.text(context, 'Daily Streak'),
+                          value: '${user.streakCount}d',
+                          icon: Icons.local_fire_department_rounded,
+                          accent: AppColors.amber,
+                          onTap: () => context.push('/rewards'),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 28,
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                        _statMetric(
+                          context,
+                          label: AppLanguage.text(context, 'Troupes'),
+                          value: '${user.followedTroupesCount}',
+                          icon: Icons.theater_comedy_rounded,
+                          accent: Colors.white,
+                          onTap: _followedTroupes,
+                        ),
+                      ],
+                    ),
                   ),
-                  value: dark == true,
-                  onChanged: _busy ? null : (value) => _update(dark: value),
+              ],
+            ),
+          ),
+
+          if (user == null) ...[
+            const SizedBox(height: 14),
+            DesignButton(
+              'Sign In with Mobile OTP',
+              icon: StitchIcons.arrow_forward,
+              onPressed: () => context.go('/login'),
+            ),
+          ],
+
+          const SizedBox(height: 20),
+          _sectionTitle(context, 'LANGUAGE & DISPLAY'),
+          const SizedBox(height: 8),
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _iconBadge(
+                          Icons.translate_rounded,
+                          bg: AppColors.amber.withValues(alpha: 0.14),
+                          fg: isDark ? AppColors.amber : AppColors.brown,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppLanguage.text(context, 'Language'),
+                                style: t.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                'Choose your preferred app language',
+                                style: t.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkSurface
+                            : const Color(0xFFEFF5FD),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: dividerColor),
+                      ),
+                      child: Row(
+                        children: [
+                          for (final opt in const [
+                            ('od', 'ଓଡ଼ିଆ', 'Odia'),
+                            ('en', 'English', 'EN'),
+                            ('hi', 'हिन्दी', 'Hindi'),
+                          ]) ...[
+                            if (opt.$1 != 'od') const SizedBox(width: 4),
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(9),
+                                onTap: _busy ? null : () => _language(opt.$1),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(9),
+                                    gradient: lang == opt.$1
+                                        ? const LinearGradient(
+                                            colors: [
+                                              AppColors.amber,
+                                              AppColors.brown,
+                                            ],
+                                          )
+                                        : null,
+                                    boxShadow: lang == opt.$1
+                                        ? [
+                                            BoxShadow(
+                                              color: AppColors.brown.withValues(
+                                                alpha: 0.22,
+                                              ),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: Text(
+                                    opt.$2,
+                                    textAlign: TextAlign.center,
+                                    style: t.labelLarge?.copyWith(
+                                      fontSize: 12.5,
+                                      fontWeight: lang == opt.$1
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: lang == opt.$1
+                                          ? Colors.white
+                                          : (isDark
+                                                ? Colors.white70
+                                                : AppColors.muted),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                rowBorder,
-                Padding(
+              ),
+              Divider(height: 1, color: dividerColor),
+              _toggleRow(
+                context,
+                icon: Icons.dark_mode_rounded,
+                iconBg: const Color(0xFF002E9E).withValues(alpha: 0.12),
+                iconFg: isDark ? AppColors.amber : AppColors.brown,
+                title: AppLanguage.text(context, 'Dark Mode'),
+                subtitle: 'Deep midnight theme (#121212) for comfortable reading',
+                value: dark == true,
+                onChanged: _busy ? null : (v) => _update(dark: v),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+          _sectionTitle(context, 'PERSONALISATION & ALERTS'),
+          const SizedBox(height: 8),
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: [
+              InkWell(
+                onTap: () => context.push('/astrology'),
+                child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 12,
+                    vertical: 13,
                   ),
                   child: Row(
                     children: [
+                      if (rasiIndex >= 0)
+                        ClipOval(
+                          child: Image.asset(
+                            'assets/rasi/rasi_$rasiIndex.png',
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            cacheWidth: 96,
+                          ),
+                        )
+                      else
+                        _iconBadge(
+                          Icons.wb_sunny_outlined,
+                          bg: AppColors.gold.withValues(alpha: 0.16),
+                          fg: const Color(0xFFB45309),
+                        ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              AppLanguage.text(context, 'Night Mode Reminder'),
-                              style: t.titleMedium,
+                              AppLanguage.text(context, 'My Rasi'),
+                              style: t.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
-                              'Pause push alerts from 10:30 PM to 7 AM IST',
+                              rasiEntry == null
+                                  ? 'Select your zodiac sign for daily predictions'
+                                  : '${rasiEntry.odia} · ${rasiEntry.key} (${rasiEntry.english})',
                               style: t.bodySmall,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Semantics(
-                        toggled: user?.nightModeEnabled ?? false,
-                        button: true,
-                        label: 'Toggle night mode reminder',
-                        child: InkWell(
-                          onTap: user == null || _busy
-                              ? null
-                              : () => _update(night: !user.nightModeEnabled),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 120),
-                            width: 44,
-                            height: 24,
-                            padding: const EdgeInsets.all(2),
-                            alignment: user?.nightModeEnabled == true
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            decoration: BoxDecoration(
-                              color: user?.nightModeEnabled == true
-                                  ? AppColors.amber
-                                  : AppColors.n300,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.n50,
-                              ),
-                            ),
-                          ),
-                        ),
+                      const Icon(
+                        StitchIcons.chevron_right,
+                        size: 18,
+                        color: AppColors.muted,
                       ),
                     ],
                   ),
                 ),
-                rowBorder,
-                _row(
-                  null,
-                  'Notification Preferences',
-                  onTap: user == null
-                      ? () => context.push('/login')
-                      : () => showModalBottomSheet(
-                          context: context,
-                          showDragHandle: true,
-                          builder: (c) => SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: SwitchListTile(
-                                title: const Text('Enable Notifications'),
-                                value: user.notificationsEnabled,
-                                onChanged: (v) {
-                                  Navigator.pop(c);
-                                  _update(notifications: v);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
+              ),
+              Divider(height: 1, color: dividerColor),
+              _navRow(
+                context,
+                icon: StitchIcons.theater_comedy,
+                iconBg: AppColors.amber.withValues(alpha: 0.14),
+                iconFg: isDark ? AppColors.amber : AppColors.brown,
+                title: AppLanguage.text(context, 'My Followed Team/Group'),
+                subtitle: 'Jatra & cultural teams you follow',
+                trailingText: user == null
+                    ? null
+                    : '${user.followedTroupesCount}',
+                onTap: user == null
+                    ? () => context.push('/login')
+                    : _followedTroupes,
+              ),
+              Divider(height: 1, color: dividerColor),
+              _toggleRow(
+                context,
+                icon: Icons.notifications_active_rounded,
+                iconBg: AppColors.success.withValues(alpha: 0.14),
+                iconFg: AppColors.success,
+                title: AppLanguage.text(context, 'Push Notifications'),
+                subtitle: 'Audition openings, breaking news & Rasi updates',
+                value: user?.notificationsEnabled ?? true,
+                onChanged: user == null || _busy
+                    ? null
+                    : (v) => _update(notifications: v),
+              ),
+              Divider(height: 1, color: dividerColor),
+              _toggleRow(
+                context,
+                icon: Icons.bedtime_rounded,
+                iconBg: const Color(0xFF6366F1).withValues(alpha: 0.14),
+                iconFg: const Color(0xFF4F46E5),
+                title: AppLanguage.text(context, 'Notification Snooze'),
+                subtitle: 'Quiet hours from 10:30 PM to 7:00 AM IST',
+                value: user?.nightModeEnabled ?? false,
+                onChanged: user == null || _busy
+                    ? null
+                    : (v) => _update(night: v),
+              ),
+            ],
           ),
+
+          const SizedBox(height: 20),
+          _sectionTitle(context, 'HELP, SECURITY & LEGAL'),
+          const SizedBox(height: 8),
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: [
+              _navRow(
+                context,
+                icon: StitchIcons.support_agent,
+                iconBg: AppColors.success.withValues(alpha: 0.14),
+                iconFg: AppColors.success,
+                title: AppLanguage.text(context, '24×7 Help & WhatsApp Support'),
+                subtitle: 'Chat directly with the Aditya Media support desk',
+                onTap: _support,
+              ),
+              Divider(height: 1, color: dividerColor),
+              _navRow(
+                context,
+                icon: StitchIcons.policy,
+                iconBg: AppColors.brown.withValues(alpha: 0.10),
+                iconFg: isDark ? AppColors.amber : AppColors.brown,
+                title: AppLanguage.text(context, 'Privacy Policy'),
+                subtitle: AppLanguage.text(
+                  context,
+                  'DPDP Act 2023 compliant data protection',
+                ),
+                onTap: () => context.push('/legal?tab=privacy'),
+              ),
+              Divider(height: 1, color: dividerColor),
+              _navRow(
+                context,
+                icon: Icons.description_outlined,
+                iconBg: AppColors.amber.withValues(alpha: 0.14),
+                iconFg: isDark ? AppColors.amber : AppColors.brown,
+                title: AppLanguage.text(context, 'Terms & Conditions'),
+                subtitle: AppLanguage.text(
+                  context,
+                  'Platform rules & user guidelines',
+                ),
+                onTap: () => context.push('/legal?tab=terms'),
+              ),
+              Divider(height: 1, color: dividerColor),
+              _navRow(
+                context,
+                icon: Icons.delete_outline_rounded,
+                iconBg: AppColors.error.withValues(alpha: 0.12),
+                iconFg: AppColors.error,
+                title: AppLanguage.text(context, 'Account & Data Deletion'),
+                subtitle: AppLanguage.text(
+                  context,
+                  'Open web portal to request permanent account deletion',
+                ),
+                onTap: () => launchUrl(
+                  Uri.parse(Env.deleteAccountUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ],
+          ),
+
           const SizedBox(height: 24),
-          _heading('SUPPORT & LEGAL'),
-          const SizedBox(height: 8),
-          DesignCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _row(
-                  StitchIcons.support_agent,
-                  'WhatsApp Support',
-                  iconColor: AppColors.success,
-                  onTap: _support,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                backgroundColor: cardBg,
+                foregroundColor: AppColors.error,
+                side: BorderSide(
+                  color: AppColors.error.withValues(alpha: 0.35),
                 ),
-                rowBorder,
-                _row(
-                  StitchIcons.policy,
-                  'Privacy & Terms',
-                  iconColor: AppColors.brown,
-                  subtitle: 'DPDP Act Compliant',
-                  onTap: () => context.push('/legal'),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
+                textStyle: t.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              onPressed: () =>
+                  ref.read(authControllerProvider.notifier).logout(),
+              icon: const Icon(StitchIcons.logout, size: 18),
+              label: Text(
+                user == null
+                    ? AppLanguage.text(context, 'Back to Sign In')
+                    : AppLanguage.text(context, 'Sign Out'),
+              ),
             ),
           ),
-          const SizedBox(height: 32),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              backgroundColor: AppColors.card,
-              foregroundColor: AppColors.crimson,
-              side: const BorderSide(color: AppColors.outline),
-              shape: const StadiumBorder(),
-              textStyle: t.labelLarge,
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              'Aditya Media · Odisha Digital Platform · v1.0',
+              style: t.bodySmall?.copyWith(fontSize: 11.5),
             ),
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-            icon: const Icon(StitchIcons.logout, size: 18),
-            label: Text(user == null ? 'Exit Guest Mode' : 'Sign Out'),
           ),
-          const SizedBox(height: 8),
-          Center(child: Text('Aditya Media · v0.1.0', style: t.bodySmall)),
         ],
       ),
     );
   }
 
-  Widget _heading(String title) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    child: Text(
-      title,
-      style: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: AppColors.muted),
-    ),
-  );
-  Widget _row(
-    IconData? icon,
-    String title, {
-    String? value,
+  Widget _statMetric(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color accent,
+    required VoidCallback onTap,
+  }) {
+    final t = Theme.of(context).textTheme;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: accent),
+                const SizedBox(width: 4),
+                Text(
+                  value,
+                  style: t.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: t.labelSmall?.copyWith(
+                fontSize: 10.5,
+                color: Colors.white.withValues(alpha: 0.76),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                letterSpacing: 0.8,
+                fontWeight: FontWeight.w700,
+                color: AppColors.muted,
+              ),
+        ),
+      );
+
+  Widget _groupCard({
+    required Color cardBg,
+    required Color borderColor,
+    required List<Widget> children,
+  }) =>
+      Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.brown.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      );
+
+  Widget _iconBadge(IconData icon, {required Color bg, required Color fg}) =>
+      Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: fg, size: 19),
+      );
+
+  Widget _navRow(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconBg,
+    required Color iconFg,
+    required String title,
     String? subtitle,
+    String? trailingText,
     VoidCallback? onTap,
-    Color iconColor = AppColors.crimson,
-  }) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  }) {
+    final t = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          children: [
+            _iconBadge(icon, bg: iconBg, fg: iconFg),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppLanguage.text(context, title),
+                    style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  if (subtitle != null) Text(subtitle, style: t.bodySmall),
+                ],
+              ),
+            ),
+            if (trailingText != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  trailingText,
+                  style: t.labelSmall?.copyWith(
+                    color: AppColors.brown,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            const Icon(
+              StitchIcons.chevron_right,
+              size: 18,
+              color: AppColors.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _toggleRow(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconBg,
+    required Color iconFg,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          if (icon != null) ...[
-            Icon(icon, color: iconColor, size: 20),
-            const SizedBox(width: 12),
-          ],
+          _iconBadge(icon, bg: iconBg, fg: iconFg),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  AppLanguage.text(context, title),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  title,
+                  style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                if (subtitle != null)
-                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                Text(subtitle, style: t.bodySmall),
               ],
             ),
           ),
-          if (value != null) ...[
-            Text(value, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(width: 4),
-          ],
-          const Icon(
-            StitchIcons.chevron_right,
-            size: 18,
-            color: AppColors.muted,
+          Switch.adaptive(
+            value: value,
+            activeTrackColor: AppColors.amber,
+            activeThumbColor: Colors.white,
+            onChanged: onChanged,
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

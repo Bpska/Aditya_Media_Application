@@ -1,24 +1,24 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Amber — primary / CTA accent, used sparingly */
-  --color-amber: #f59e0b;
-  --color-amber-hover: #d97706;
-  --color-amber-text: #92400e;
-  --color-amber-50: #fffbeb;
+  /* Royal Blue & Cyan — primary / CTA accent */
+  --color-amber: #002e9e;
+  --color-amber-hover: #00baf2;
+  --color-amber-text: #002e9e;
+  --color-amber-50: #eaf4ff;
 
-  /* Emerald — success / positive / WhatsApp-style actions */
+  /* Emerald — success / positive */
   --color-ok: #059669;
   --color-ok-50: #ecfdf5;
 
-  /* Slate neutrals — the backbone of the UI */
-  --color-ink: #0f172a;
+  /* Cool Ice & Navy neutrals */
+  --color-ink: #0b1a33;
   --color-muted: #475569;
   --color-placeholder: #94a3b8;
-  --color-line: #e2e8f0;
-  --color-subtle: #f1f5f9;
+  --color-line: #dce7f7;
+  --color-subtle: #eff6ff;
   --color-surface: #ffffff;
-  --color-page: #fafaf9;
+  --color-page: #f7faff;
 
   /* Red — error / destructive */
   --color-danger: #dc2626;
@@ -42,21 +42,55 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 /* Dark mode (#121212 base) */
 html.dark {
   --color-page: #121212;
-  --color-surface: #1a1a1a;
-  --color-subtle: #242424;
-  --color-line: #2e2e2e;
+  --color-surface: #1a1d24;
+  --color-subtle: #242934;
+  --color-line: #2e3442;
   --color-ink: #f8fafc;
-  --color-muted: #94a3b8;
+  --color-muted: #cbd5e1;
   --color-placeholder: #64748b;
-  --color-amber-50: rgba(245, 158, 11, 0.14);
-  --color-amber-text: #fcd34d;
+  --color-amber: #00baf2;
+  --color-amber-hover: #38bdf8;
+  --color-amber-50: rgba(0, 186, 242, 0.16);
+  --color-amber-text: #38bdf8;
   --color-ok-50: rgba(5, 150, 105, 0.16);
   --color-danger-50: rgba(220, 38, 38, 0.16);
   color-scheme: dark;
 }
 
-html.dark .bg-white {
-  background-color: #1a1a1a;
+html.dark .bg-white,
+html.dark .bg-white\/85,
+html.dark .bg-white\/90 {
+  background-color: #1a1d24 !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #242934 !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: #2e3442 !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #14171d !important;
+  color: #f8fafc !important;
+  border-color: #2e3442 !important;
 }
 
 html.dark .liquid-glass {
@@ -71,7 +105,7 @@ html.dark .liquid-glass {
 /* Apple Liquid Glass for floating overlays only (dialogs, popovers, drawers). */
 .liquid-glass {
   position: relative;
-  background: rgba(255, 253, 248, 0.78);
+  background: rgba(247, 250, 255, 0.78);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.48);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../providers/app_providers.dart';
 import '../../providers/insurance_provider.dart';
+import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
 
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/network/dio_client.dart';
 import '../discover/discover_screens.dart';
 import 'widgets/home_header.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../core/theme/stitch_icons.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -67,8 +69,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(homeSettingsProvider).asData?.value ?? const {};
     final openAuditions = settings['openAuditions'] as int?;
-    final heroTitle = settings['home.heroTitle'] as String?;
-    final heroHeight = (settings['home.heroHeight'] as num? ?? 290).toDouble().clamp(220.0, 440.0);
+    final rawHeroTitle = (settings['home.heroTitle'] as String?)?.trim();
+    final heroTitle = (rawHeroTitle == null || rawHeroTitle.isEmpty)
+        ? null
+        : rawHeroTitle;
+    final rawHeroSub = (settings['home.heroSubtitle'] as String?)?.trim();
+    final heroSubtitle = (rawHeroSub == null || rawHeroSub.isEmpty)
+        ? null
+        : rawHeroSub;
+    final rawHeroCta = (settings['home.heroActionLabel'] as String?)?.trim();
+    final heroCta = (rawHeroCta == null || rawHeroCta.isEmpty)
+        ? null
+        : rawHeroCta;
+    final heroHeight = (settings['home.heroHeight'] as num? ?? 136)
+        .toDouble()
+        .clamp(115.0, 175.0);
     final heroImageUrl = Env.mediaUrl(settings['home.heroImageUrl'] as String?);
     final rawSlider = settings['home.heroImages'];
     final heroImages = <String>[
@@ -91,224 +106,270 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final unreadCount = ref.watch(unreadNotificationsProvider).asData?.value ?? 0;
     final feed = ref.watch(feedProvider);
     final t = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hour = DateTime.now().hour;
+    final baseGreeting = hour < 12
+        ? AppLanguage.text(context, 'Good Morning')
+        : (hour < 17
+              ? AppLanguage.text(context, 'Good Afternoon')
+              : AppLanguage.text(context, 'Good Evening'));
+    final firstName = user?.name?.trim().split(' ').first;
+    final greetingText = (firstName != null && firstName.isNotEmpty)
+        ? '$baseGreeting, $firstName'
+        : baseGreeting;
+
     return Scaffold(
       appBar: HomeHeader(
         unreadCount: unreadCount,
-        greeting: user?.name == null
-            ? 'Welcome to Aditya Media'
-            : 'Welcome, ${user!.name!.split(' ').first}',
-        onSearchTap: () => context.push('/search'),
+        greeting: greetingText,
         onBellTap: () => context.push('/notifications'),
         onProfileTap: () => context.push('/profile'),
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: heroHeight),
-                child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: _HeroImageSlider(images: heroImages),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.brownDeep,
-                            AppColors.brown.withValues(alpha: .85),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text.rich(
-                          heroTitle == null
-                              ? const TextSpan(
-                                  text: 'Welcome to\n',
-                                  children: [
-                                    TextSpan(
-                                      text: 'Aditya Media',
-                                      style: TextStyle(color: AppColors.amber),
-                                    ),
-                                  ],
-                                )
-                              : TextSpan(text: heroTitle),
-                          style: t.displaySmall?.copyWith(color: Colors.white),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          settings['home.heroSubtitle'] as String? ??
-                              'Dream. Act. Achieve.',
-                          style: t.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: .85),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        DesignButton(
-                          settings['home.heroActionLabel'] as String? ??
-                              'Explore Opportunities',
-                          height: 38,
-                          icon: StitchIcons.arrow_forward,
-                          onPressed: () => context.push('/opportunities'),
-                        ),
-                      ],
-                    ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.outline),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.brown.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: () => context.push('/opportunities'),
+                  child: SizedBox(
+                    height: heroHeight,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RepaintBoundary(
+                          child: _HeroImageSlider(images: heroImages),
+                        ),
+                        if (heroTitle != null ||
+                            heroSubtitle != null ||
+                            heroCta != null)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0.52),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (heroTitle != null)
+                                    Text(
+                                      heroTitle,
+                                      style: t.titleMedium?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  if (heroSubtitle != null)
+                                    Text(
+                                      heroSubtitle,
+                                      style: t.bodySmall?.copyWith(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.92,
+                                        ),
+                                      ),
+                                    ),
+                                  if (heroCta != null) ...[
+                                    const SizedBox(height: 6),
+                                    DesignButton(
+                                      heroCta,
+                                      height: 32,
+                                      icon: StitchIcons.arrow_forward,
+                                      onPressed: () =>
+                                          context.push('/opportunities'),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            if (unreadCount > 0) ...[
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => context.push('/notifications'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.amber.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.amber.withValues(alpha: .45),
-                    ),
+            const SizedBox(height: 14),
+            // Glossy glassmorphic Audition Highlight Card
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [
+                          const Color(0xFF142A57),
+                          const Color(0xFF1B3B7A),
+                        ]
+                      : [
+                          const Color(0xFFEBF5FF),
+                          const Color(0xFFD9EEFF),
+                        ],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.brown.withValues(alpha: isDark ? 0.28 : 0.10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        StitchIcons.notifications_outlined,
-                        color: AppColors.brown,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '$unreadCount unread app ${unreadCount == 1 ? 'notification' : 'notifications'} — tap to view',
-                          style: t.labelLarge?.copyWith(color: AppColors.brown),
+                ],
+              ),
+              child: LiquidGlass(
+                borderRadius: BorderRadius.circular(20),
+                dark: isDark,
+                tintOpacity: isDark ? 0.36 : 0.45,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.amber.withValues(alpha: 0.18)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.amber.withValues(alpha: 0.4)
+                              : AppColors.lightSkyBorder,
                         ),
                       ),
-                      const Icon(
-                        StitchIcons.arrow_forward,
-                        color: AppColors.brown,
-                        size: 16,
+                      child: Icon(
+                        Icons.movie_creation_outlined,
+                        color: isDark ? AppColors.amber : AppColors.brown,
+                        size: 22,
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    AppColors.brownDeep,
-                    AppColors.brown,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLanguage.text(context, 'AUDITION HIGHLIGHT'),
+                            style: t.labelSmall?.copyWith(
+                              color: isDark ? AppColors.amber : AppColors.brown,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            settings['auditionsOpen'] == false
+                                ? AppLanguage.text(context, 'Auditions Closed')
+                                : (openAuditions == 1
+                                      ? AppLanguage.text(
+                                          context,
+                                          '1 audition is available',
+                                        )
+                                      : (openAuditions == null
+                                            ? AppLanguage.text(
+                                                context,
+                                                'Acting Auditions',
+                                              )
+                                            : '$openAuditions ${AppLanguage.text(context, 'auditions available')}')),
+                            style: t.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : AppColors.ink,
+                            ),
+                          ),
+                          Text(
+                            settings['auditionsOpen'] == false
+                                ? AppLanguage.text(
+                                    context,
+                                    'Check back when admin opens auditions',
+                                  )
+                                : AppLanguage.text(
+                                    context,
+                                    'Fill & submit your audition form',
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall?.copyWith(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.80)
+                                  : AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    DesignButton(
+                      AppLanguage.text(context, 'Apply Now'),
+                      compact: true,
+                      height: 34,
+                      onPressed: () => context.push('/opportunities'),
+                    ),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: AppColors.amber.withValues(alpha: .55),
-                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            // Symmetrical 2-card row: Acting Calls & Kalyan Bima Insurance
+            IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.amber.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      StitchIcons.star,
-                      color: AppColors.amber,
-                      size: 24,
+                  Expanded(
+                    child: _feature(
+                      context,
+                      Icons.movie_creation_outlined,
+                      AppLanguage.text(context, 'Acting Calls'),
+                      openAuditions == null
+                          ? AppLanguage.text(context, 'Explore auditions')
+                          : '$openAuditions ${AppLanguage.text(context, 'Auditions')}',
+                      '/opportunities',
+                      AppColors.brown,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'AUDITION HIGHLIGHT',
-                          style: t.labelSmall?.copyWith(
-                            color: AppColors.amber,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          settings['auditionsOpen'] == false
-                              ? 'Auditions Closed'
-                              : openAuditions == null
-                              ? 'Acting Auditions'
-                              : '$openAuditions Open ${openAuditions == 1 ? 'Audition' : 'Auditions'} Now',
-                          style: t.titleMedium?.copyWith(color: Colors.white),
-                        ),
-                        Text(
-                          settings['auditionsOpen'] == false
-                              ? 'Check back when admin opens auditions'
-                              : 'Fill & submit your audition form',
-                          style: t.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: .8),
-                          ),
-                        ),
-                      ],
+                    child: _feature(
+                      context,
+                      StitchIcons.verified_user,
+                      AppLanguage.text(context, 'Kalyan Bima Insurance'),
+                      maxCover > 0
+                          ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
+                          : AppLanguage.text(context, 'View coverage and plans'),
+                      '/insurance',
+                      AppColors.crimson,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  DesignButton(
-                    'Apply',
-                    height: 36,
-                    onPressed: () => context.push('/opportunities'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _feature(
-                    context,
-                    StitchIcons.star,
-                    'Acting Calls',
-                    openAuditions == null
-                        ? 'Explore auditions'
-                        : '$openAuditions open ${openAuditions == 1 ? 'audition' : 'auditions'}',
-                    '/opportunities',
-                    AppColors.amber,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _feature(
-                    context,
-                    StitchIcons.verified_user,
-                    'Kalyan Bima Insurance',
-                    maxCover > 0
-                        ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
-                        : 'View coverage and plans',
-                    '/insurance',
-                    AppColors.crimson,
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: 12),
             Row(
@@ -336,7 +397,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: [
                           Icon(item.$1, size: 22, color: item.$4),
                           const SizedBox(height: 6),
-                          Text(item.$2, style: t.labelSmall),
+                          Text(AppLanguage.text(context, item.$2), style: t.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
@@ -345,7 +406,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            SectionHeading('Community', action: 'See All', onTap: () => context.go('/shorts')),
+            SectionHeading(
+              AppLanguage.text(context, 'Community'),
+              action: AppLanguage.text(context, 'See All'),
+              onTap: () => context.go('/shorts'),
+            ),
             const SizedBox(height: 12),
             if (feed.items.isNotEmpty)
               SizedBox(height: 210, child: ListView.separated(
@@ -373,66 +438,170 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             else DesignCard(child: Text(feed.error ?? 'New stories will appear here when published.')),
             const SizedBox(height: 16),
             SectionHeading(
-              'Latest News',
-              action: 'View All',
+              AppLanguage.text(context, 'Latest News'),
+              action: AppLanguage.text(context, 'View All'),
               onTap: () => context.push('/blogs'),
             ),
             const SizedBox(height: 12),
-            if (feed.items.isNotEmpty)
+            if (feed.items.isNotEmpty) ...[
               DesignCard(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.zero,
                 onTap: () => context.push(
                   '/article/${Uri.encodeComponent(feed.items.first.slug)}',
                   extra: feed.items.first,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (feed.items.first.coverUrl != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.network(
-                          feed.items.first.coverUrl!,
-                          width: 96,
-                          height: 80,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const DesignImage(
-                            'home_modern_bento',
-                            5,
-                            width: 96,
-                            height: 80,
-                          ),
-                        ),
-                      )
-                    else
-                      const DesignImage(
-                        'home_modern_bento',
-                        5,
-                        width: 96,
-                        height: 80,
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(18),
                       ),
-                    const SizedBox(width: 12),
-                    Expanded(
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: feed.items.first.coverUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: feed.items.first.coverUrl!,
+                                memCacheWidth: 720,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => const DesignImage(
+                                  'home_modern_bento',
+                                  5,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : const DesignImage(
+                                'home_modern_bento',
+                                5,
+                                fit: BoxFit.cover,
+                              ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.amber.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              feed.items.first.categoryLabel ?? 'Latest News',
+                              style: t.labelSmall?.copyWith(
+                                color: AppColors.brown,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             feed.items.first.title,
-                            style: t.titleMedium,
+                            style: t.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            feed.items.first.categoryLabel ?? 'Latest News',
-                            style: t.bodySmall,
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Text(
+                                AppLanguage.text(context, 'Read Story'),
+                                style: t.labelSmall?.copyWith(
+                                  color: AppColors.amber,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                StitchIcons.chevron_right,
+                                size: 15,
+                                color: AppColors.amber,
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-              )
-            else DesignCard(
+              ),
+              for (final item in feed.items.skip(1).take(2)) ...[
+                const SizedBox(height: 10),
+                DesignCard(
+                  padding: const EdgeInsets.all(10),
+                  onTap: () => context.push(
+                    '/article/${Uri.encodeComponent(item.slug)}',
+                    extra: item,
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: item.coverUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: item.coverUrl!,
+                                width: 76,
+                                height: 64,
+                                memCacheWidth: 240,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => const DesignImage(
+                                  'home_modern_bento',
+                                  5,
+                                  width: 76,
+                                  height: 64,
+                                ),
+                              )
+                            : const DesignImage(
+                                'home_modern_bento',
+                                5,
+                                width: 76,
+                                height: 64,
+                              ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.categoryLabel ?? 'News',
+                              style: t.labelSmall?.copyWith(
+                                color: AppColors.amber,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              item.title,
+                              style: t.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        StitchIcons.chevron_right,
+                        size: 18,
+                        color: AppColors.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ] else DesignCard(
               onTap: () => context.push('/blogs'),
               child: const Text('Explore news and stories from our editorial team.'),
             ),
@@ -453,10 +622,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     onTap: () => context.push(route),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Row(
           children: [
-            Icon(icon, color: color, size: 26, fill: 1),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20, fill: 1),
+            ),
             const Spacer(),
             Icon(
               StitchIcons.arrow_forward,
@@ -466,9 +644,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 2),
-        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ],
     ),
   );
@@ -505,12 +700,12 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
   void _syncTimer() {
     _timer?.cancel();
     if (widget.images.length < 2) return;
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+    _timer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
       if (!mounted || !_controller.hasClients || widget.images.isEmpty) return;
       final next = (_index + 1) % widget.images.length;
       _controller.animateToPage(
         next,
-        duration: const Duration(milliseconds: 500),
+        duration: const Duration(milliseconds: 450),
         curve: Curves.easeOutCubic,
       );
     });
@@ -532,6 +727,7 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
       return CachedNetworkImage(
         imageUrl: widget.images.first,
         fit: BoxFit.cover,
+        memCacheWidth: 1080,
         errorWidget: (_, _, _) =>
             const DesignImage('home_modern_bento', 1, radius: 0),
       );
@@ -546,30 +742,41 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
           itemBuilder: (_, i) => CachedNetworkImage(
             imageUrl: widget.images[i],
             fit: BoxFit.cover,
+            memCacheWidth: 1080,
             errorWidget: (_, _, _) =>
                 const DesignImage('home_modern_bento', 1, radius: 0),
           ),
         ),
         Positioned(
-          right: 14,
-          bottom: 14,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (int i = 0; i < widget.images.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  margin: const EdgeInsets.only(left: 4),
-                  width: i == _index ? 16 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i == _index
-                        ? AppColors.amber
-                        : Colors.white.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-            ],
+          left: 0,
+          right: 0,
+          bottom: 10,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.32),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < widget.images.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: i == _index ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _index
+                            ? AppColors.amber
+                            : Colors.white.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ],

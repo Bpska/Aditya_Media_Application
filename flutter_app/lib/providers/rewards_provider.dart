@@ -10,3 +10,13 @@ final streakProvider = FutureProvider.autoDispose<StreakModel>((ref) {
 final referralProvider = FutureProvider.autoDispose<ReferralModel>((ref) {
   return ref.watch(rewardsRepositoryProvider).referral();
 });
+
+final rewardsCatalogProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
+      return ref.watch(rewardsRepositoryProvider).rewardsCatalog();
+    });
+
+final myRedemptionsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
+      return ref.watch(rewardsRepositoryProvider).myRedemptions();
+    });

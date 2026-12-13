@@ -71,9 +71,26 @@ services:
     environment:
       PORT: 3100
       API_BASE_URL: http://backend:5100/api/v1
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     ports:
       - '3100:3100'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  website:
+    build:
+      context: ./website
+      dockerfile: Dockerfile
+    container_name: aditya_website
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      API_BASE_URL: http://backend:5100/api/v1
+      NEXT_PUBLIC_API_URL: https://api.adityamedia.in/api/v1
+      NEXT_PUBLIC_SITE_URL: https://adityamedia.in
+    ports:
+      - '3000:3000'
     depends_on:
       backend:
         condition: service_healthy

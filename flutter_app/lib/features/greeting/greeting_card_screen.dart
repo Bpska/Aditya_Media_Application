@@ -8,12 +8,19 @@ import 'package:path_provider/path_provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../core/config/env.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/design_widgets.dart';
 
-typedef GreetingTemplate = ({String key, String label, String greeting});
+typedef GreetingTemplate = ({
+  String key,
+  String label,
+  String greeting,
+  String? imageUrl,
+});
 
 final greetingTemplatesProvider =
     FutureProvider.autoDispose<List<GreetingTemplate>>((ref) async {
@@ -26,6 +33,7 @@ final greetingTemplatesProvider =
               key: item['key'] as String,
               label: item['label'] as String,
               greeting: item['greeting'] as String,
+              imageUrl: Env.mediaUrl(item['imageUrl'] as String?),
             ),
           )
           .toList();
@@ -163,47 +171,91 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
           children: [
             Screenshot(
               controller: _capture,
-              child: DesignCard(
-                color: AppColors.brownDeep,
-                padding: const EdgeInsets.all(24),
-                child: Column(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Stack(
                   children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.amber, width: 2),
+                    if (_published?.elementAtOrNull(_occasion)?.imageUrl
+                        case final String bgUrl)
+                      Positioned.fill(
+                        child: CachedNetworkImage(
+                          imageUrl: bgUrl,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, _, _) =>
+                              const ColoredBox(color: AppColors.brownDeep),
+                        ),
+                      )
+                    else
+                      const Positioned.fill(
+                        child: ColoredBox(color: AppColors.brownDeep),
                       ),
-                      child: const DesignImage(
-                        'greeting_card_studio',
-                        0,
-                        radius: 99,
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(
+                            alpha:
+                                _published
+                                        ?.elementAtOrNull(_occasion)
+                                        ?.imageUrl !=
+                                    null
+                                ? 0.45
+                                : 0.0,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.amber.withValues(alpha: 0.45),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      (_published?.elementAtOrNull(_occasion)?.label ??
-                              _occasions[_occasion])
-                          .toUpperCase(),
-                      style: t.labelSmall?.copyWith(
-                        color: AppColors.amber,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _message.text.trim().isEmpty
-                          ? 'Wishing you a wonderful celebration!'
-                          : _renderedMessage,
-                      style: t.headlineSmall?.copyWith(color: Colors.white),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'From ${_name.text.trim().isEmpty ? 'Aditya Media' : _name.text.trim()}',
-                      style: t.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: .8),
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.amber,
+                                width: 2,
+                              ),
+                            ),
+                            child: const DesignImage(
+                              'greeting_card_studio',
+                              0,
+                              radius: 99,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            (_published?.elementAtOrNull(_occasion)?.label ??
+                                    _occasions[_occasion])
+                                .toUpperCase(),
+                            style: t.labelSmall?.copyWith(
+                              color: AppColors.amber,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _message.text.trim().isEmpty
+                                ? 'Wishing you a wonderful celebration!'
+                                : _renderedMessage,
+                            style: t.headlineSmall?.copyWith(
+                              color: Colors.white,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'From ${_name.text.trim().isEmpty ? 'Aditya Media' : _name.text.trim()}',
+                            style: t.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: .85),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

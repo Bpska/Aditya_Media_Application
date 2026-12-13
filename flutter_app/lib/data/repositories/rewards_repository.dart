@@ -51,4 +51,34 @@ class RewardsRepository {
       throw DioClient.toApiException(e);
     }
   }
+
+  Future<List<Map<String, dynamic>>> rewardsCatalog() async {
+    try {
+      final res = await _client.dio.get('/engagement/rewards');
+      return ((DioClient.unwrap(res) as List?) ?? [])
+          .cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> myRedemptions() async {
+    try {
+      final res = await _client.dio.get('/engagement/rewards/me');
+      return ((DioClient.unwrap(res) as List?) ?? [])
+          .cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
+  Future<int> redeem(String rewardId) async {
+    try {
+      final res = await _client.dio.post('/engagement/rewards/$rewardId/redeem');
+      final data = DioClient.unwrap(res) as Map<String, dynamic>;
+      return (data['remainingPoints'] as int?) ?? 0;
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
 }

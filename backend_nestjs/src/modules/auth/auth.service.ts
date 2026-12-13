@@ -57,7 +57,7 @@ export class AuthService {
     // Only ever echo the code in local dev, and only when SMS is the mock provider
     // (so a misconfigured "development" staging box with real SMS never leaks it).
     const devEcho = isDev && isMockSms ? { devCode: code } : {};
-    return { sent: true, expiresInSeconds: ttl, ...devEcho };
+    return { sent: true, expiresInSeconds: ttl, otpLength: code.length, ...devEcho };
   }
 
   /** Per-phone cooldown + sliding-window cap, backed by Redis so it holds across instances. */

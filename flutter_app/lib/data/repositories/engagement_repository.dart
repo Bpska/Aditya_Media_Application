@@ -46,6 +46,16 @@ class EngagementRepository {
     }
   }
 
+  Future<List<Map<String, dynamic>>> quizLeaderboard() async {
+    try {
+      final res = await _client.dio.get('/engagement/quiz/leaderboard');
+      return ((DioClient.unwrap(res) as List?) ?? [])
+          .cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
   Future<QuizAnswerResult> answerQuiz(String quizId, int chosen) async {
     try {
       final res = await _client.dio.post(

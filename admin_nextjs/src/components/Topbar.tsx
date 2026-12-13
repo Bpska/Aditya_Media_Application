@@ -71,7 +71,7 @@ export default function Topbar({ role }: { role: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-line bg-white/85 px-6 py-3 backdrop-blur-md">
+      <header className="liquid-glass sticky top-0 z-30 flex items-center justify-between gap-4 border-x-0 border-t-0 border-b border-line px-6 py-3">
         <div className="min-w-0">
           <p className="text-xs text-placeholder">Admin / <span className="text-muted">{title}</span></p>
           <h1 className="truncate text-lg font-semibold text-ink">{title}</h1>
@@ -86,14 +86,14 @@ export default function Topbar({ role }: { role: string }) {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search… ( / )"
-              className="w-60 rounded-full border border-line bg-subtle py-2 pl-9 pr-14 text-sm outline-none focus:border-amber focus:bg-white focus:ring-2 focus:ring-amber-50"
+              className="w-60 rounded-full border border-line bg-subtle py-2 pl-9 pr-14 text-sm text-ink outline-none focus:border-amber focus:bg-surface focus:ring-2 focus:ring-amber-50"
               aria-label="Search"
             />
             <button
               type="button"
               onClick={() => setPaletteSignal((n) => n + 1)}
               title="Quick search & command palette (Ctrl+K)"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted hover:text-ink"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted hover:text-ink"
             >
               Ctrl K
             </button>

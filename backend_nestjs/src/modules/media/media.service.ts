@@ -7,7 +7,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 
 const execFileAsync = promisify(execFile);
 const VIDEOS_DIR = resolve(process.cwd(), 'uploads', 'videos');
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024; // 1 GB
 import { MediaType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { skip } from '../../common/utils/pagination';
@@ -74,12 +74,21 @@ export class MediaService {
   async uploadDirectVideo(
     userId: string,
     file: { originalname: string; mimetype: string; size: number; path: string },
+    quality?: string,
   ) {
     if (!file) throw new BadRequestException('Choose a video file to upload');
     if (file.size > MAX_VIDEO_BYTES) {
       await fs.unlink(file.path).catch(() => undefined);
-      throw new BadRequestException('Video exceeds 100 MB limit');
+      throw new BadRequestException('Video exceeds 1 GB limit');
     }
+
+    const scaleMap: Record<string, string> = {
+      '720p': "scale='min(1280,iw)':-2",
+      '1080p': "scale='min(1920,iw)':-2",
+      '2k': "scale='min(2560,iw)':-2",
+      '4k': "scale='min(3840,iw)':-2",
+    };
+    const scaleFilter = scaleMap[(quality ?? '').toLowerCase()] ?? "scale='min(1920,iw)':-2";
 
     await fs.mkdir(VIDEOS_DIR, { recursive: true });
     const id = randomUUID();
@@ -95,7 +104,7 @@ export class MediaService {
           '-vcodec', 'libx264',
           '-crf', '28',
           '-preset', 'veryfast',
-          '-vf', "scale='min(720,iw)':-2",
+          '-vf', scaleFilter,
           '-acodec', 'aac',
           '-b:a', '96k',
           '-movflags', '+faststart',

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Sparkles, Save } from 'lucide-react';
+import { CalendarDays, Sun, Save } from 'lucide-react';
 import { PageHeader, Card } from '@/components/ui';
 import { LANGS } from '@/components/form';
 import { api } from '@/lib/client';
@@ -150,7 +150,7 @@ function RasiEditor() {
       </div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Sparkles size={16} className="text-amber-600" aria-hidden /> Rasi predictions, grouped by sign
+          <Sun size={16} className="text-amber-600" aria-hidden /> Rasi predictions, grouped by sign
         </h2>
         <div className="flex items-center gap-3">
           <input type="date" className={`${inputCls} w-auto`} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />

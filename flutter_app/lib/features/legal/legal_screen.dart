@@ -1,21 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
-import '../../core/responsive/responsive.dart';
-import '../../core/theme/app_spacing.dart';
+import '../../core/network/dio_client.dart';
+import '../../core/theme/app_colors.dart';
+import '../../providers/app_providers.dart';
+import '../../widgets/design_widgets.dart';
 
-/// Privacy, terms, data deletion and AI disclosure. Reachable before and after
-/// login, as Google Play requires these to be easy to find inside the app.
-class LegalScreen extends StatelessWidget {
-  const LegalScreen({super.key});
+/// In-app Privacy Policy & Terms and Conditions viewer synced live with
+/// the Admin Panel (`GET /legal/json`) with clean offline fallback.
+class LegalScreen extends ConsumerStatefulWidget {
+  const LegalScreen({super.key, this.initialTab});
 
-  Future<void> _open(BuildContext context, String url) async {
+  final String? initialTab;
+
+  @override
+  ConsumerState<LegalScreen> createState() => _LegalScreenState();
+}
+
+class _LegalScreenState extends ConsumerState<LegalScreen> {
+  late int _tab;
+  final Map<String, ({String title, String updated, String content})> _cache = {};
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab == 'terms' ? 1 : 0;
+    Future.microtask(_load);
+  }
+
+  String get _slug => _tab == 1 ? 'terms' : 'privacy';
+
+  Future<void> _load() async {
+    final slug = _slug;
+    if (_cache.containsKey(slug)) {
+      setState(() {
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final lang = ref.read(languageProvider);
+      final res = await ref
+          .read(dioClientProvider)
+          .dio
+          .get('/legal/json', queryParameters: {'slug': slug, 'lang': lang});
+      final data = DioClient.unwrap(res) as Map<String, dynamic>;
+      if (!mounted) return;
+      _cache[slug] = (
+        title: data['title'] as String? ??
+            (slug == 'terms' ? 'Terms of Service' : 'Privacy Policy'),
+        updated: data['updated'] as String? ?? '',
+        content: data['content'] as String? ?? '',
+      );
+      setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = DioClient.toApiException(e).message;
+      });
+    }
+  }
+
+  Future<void> _openExternal(String url) async {
     final ok = await launchUrl(
       Uri.parse(url),
       mode: LaunchMode.externalApplication,
     );
-    if (!ok && context.mounted) {
+    if (!ok && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Could not open $url')));
     }
@@ -24,71 +86,148 @@ class LegalScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final current = _cache[_slug];
+    final fallbackText = _tab == 1
+        ? 'By using Aditya Media, you agree to use news, Jatra shorts, auditions, and community features respectfully. Content is published for informational and cultural purposes. Subscription and welfare services are governed by applicable Indian laws.'
+        : 'Aditya Media collects your mobile number for authentication and your selected language, Rasi, and notification preferences to personalise your experience. Data is encrypted in transit (HTTPS) and never sold to third parties. Contact ${Env.supportEmail} for privacy requests.';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Privacy & legal')),
-      body: ListView(
-        padding: context.listPadding,
-        children: [
-          _tile(
-            context,
-            Icons.privacy_tip_outlined,
-            'Privacy Policy',
-            'What we collect and how we use it',
-            Env.privacyPolicyUrl,
+      appBar: DesignHeader(
+        AppLanguage.text(context, 'Privacy & Terms'),
+        actions: [
+          IconButton(
+            tooltip: AppLanguage.text(context, 'Open in browser'),
+            icon: const Icon(Icons.open_in_new_rounded, size: 20),
+            onPressed: () => _openExternal(
+              _tab == 1 ? Env.termsUrl : Env.privacyPolicyUrl,
+            ),
           ),
-          _tile(
-            context,
-            Icons.description_outlined,
-            'Terms of Service',
-            'Rules for using Aditya Media',
-            Env.termsUrl,
-          ),
-          _tile(
-            context,
-            Icons.delete_outline_rounded,
-            'Delete account & data',
-            'Delete in-app from Profile, or request it on the web',
-            Env.deleteAccountUrl,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Your data', style: t.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'We collect your mobile number to sign you in, plus your language, rasi and '
-            'village choices to personalise content. Data is encrypted in transit (HTTPS). '
-            'We do not sell your personal data. You can delete your account and data at any time.',
-            style: t.bodyMedium,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('AI assistant', style: t.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'The in-app assistant uses a third-party AI service to answer questions. Your '
-            'messages are sent to that service to generate a reply. Answers can be wrong; '
-            'please do not share sensitive personal information in the chat.',
-            style: t.bodyMedium,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Questions? Contact ${Env.supportEmail}', style: t.bodySmall),
         ],
       ),
-    );
-  }
-
-  Widget _tile(
-    BuildContext context,
-    IconData icon,
-    String title,
-    String sub,
-    String url,
-  ) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(sub),
-      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-      onTap: () => _open(context, url),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
+        children: [
+          DesignTabs(
+            labels: [
+              AppLanguage.text(context, 'Privacy Policy'),
+              AppLanguage.text(context, 'Terms & Conditions'),
+            ],
+            selected: _tab,
+            onSelected: (i) {
+              setState(() => _tab = i);
+              _load();
+            },
+          ),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            DesignCard(
+              border: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _tab == 1
+                            ? Icons.description_outlined
+                            : Icons.privacy_tip_outlined,
+                        color: AppColors.brown,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          current?.title ??
+                              (_tab == 1
+                                  ? AppLanguage.text(
+                                      context,
+                                      'Terms & Conditions',
+                                    )
+                                  : AppLanguage.text(
+                                      context,
+                                      'Privacy Policy',
+                                    )),
+                          style: t.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (current != null && current.updated.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '${AppLanguage.text(context, 'Last updated')}: ${current.updated}',
+                      style: t.bodySmall?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: AppColors.outline),
+                  const SizedBox(height: 12),
+                  Text(
+                    (current != null && current.content.isNotEmpty)
+                        ? current.content
+                        : fallbackText,
+                    style: t.bodyMedium?.copyWith(height: 1.55),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      AppLanguage.text(
+                        context,
+                        'Showing offline summary while server is unreachable.',
+                      ),
+                      style: t.bodySmall?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          const SizedBox(height: 16),
+          DesignCard(
+            border: true,
+            onTap: () => _openExternal(Env.deleteAccountUrl),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.delete_outline_rounded,
+                  color: AppColors.error,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppLanguage.text(context, 'Account & Data Deletion'),
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        AppLanguage.text(
+                          context,
+                          'Open web portal to request permanent account deletion',
+                        ),
+                        style: t.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.open_in_new_rounded,
+                  size: 18,
+                  color: AppColors.muted,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

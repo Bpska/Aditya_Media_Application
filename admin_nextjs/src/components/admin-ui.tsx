@@ -10,26 +10,26 @@ import { AlertTriangle, Inbox } from 'lucide-react';
  * stock slate/amber/emerald/red scale).
  * ------------------------------------------------------------------------- */
 
-export const card = 'rounded-lg border border-slate-200 bg-white shadow-sm';
+export const card = 'rounded-xl border border-line bg-surface shadow-sm';
 
 export const thSticky =
-  'sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
+  'sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted';
 export const thRight = `${thSticky} text-right`;
-export const td = 'border-b border-slate-200 px-4 py-3 text-sm text-slate-700';
+export const td = 'border-b border-line px-4 py-3 text-sm text-ink';
 export const tdRight = `${td} text-right tabular-nums`;
 
 export const inputBase =
-  'w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 transition-colors ' +
-  'focus:border-amber-500 focus:ring-4 focus:ring-amber-100';
+  'w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-placeholder transition-colors ' +
+  'focus:border-amber focus:ring-4 focus:ring-amber-50';
 
-export const label = 'block text-sm font-medium text-slate-600';
+export const label = 'block text-sm font-medium text-muted';
 
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-white ' +
-  'transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#00BAF2] to-[#002E9E] px-4 py-2 text-sm font-semibold text-white shadow-sm ' +
+  'transition-all hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGhost =
-  'inline-flex items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 ' +
-  'transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink ' +
+  'transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60';
 export const btnDanger =
   'inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white ' +
   'transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60';

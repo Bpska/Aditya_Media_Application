@@ -1,39 +1,54 @@
-import { CheckCircle2, Shield, Smartphone } from 'lucide-react';
+import { CheckCircle2, Shield, Smartphone, Clapperboard } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
+import { PlayStoreBadge } from '@/components/Footer';
 import { PUBLIC_API } from '@/lib/api';
 
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <section className="rounded-2xl bg-brown p-8 text-white shadow-sm sm:p-10">
+      <section className="rounded-2xl border border-[#00BAF2]/25 bg-gradient-to-br from-[#001B5E] via-[#002E9E] to-[#0057C2] p-8 text-white shadow-md sm:p-10">
         <BrandLogo light size="lg" />
         <h1 className="mt-6 text-2xl font-bold sm:text-3xl">
-          Odisha&apos;s Regional News, Jatra Culture &amp; Community Hub
+          Odisha&apos;s Regional News, Acting Auditions &amp; Cultural Hub
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-amber-100/85 sm:text-base">
-          Aditya Media brings together hyper-local news in Odia, English, and Hindi, short-form Jatra reels, Odisha&apos;s village PIN directory, daily Panchang &amp; Rasi Phal, and Jatra Kalyan Bima artist welfare.
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sky-100/85 sm:text-base">
+          Aditya Media brings together hyper-local news in Odia, English, and Hindi, open acting auditions, community updates, Odisha&apos;s 30-district village PIN directory, daily Vedic Panchang &amp; Rasi Phal, and Jatra Kalyan Bima artist welfare.
         </p>
+        <div className="mt-6">
+          <PlayStoreBadge />
+        </div>
       </section>
 
       <section id="download" className="mt-10 grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-line bg-white p-6 shadow-sm">
-          <Smartphone className="h-6 w-6 text-amber" />
-          <h2 className="mt-3 text-lg font-bold text-ink">Aditya Media Android App</h2>
-          <ul className="mt-3 space-y-2 text-sm text-muted">
-            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Audio news reader &amp; adjustable text size</li>
-            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Jatra Shorts reels, troupe follows &amp; comments</li>
-            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Daily check-in streaks, quizzes, polls &amp; rewards</li>
-            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Festival greeting card generator with WhatsApp share</li>
+        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-brown">
+            <Smartphone className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-lg font-bold text-ink">Aditya Media Android App</h2>
+          <ul className="mt-3 space-y-2.5 text-sm text-muted">
+            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> Live acting audition notifications &amp; direct application form</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> Audio news reader &amp; instant Odia / English / Hindi switching</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> Community posts, Jatra reels, likes, shares &amp; comments</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> Daily check-in streaks, quizzes, polls &amp; festival greeting cards</li>
           </ul>
+          <div className="mt-5 pt-2">
+            <PlayStoreBadge />
+          </div>
         </div>
 
-        <div className="rounded-xl border border-line bg-white p-6 shadow-sm">
-          <Shield className="h-6 w-6 text-amber" />
-          <h2 className="mt-3 text-lg font-bold text-ink">Jatra Kalyan Bima Welfare</h2>
+        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-brown">
+            <Shield className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-lg font-bold text-ink">Jatra Kalyan Bima &amp; Artist Opportunities</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Dedicated accident and family insurance plans (Silver ₹365/yr, Gold ₹750/yr, Platinum ₹1,200/yr) for Jatra actors, musicians, costume staff, and stage workers—with digital policy cards and KYC verification inside the app.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3 border-t border-line pt-4 text-xs font-semibold text-brown">
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-subtle px-3.5 py-2.5 text-xs font-medium text-brown">
+            <Clapperboard className="h-4 w-4 shrink-0 text-amber" />
+            Real-time open/closed audition control managed directly by the Aditya Media casting team.
+          </div>
+          <div className="mt-5 flex flex-wrap gap-4 border-t border-line pt-4 text-xs font-semibold text-brown">
             <a href={`${PUBLIC_API}/legal/privacy`} target="_blank" rel="noreferrer" className="hover:underline">Privacy Policy</a>
             <a href={`${PUBLIC_API}/legal/terms`} target="_blank" rel="noreferrer" className="hover:underline">Terms of Service</a>
             <a href={`${PUBLIC_API}/legal/delete-account`} target="_blank" rel="noreferrer" className="hover:underline">Account Deletion</a>

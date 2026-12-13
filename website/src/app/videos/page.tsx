@@ -1,0 +1,83 @@
+import type { Metadata } from 'next';
+import { Tv } from 'lucide-react';
+import VideoGalleryClient, { type GalleryVideo } from '@/components/VideoGalleryClient';
+
+export const metadata: Metadata = {
+  title: 'Video Gallery (ଭିଡିଓ ଗ୍ୟାଲେରୀ) — Aditya Foods & Media',
+  description:
+    'Watch official Aditya Entertainment Sambalpuri songs, Odia comedy sketches, and studio programs on YouTube.',
+};
+
+const VIDEOS: GalleryVideo[] = [
+  {
+    id: 'v1',
+    category: 'Music',
+    duration: '04:12',
+    author: 'ଆଦିତ୍ୟ ମିଡିଆ',
+    date: '2025-08-15',
+    title: 'Aditya Entertainment Presents New Sambalpuri Song Mann karuchhe thei thei // Aseema panda / Ruku suna',
+    subtitle: 'Aditya Media Represents',
+    url: 'https://www.youtube.com/watch?v=D8XJkADd0Vk',
+    youtubeId: 'D8XJkADd0Vk',
+  },
+  {
+    id: 'v2',
+    category: 'Comedy & Entertainment',
+    duration: '03:45',
+    author: 'ଆଦିତ୍ୟ ମିଡିଆ',
+    date: '2025-09-02',
+    title: 'କିସ୍ତି ରୁ ଶାସ୍ତି | FULL VIDEO | Kisti Ru Sasti | Purna Chandra Histriya | Tinga Bhaina | Mahesh Dash',
+    subtitle: 'Aditya Media Represents',
+    url: 'https://youtube.com/@ss17523?si=ZnG7pZu12DHFMbuP',
+  },
+  {
+    id: 'v3',
+    category: 'Comedy & Entertainment',
+    duration: '05:30',
+    author: 'ଆଦିତ୍ୟ ମିଡିଆ',
+    date: '2025-07-20',
+    title: 'ପେନସନ ଦେଲା ଟେନସନ || Pension Dela Tension || FULL VIDEO || Mahesh Dash || Aditya Entertainment',
+    subtitle: 'Aditya Media Represents',
+    url: 'https://youtube.com/@ss17523?si=ZnG7pZu12DHFMbuP',
+  },
+  {
+    id: 'v4',
+    category: 'Comedy & Entertainment',
+    duration: '03:45',
+    author: 'ଆଦିତ୍ୟ ମିଡିଆ',
+    date: '2025-09-02',
+    title: 'କିସ୍ତିରୁ ଦେଲେ ମୁକ୍ତି ସରପଞ୍ଚ ବାବୁ | Purna Chandra Histria | Arabinda Jena | Aditya Entertainment',
+    subtitle: 'Aditya Media Represents',
+    url: 'https://youtube.com/@ss17523?si=ZnG7pZu12DHFMbuP',
+  },
+  {
+    id: 'v5',
+    category: 'Music',
+    duration: '03:14',
+    author: 'ଆଦିତ୍ୟ ମିଡିଆ',
+    date: '2023-10-01',
+    title: 'ରାଙ୍ଗା ବିଲା | New Comedy Song | Ranga Bila | Aditya Entertainment',
+    subtitle: 'Aditya Media Represents',
+    url: 'https://youtube.com/@ss17523?si=ZnG7pZu12DHFMbuP',
+  },
+];
+
+export default function VideosPage() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mb-8 rounded-2xl border border-[#CBE9FF] bg-[#E8F6FF] p-6 sm:p-8">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#002970]">
+          <Tv className="h-4 w-4 text-red-600" /> ଆଦିତ୍ୟ ଫୁଡ୍ସ ଏବଂ ମିଡିଆ · ଗୁଣବତ୍ତା ଏବଂ ସୃଜନଶୀଳତା
+        </span>
+        <h1 className="mt-2 text-2xl font-extrabold text-[#002970] sm:text-3xl">
+          ଭିଡିଓ ଗ୍ୟାଲେରୀ · Video Gallery
+        </h1>
+        <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+          ଆମ ୟୁଟ୍ୟୁବ୍ ଚ୍ୟାନେଲ୍ ଏବଂ ଷ୍ଟୁଡିଓ କାର୍ଯ୍ୟକ୍ରମର ଏକ ଝଲକ — Sambalpuri songs, Odia comedy, and cultural entertainment.
+        </p>
+      </div>
+
+      <VideoGalleryClient videos={VIDEOS} />
+    </div>
+  );
+}

@@ -25,6 +25,8 @@ class AdityaMediaApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: dark == true ? ThemeMode.dark : ThemeMode.light,
+      themeAnimationDuration: const Duration(milliseconds: 220),
+      themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: router,
       // Respect the user's font-size setting (accessibility) but cap extreme
       // values so layouts never break on any device.

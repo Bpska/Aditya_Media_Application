@@ -56,6 +56,59 @@ export class LegalController {
   }
 
   @Public()
+  @Get('json')
+  async json(
+    @Query('slug') slugParam: string | undefined,
+    @Query('lang') langParam: string | undefined,
+  ) {
+    const slug: 'privacy' | 'terms' | 'delete-account' =
+      slugParam === 'terms' || slugParam === 'delete-account' ? slugParam : 'privacy';
+    const lang: Language = langParam === 'od' || langParam === 'hi' ? langParam : 'en';
+    const baseInfo = this.info();
+    const row =
+      (await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: lang } } })) ??
+      (lang !== 'en'
+        ? await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: 'en' } } })
+        : null);
+
+    const fallbackHtml =
+      slug === 'terms'
+        ? termsPage(baseInfo)
+        : slug === 'delete-account'
+          ? deletePage(baseInfo)
+          : privacyPage(baseInfo);
+
+    const rawHtml = row ? sanitizeLegalHtml(row.bodyHtml) : fallbackHtml;
+    const plainText = rawHtml
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<\/(p|div|h1|h2|h3|li|tr)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<li>/gi, '• ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    const updated = row
+      ? row.updatedAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+      : baseInfo.updated;
+
+    return {
+      slug,
+      language: row?.language ?? 'en',
+      title: row?.title ?? (slug === 'terms' ? 'Terms of Service' : slug === 'delete-account' ? 'Delete Account' : 'Privacy Policy'),
+      updated,
+      content: plainText,
+      contactEmail: baseInfo.email,
+    };
+  }
+
+  @Public()
   @Get('privacy')
   async privacy(@Query('lang') lang: string | undefined, @Res() res: Response) {
     res.type('html').send(await this.render('privacy', lang, privacyPage));

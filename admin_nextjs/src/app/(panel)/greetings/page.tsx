@@ -8,12 +8,14 @@ import {
 } from '@/components/engagement';
 import { useList } from '@/lib/useList';
 import { api } from '@/lib/client';
+import { ImagePicker, imagePreviewUrl } from '@/components/ImageLibrary';
 
 type GreetingRow = {
   id: string;
   key: string;
   label: string;
   greeting: string;
+  imageUrl?: string | null;
   isActive: boolean;
   sortOrder: number;
 };
@@ -26,6 +28,7 @@ export default function GreetingsPage() {
   const [key, setKey] = useState('');
   const [label, setLabel] = useState('');
   const [greeting, setGreeting] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [err, setErr] = useState('');
@@ -37,6 +40,7 @@ export default function GreetingsPage() {
     setKey('');
     setLabel('');
     setGreeting('');
+    setImageUrl('');
     setSortOrder(0);
     setIsActive(true);
     setErr('');
@@ -47,6 +51,7 @@ export default function GreetingsPage() {
     setKey(g.key);
     setLabel(g.label);
     setGreeting(g.greeting);
+    setImageUrl(g.imageUrl ?? '');
     setSortOrder(g.sortOrder);
     setIsActive(g.isActive);
     setErr('');
@@ -63,6 +68,7 @@ export default function GreetingsPage() {
         key: key.trim().toLowerCase(),
         label: label.trim(),
         greeting: greeting.trim(),
+        imageUrl: imageUrl.trim() || null,
         sortOrder: Number(sortOrder) || 0,
         isActive,
       };
@@ -119,6 +125,13 @@ export default function GreetingsPage() {
             <Field label="Greeting text" hint="Use {name} where the user's name should appear.">
               <textarea rows={2} className={engInput} value={greeting} onChange={(e) => setGreeting(e.target.value)} maxLength={200} placeholder="ରଥଯାତ୍ରାର ଶୁଭକାମନା — {name}" required />
             </Field>
+            <Field label="Card background image" hint="Upload or pick a festival background photo for this Shubhechha Card.">
+              <ImagePicker
+                value={imageUrl || null}
+                onChoose={(img) => setImageUrl(img.cdnUrl)}
+                onClear={() => setImageUrl('')}
+              />
+            </Field>
             <Field label="Display order">
               <input type="number" min={0} className={engInput} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
             </Field>
@@ -161,8 +174,19 @@ export default function GreetingsPage() {
                   <tr key={g.id} className="border-t border-line hover:bg-subtle/40">
                     <td className={`${td} tabular-nums text-muted`}>{g.sortOrder}</td>
                     <td className={td}>
-                      <div className="font-medium text-ink">{g.label}</div>
-                      <div className="font-mono text-xs text-placeholder">{g.key}</div>
+                      <div className="flex items-center gap-2.5">
+                        {g.imageUrl && (
+                          <img
+                            src={imagePreviewUrl(g.imageUrl)}
+                            alt={g.label}
+                            className="h-9 w-12 shrink-0 rounded object-cover"
+                          />
+                        )}
+                        <div>
+                          <div className="font-medium text-ink">{g.label}</div>
+                          <div className="font-mono text-xs text-placeholder">{g.key}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className={`${td} max-w-[260px] truncate`}>{g.greeting}</td>
                     <td className={td}><Status value={g.isActive ? 'active' : 'inactive'} /></td>

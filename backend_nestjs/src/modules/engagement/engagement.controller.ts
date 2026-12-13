@@ -73,6 +73,13 @@ export class EngagementController {
     return this.engagement.quizQuestions();
   }
 
+  @Public()
+  @Get('quiz/leaderboard')
+  @ApiOperation({ summary: 'Top quiz & streak leaderboard' })
+  quizLeaderboard() {
+    return this.engagement.quizLeaderboard();
+  }
+
   @ApiBearerAuth()
   @Post('quiz/:id/answer')
   answer(

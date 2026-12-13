@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
 
-/// Apple Liquid Glass surface with all four required material properties:
-/// 1. Backdrop blur (24px) + saturation boost (165%)
-/// 2. Semantic low-opacity tint (warm cream in light, deep brown/ink in dark)
-/// 3. 1px gradient rim border (bright top edge fading toward bottom)
-/// 4. Top-edge inner light bloom highlight
+/// Apple iOS 18 / visionOS Liquid Glass surface with all four material properties:
+/// 1. Real background refraction: Backdrop blur (22px) + color saturation boost (165%)
+/// 2. True translucent tint (~52–58% opacity) so scrolling content genuinely refracts through
+/// 3. 1px specular rim border (bright white top highlight fading toward bottom)
+/// 4. Top-edge subsurface light bloom highlight
 ///
 /// Respects OS high-contrast / reduced-transparency settings by falling back
 /// to a solid surface when `highContrast` or `disableAnimations` is active.
@@ -19,12 +19,14 @@ class LiquidGlass extends StatelessWidget {
     required this.borderRadius,
     this.dark = false,
     this.padding,
+    this.tintOpacity,
   });
 
   final Widget child;
   final BorderRadius borderRadius;
   final bool dark;
   final EdgeInsetsGeometry? padding;
+  final double? tintOpacity;
 
   static List<double> _saturationMatrix(double s) {
     final inv = 1 - s;
@@ -61,14 +63,12 @@ class LiquidGlass extends StatelessWidget {
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
 
+    final effectiveOpacity = tintOpacity ?? (dark ? 0.56 : 0.56);
     final tintColor = reduceTransparency
         ? (dark ? AppColors.darkSurface : AppColors.lightSurface)
         : (dark
-              ? AppColors.brownDeep.withValues(alpha: 0.68)
-              : Color.alphaBlend(
-                  AppColors.brown.withValues(alpha: 0.05),
-                  AppColors.lightSurface,
-                ).withValues(alpha: 0.92));
+              ? const Color(0xFF0A1936).withValues(alpha: effectiveOpacity)
+              : const Color(0xFFF4F8FF).withValues(alpha: effectiveOpacity));
 
     final inner = CustomPaint(
       foregroundPainter: _GlassRimPainter(
@@ -79,12 +79,12 @@ class LiquidGlass extends StatelessWidget {
         decoration: BoxDecoration(color: tintColor, borderRadius: borderRadius),
         child: Stack(
           children: [
-            // Soft top inner bloom highlight (Property 4)
+            // Soft top inner specular bloom (Property 4)
             Positioned(
               left: 0,
               right: 0,
               top: 0,
-              height: 10,
+              height: 16,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -93,7 +93,7 @@ class LiquidGlass extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.white.withValues(alpha: dark ? 0.24 : 0.55),
+                        Colors.white.withValues(alpha: dark ? 0.24 : 0.62),
                         Colors.white.withValues(alpha: 0.0),
                       ],
                     ),
@@ -111,17 +111,21 @@ class LiquidGlass extends StatelessWidget {
     );
 
     if (reduceTransparency) {
-      return ClipRRect(borderRadius: borderRadius, child: inner);
+      return RepaintBoundary(
+        child: ClipRRect(borderRadius: borderRadius, child: inner),
+      );
     }
 
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.compose(
-          outer: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          inner: ColorFilter.matrix(_saturationMatrix(1.65)),
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.compose(
+            outer: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            inner: ColorFilter.matrix(_saturationMatrix(1.65)),
+          ),
+          child: inner,
         ),
-        child: inner,
       ),
     );
   }
@@ -138,17 +142,15 @@ class _GlassRimPainter extends CustomPainter {
     final rrect = borderRadius.toRRect(rect).deflate(0.5);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
+      ..strokeWidth = 1.15
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          dark
-              ? Colors.white.withValues(alpha: 0.42)
-              : AppColors.brown.withValues(alpha: 0.16),
-          dark
-              ? Colors.white.withValues(alpha: 0.10)
-              : AppColors.brown.withValues(alpha: 0.24),
+          Colors.white.withValues(alpha: dark ? 0.55 : 0.88),
+          (dark ? Colors.white : AppColors.brown).withValues(
+            alpha: dark ? 0.16 : 0.22,
+          ),
         ],
       ).createShader(rect);
     canvas.drawRRect(rrect, paint);

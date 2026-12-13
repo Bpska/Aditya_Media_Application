@@ -66,21 +66,27 @@ export default function LoginPage() {
   }
 
   const input =
-    'w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none transition focus:border-amber focus:ring-2 focus:ring-amber-50';
+    'w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition focus:border-amber focus:ring-2 focus:ring-amber-50';
   const tabCls = (active: boolean) =>
     `flex-1 rounded-md py-2 text-xs font-semibold transition ${
-      active ? 'bg-amber text-white' : 'text-muted hover:text-ink'
+      active ? 'bg-gradient-to-r from-[#00BAF2] to-[#002E9E] text-white shadow-sm' : 'text-muted hover:text-ink'
     }`;
 
   return (
     <main className="grid min-h-screen place-items-center bg-page px-4">
-      <div className="w-full max-w-sm rounded-md border border-line bg-surface p-8 shadow-sm">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-sm">
         <div className="mb-6 flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-amber text-sm font-bold text-white">
-            AM
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand-logo.jpeg"
+            alt="Aditya Media"
+            className="h-11 w-11 shrink-0 rounded-full object-cover shadow-sm"
+          />
           <div>
-            <h1 className="font-display text-lg font-semibold leading-tight tracking-wide text-ink">Aditya Media</h1>
+            <h1 className="font-display text-lg font-bold leading-tight tracking-tight">
+              <span className="text-[#002E9E]">Aditya </span>
+              <span className="text-[#00BAF2]">Media</span>
+            </h1>
             <p className="text-xs text-muted">Admin panel</p>
           </div>
         </div>

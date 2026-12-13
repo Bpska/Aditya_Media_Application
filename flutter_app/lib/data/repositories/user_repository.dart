@@ -28,6 +28,7 @@ class UserRepository {
   /// settings). Only non-null fields are sent.
   Future<UserModel> updatePreferences({
     String? name,
+    String? gender,
     String? email,
     String? password,
     String? language,
@@ -37,6 +38,7 @@ class UserRepository {
   }) async {
     final data = <String, dynamic>{
       'name': ?name,
+      'gender': ?gender,
       'email': ?email,
       'password': ?password,
       'languagePref': ?language,

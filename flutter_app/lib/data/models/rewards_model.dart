@@ -4,17 +4,20 @@ class StreakModel {
     required this.checkedInToday,
     required this.points,
     required this.rewardPerCheckIn,
+    this.streakEnabled = true,
   });
   final int streak;
   final bool checkedInToday;
   final int points;
   final int rewardPerCheckIn;
+  final bool streakEnabled;
 
   factory StreakModel.fromJson(Map<String, dynamic> j) => StreakModel(
     streak: (j['streak'] as int?) ?? 0,
     checkedInToday: j['checkedInToday'] as bool? ?? false,
     points: (j['points'] as int?) ?? 0,
-    rewardPerCheckIn: (j['rewardPerCheckIn'] as int?) ?? 5,
+    rewardPerCheckIn: (j['rewardPerCheckIn'] as int?) ?? 9,
+    streakEnabled: j['streakEnabled'] as bool? ?? true,
   );
 }
 

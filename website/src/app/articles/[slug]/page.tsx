@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Calendar, Eye, MessageSquare } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { apiGet } from '@/lib/api';
 
@@ -29,47 +29,57 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   const commentsRes = await apiGet<{ items: Comment[]; total: number }>(`/articles/${article.id}/comments?limit=20`);
   const comments = commentsRes?.items ?? [];
+  const readMins = Math.max(1, Math.ceil(article.body.split(/\s+/).length / 180));
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link href="/" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-brown hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Back to News
+      <Link href="/" className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-bold text-[#002E9E] transition-colors hover:border-[#00BAF2]">
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Newsroom
       </Link>
 
-      <article className="rounded-xl border border-line bg-white p-6 shadow-sm sm:p-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-text">
+      <article className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-10">
+        <div className="mb-4 flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="rounded-full bg-[#EAF4FF] px-3 py-1 font-bold text-[#002E9E]">
             {article.category?.nameEn ?? 'News'}
           </span>
-          <span className="uppercase text-muted">{article.language}</span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold uppercase text-slate-600">
+            {article.language}
+          </span>
           {article.publishedAt && (
-            <span className="text-placeholder">· {new Date(article.publishedAt).toLocaleDateString('en-IN')}</span>
+            <span className="inline-flex items-center gap-1 text-placeholder">
+              <Calendar className="h-3.5 w-3.5" />
+              {new Date(article.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
           )}
-          <span className="text-placeholder">· {article.viewCount.toLocaleString('en-IN')} views</span>
+          <span className="inline-flex items-center gap-1 text-placeholder">
+            <Eye className="h-3.5 w-3.5" /> {article.viewCount.toLocaleString('en-IN')} views · {readMins} min read
+          </span>
         </div>
 
-        <h1 className="text-2xl font-bold leading-snug text-ink sm:text-3xl">{article.title}</h1>
+        <h1 className="text-2xl font-extrabold leading-tight text-ink sm:text-4xl">{article.title}</h1>
         {article.summary && (
-          <p className="mt-3 border-l-2 border-amber pl-4 text-base text-muted">{article.summary}</p>
+          <p className="mt-4 rounded-r-xl border-l-4 border-[#00BAF2] bg-[#F4F8FF] px-4 py-3 text-base font-medium leading-relaxed text-slate-700">
+            {article.summary}
+          </p>
         )}
 
-        <div className="mt-6 space-y-4 text-base leading-relaxed text-ink whitespace-pre-line">
+        <div className="mt-7 space-y-4 whitespace-pre-line text-base leading-8 text-ink">
           {article.body}
         </div>
       </article>
 
-      <section className="mt-8 rounded-xl border border-line bg-white p-6 shadow-sm">
+      <section className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-xs">
         <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-          <MessageSquare className="h-4 w-4 text-amber" /> Reader Comments ({commentsRes?.total ?? comments.length})
+          <MessageSquare className="h-4 w-4 text-[#00BAF2]" /> Reader Notes ({commentsRes?.total ?? comments.length})
         </h2>
         {comments.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No comments yet. Join the conversation in the Aditya Media Android app.</p>
+          <p className="mt-2 text-sm text-muted">No reader notes yet.</p>
         ) : (
           <ul className="mt-4 space-y-3">
             {comments.map((c) => (
-              <li key={c.id} className="rounded-lg border border-line/70 bg-page p-4">
+              <li key={c.id} className="rounded-xl border border-line/80 bg-page p-4">
                 <div className="flex items-center justify-between text-xs text-muted">
-                  <span className="font-semibold text-ink">{c.user?.name ?? 'Reader'}</span>
+                  <span className="font-bold text-ink">{c.user?.name ?? 'Reader'}</span>
                   <span>{new Date(c.createdAt).toLocaleDateString('en-IN')}</span>
                 </div>
                 <p className="mt-1.5 text-sm text-ink">{c.body}</p>

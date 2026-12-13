@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../core/theme/stitch_icons.dart';
 import '../../data/models/short_model.dart';
 import '../../providers/shorts_provider.dart';
@@ -529,18 +530,18 @@ class _ReelAction extends StatelessWidget {
     onTap: onTap,
     child: Column(
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.brownDeep.withValues(alpha: .7),
-          ),
-          child: Icon(
-            icon,
-            size: 24,
-            fill: filled ? 1 : 0,
-            color: filled ? AppColors.amber : Colors.white,
+        LiquidGlass(
+          dark: true,
+          borderRadius: BorderRadius.circular(999),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              icon,
+              size: 24,
+              fill: filled ? 1 : 0,
+              color: filled ? AppColors.amber : Colors.white,
+            ),
           ),
         ),
         const SizedBox(height: 4),

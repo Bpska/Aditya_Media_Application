@@ -13,14 +13,26 @@ export class UsersService {
   ) {}
 
   async findById(id: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      include: { myVillage: true, _count: { select: { follows: true } } },
-      omit: { passwordHash: true },
-    });
+    const [user, activeSub] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id },
+        include: { myVillage: true, _count: { select: { follows: true } } },
+        omit: { passwordHash: true },
+      }),
+      this.prisma.userSubscription.findFirst({
+        where: { userId: id, status: 'active', expiresAt: { gt: new Date() } },
+        select: { id: true },
+      }),
+    ]);
     if (!user || user.status === 'deleted') throw new NotFoundException('User not found');
     const { _count, ...profile } = user;
-    return { ...profile, followedTroupesCount: _count.follows, district: profile.myVillage?.district, myVillageName: profile.myVillage?.name };
+    return {
+      ...profile,
+      followedTroupesCount: _count.follows,
+      district: profile.myVillage?.district,
+      myVillageName: profile.myVillage?.name,
+      isSubscribed: Boolean(activeSub),
+    };
   }
 
   async update(id: string, dto: UpdateUserDto) {

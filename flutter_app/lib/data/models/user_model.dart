@@ -3,6 +3,7 @@ class UserModel {
     required this.id,
     required this.phone,
     this.name,
+    this.gender,
     this.email,
     this.avatarUrl,
     this.languagePref = 'od',
@@ -18,11 +19,13 @@ class UserModel {
     this.nightModeEnabled = false,
     this.darkThemeEnabled = false,
     this.notificationsEnabled = true,
+    this.isSubscribed = false,
   });
 
   final String id;
   final String phone;
   final String? name;
+  final String? gender;
   final String? email;
   final String? avatarUrl;
   final String languagePref;
@@ -39,11 +42,13 @@ class UserModel {
   final bool nightModeEnabled;
   final bool darkThemeEnabled;
   final bool notificationsEnabled;
+  final bool isSubscribed;
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
     id: json['id'] as String,
     phone: json['phone'] as String? ?? '',
     name: json['name'] as String?,
+    gender: json['gender'] as String?,
     email: json['email'] as String?,
     avatarUrl: json['avatarUrl'] as String?,
     languagePref: json['languagePref'] as String? ?? 'od',
@@ -59,6 +64,7 @@ class UserModel {
     nightModeEnabled: json['nightModeEnabled'] as bool? ?? false,
     darkThemeEnabled: json['darkThemeEnabled'] as bool? ?? false,
     notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
+    isSubscribed: json['isSubscribed'] as bool? ?? false,
   );
 
   UserModel copyWith({
@@ -70,6 +76,8 @@ class UserModel {
     id: id,
     phone: phone,
     name: name,
+    gender: gender,
+    email: email,
     avatarUrl: avatarUrl,
     languagePref: languagePref ?? this.languagePref,
     role: role,
@@ -84,5 +92,6 @@ class UserModel {
     nightModeEnabled: nightModeEnabled ?? this.nightModeEnabled,
     darkThemeEnabled: darkThemeEnabled ?? this.darkThemeEnabled,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+    isSubscribed: isSubscribed,
   );
 }

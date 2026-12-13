@@ -1,0 +1,11 @@
+adityamedia.in, www.adityamedia.in {
+  reverse_proxy website:3000
+}
+
+admin.adityamedia.in {
+  reverse_proxy admin:3100
+}
+
+api.adityamedia.in {
+  reverse_proxy backend:5100
+}

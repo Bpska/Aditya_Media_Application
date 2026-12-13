@@ -38,20 +38,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
     'Kumbha',
     'Mina',
   ];
-  static const _icons = [
-    StitchIcons.local_fire_department,
-    StitchIcons.eco,
-    StitchIcons.air,
-    StitchIcons.water_drop,
-    StitchIcons.wb_sunny,
-    StitchIcons.spa,
-    StitchIcons.balance,
-    StitchIcons.nights_stay,
-    StitchIcons.explore,
-    StitchIcons.landscape,
-    StitchIcons.waves,
-    StitchIcons.auto_awesome,
-  ];
+  static String _rasiAsset(int i) => 'assets/rasi/rasi_${i.clamp(0, 11)}.png';
   Future<void> _save(String key) async {
     if (ref.read(authControllerProvider).isGuest) return;
     setState(() => _saving = true);
@@ -156,17 +143,29 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                   Row(
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(
+                        width: 58,
+                        height: 58,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColors.amber,
+                          border: Border.all(color: AppColors.amber, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.amber.withValues(alpha: 0.35),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                        child: Icon(
-                          _icons[index],
-                          color: AppColors.ink,
-                          size: 26,
-                          fill: 1,
+                        child: ClipOval(
+                          child: Image.asset(
+                            _rasiAsset(index),
+                            width: 54,
+                            height: 54,
+                            fit: BoxFit.cover,
+                            cacheWidth: 144,
+                            filterQuality: FilterQuality.medium,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -352,8 +351,8 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                     children: [
                       Text('Panchang', style: t.titleMedium),
                       if (calendar.location != null) Text(calendar.location!, style: t.bodySmall),
-                      if (calendar.yoga != null) Text('Yoga: ${calendar.yoga}'),
-                      if (calendar.karana != null) Text('Karana: ${calendar.karana}'),
+                      if (calendar.yoga != null) Text('${AppLanguage.text(context, 'Yoga')}: ${calendar.yoga}'),
+                      if (calendar.karana != null) Text('${AppLanguage.text(context, 'Karana')}: ${calendar.karana}'),
                       if (calendar.sourceUrl != null) TextButton(
                         onPressed: () => launchUrl(Uri.parse(calendar.sourceUrl!), mode: LaunchMode.externalApplication),
                         child: const Text('Powered by FreeHoroscopeAPI')),
@@ -361,17 +360,40 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                         Text(festival),
                       const SizedBox(height: 8),
                       Wrap(
-                        spacing: 12,
-                        runSpacing: 6,
+                        spacing: 14,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (calendar.tithi case final value?)
-                            Text('Tithi: $value'),
+                            Text('${AppLanguage.text(context, 'Tithi')}: $value'),
                           if (calendar.nakshatra case final value?)
-                            Text('Nakshatra: $value'),
+                            Text('${AppLanguage.text(context, 'Nakshatra')}: $value'),
                           if (calendar.sunrise case final value?)
-                            Text('Sunrise: $value'),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  'assets/rasi/sunrise.png',
+                                  width: 22,
+                                  height: 22,
+                                ),
+                                const SizedBox(width: 6),
+                                Text('${AppLanguage.text(context, 'Sunrise')}: $value'),
+                              ],
+                            ),
                           if (calendar.sunset case final value?)
-                            Text('Sunset: $value'),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  'assets/rasi/sunset.png',
+                                  width: 22,
+                                  height: 22,
+                                ),
+                                const SizedBox(width: 6),
+                                Text('${AppLanguage.text(context, 'Sunset')}: $value'),
+                              ],
+                            ),
                         ],
                       ),
                     ],
@@ -389,7 +411,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                   for (int row = 0; row < 4; row++)
                     SizedBox(
                       height:
-                          (row < 3 ? 91 : 90) +
+                          (row < 3 ? 116 : 115) +
                           (MediaQuery.textScalerOf(context)
                                       .scale(1)
                                       .clamp(1, 1.5) -
@@ -413,9 +435,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: selected
-                                            ? Theme.of(context)
-                                                  .colorScheme
-                                                  .surfaceContainerHighest
+                                            ? AppColors.amber.withValues(alpha: 0.12)
                                             : null,
                                         border: Border(
                                           right: col < 2
@@ -432,27 +452,63 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 4,
-                                        vertical: 12,
+                                        vertical: 10,
                                       ),
                                       child: Column(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,
                                         children: [
-                                          Icon(
-                                            _icons[i],
-                                            size: 22,
-                                            color: selected
-                                                ? Theme.of(context).colorScheme.primary
-                                                : Theme.of(context).colorScheme.onSurfaceVariant,
+                                          Container(
+                                            width: 48,
+                                            height: 48,
+                                            padding: const EdgeInsets.all(1.5),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: selected
+                                                    ? AppColors.amber
+                                                    : AppColors.outline,
+                                                width: selected ? 2 : 1,
+                                              ),
+                                              boxShadow: selected
+                                                  ? [
+                                                      BoxShadow(
+                                                        color: AppColors.amber
+                                                            .withValues(alpha: 0.28),
+                                                        blurRadius: 10,
+                                                        offset: const Offset(0, 2),
+                                                      ),
+                                                    ]
+                                                  : null,
+                                            ),
+                                            child: ClipOval(
+                                              child: Image.asset(
+                                                _rasiAsset(i),
+                                                width: 44,
+                                                height: 44,
+                                                fit: BoxFit.cover,
+                                                cacheWidth: 120,
+                                                filterQuality: FilterQuality.medium,
+                                              ),
+                                            ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 6),
                                           Text(
-                                            _names[i],
-                                            style: t.titleMedium,
+                                            lang == 'od'
+                                                ? RasiCatalog.all[i].odia
+                                                : _names[i],
+                                            style: t.titleMedium?.copyWith(
+                                              color: selected
+                                                  ? AppColors.brown
+                                                  : null,
+                                              fontWeight: selected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w600,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 2),
                                           Text(
                                             RasiCatalog.all[i].english,
                                             style: t.bodySmall,

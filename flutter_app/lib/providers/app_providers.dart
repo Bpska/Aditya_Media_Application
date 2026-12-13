@@ -84,16 +84,17 @@ class LanguageNotifier extends Notifier<String> {
 
   Future<void> setLanguage(String lang) async {
     if (!const ['od', 'en', 'hi'].contains(lang)) return;
+    _changed = true;
+    state = lang;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString('app_language', lang);
+    } catch (_) {}
     final user = ref.read(authControllerProvider).user;
     if (user != null) {
       await ref
           .read(authControllerProvider.notifier)
           .updatePreferences(language: lang);
-    } else {
-      _changed = true;
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setString('app_language', lang);
-      if (ref.mounted) state = lang;
     }
   }
 }

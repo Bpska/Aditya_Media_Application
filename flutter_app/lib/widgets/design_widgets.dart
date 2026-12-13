@@ -11,14 +11,25 @@ import '../core/config/app_language.dart';
 
 BoxDecoration designHeaderPill(BuildContext context, {bool dark = false}) {
   final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
   return BoxDecoration(
-    color: dark ? AppColors.brown : theme.colorScheme.surface,
+    color: isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.82)
+        : Colors.white.withValues(alpha: 0.82),
     borderRadius: BorderRadius.circular(28),
     border: Border.all(
-      color: dark
-          ? AppColors.amber.withValues(alpha: .22)
-          : theme.colorScheme.outline.withValues(alpha: .58),
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.22)
+          : Colors.white.withValues(alpha: 0.92),
+      width: 1.1,
     ),
+    boxShadow: [
+      BoxShadow(
+        color: AppColors.brown.withValues(alpha: isDark ? 0.24 : 0.08),
+        blurRadius: 10,
+        offset: const Offset(0, 3),
+      ),
+    ],
   );
 }
 
@@ -39,13 +50,13 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool dark, back;
   final List<Widget> actions;
   @override
-  Size get preferredSize => Size.fromHeight(dark ? 56 : 57);
+  Size get preferredSize => const Size.fromHeight(62);
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final foreground = dark
-        ? Colors.white
-        : Theme.of(context).colorScheme.onSurface;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final t = theme.textTheme;
+    final foreground = isDark ? Colors.white : AppColors.ink;
     final titleWidget =
         titleContent ??
         Column(
@@ -64,16 +75,22 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
               Text(
                 subtitle!,
                 style: t.bodySmall?.copyWith(
-                  color: dark ? Colors.white70 : AppColors.muted,
+                  color: isDark ? Colors.white70 : AppColors.muted,
                 ),
               ),
           ],
         );
     return Material(
-      color: dark
-          ? AppColors.brownDeep
-          : Theme.of(context).scaffoldBackgroundColor,
-      child: SafeArea(
+      color: isDark ? AppColors.darkSkyNav : AppColors.lightSkyNav,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isDark ? theme.dividerColor : AppColors.lightSkyBorder,
+            ),
+          ),
+        ),
+        child: SafeArea(
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -108,23 +125,34 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  Expanded(
-                    child: Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: designHeaderPill(context, dark: dark),
-                      child: FittedBox(
-                        alignment: back
-                            ? Alignment.center
-                            : Alignment.centerLeft,
-                        fit: BoxFit.scaleDown,
-                        child: titleWidget,
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface.withValues(alpha: 0.72)
+                          : Colors.white.withValues(alpha: 0.76),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.16)
+                            : Colors.white.withValues(alpha: 0.92),
+                        width: 1,
                       ),
                     ),
+                    child: FittedBox(
+                      alignment: back
+                          ? Alignment.center
+                          : Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: titleWidget,
+                    ),
                   ),
+                ),
                   if (actions.isEmpty && back) const SizedBox(width: 48),
                   for (final action in actions) ...[
                     const SizedBox(width: 8),
@@ -138,6 +166,7 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -319,42 +348,122 @@ class DesignButton extends StatelessWidget {
   final double? height;
   final bool iconFirst;
   @override
-  Widget build(BuildContext context) => FilledButton(
-    style: FilledButton.styleFrom(
-      backgroundColor: color,
-      disabledBackgroundColor: AppColors.n100,
-      disabledForegroundColor: AppColors.muted,
-      foregroundColor: color == AppColors.amber ? AppColors.ink : Colors.white,
-      minimumSize: Size(0, height ?? (compact ? 22 : 42)),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 20,
-        vertical: height == null
-            ? (compact ? 4 : 12)
-            : (height! - (compact ? 14 : 18)) / 2,
-      ),
-      shape: const StadiumBorder(),
-      textStyle: compact
-          ? Theme.of(context).textTheme.labelSmall
-          : Theme.of(context).textTheme.labelLarge,
-    ),
-    onPressed: onPressed,
-    child: Row(
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final isPrimary = color == AppColors.amber && enabled;
+    final fg = !enabled
+        ? AppColors.muted
+        : (color == AppColors.gold ? AppColors.ink : Colors.white);
+    final btnHeight = height ?? (compact ? 30 : 46);
+    final radius = BorderRadius.circular(999);
+
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (iconFirst && icon != null) ...[
-          Icon(icon, size: 18),
+          Icon(icon, size: compact ? 16 : 18, color: fg),
           const SizedBox(width: 8),
         ],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: (compact
+                    ? Theme.of(context).textTheme.labelSmall
+                    : Theme.of(context).textTheme.labelLarge)
+                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+          ),
+        ),
         if (icon != null && !iconFirst) ...[
           const SizedBox(width: 6),
-          Icon(icon, size: 18),
+          Icon(icon, size: compact ? 16 : 18, color: fg),
         ],
       ],
-    ),
-  );
+    );
+
+    final List<Color> gradientColors = !enabled
+        ? [AppColors.n100, AppColors.n200]
+        : isPrimary
+            ? [
+                AppColors.amber.withValues(alpha: 0.94),
+                AppColors.brown.withValues(alpha: 0.96),
+              ]
+            : [
+                color.withValues(alpha: 0.92),
+                Color.lerp(color, Colors.black, 0.14)!.withValues(alpha: 0.96),
+              ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradientColors,
+        ),
+        borderRadius: radius,
+        border: Border.all(
+          color: enabled
+              ? Colors.white.withValues(alpha: 0.48)
+              : AppColors.outline,
+          width: 1.1,
+        ),
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: (isPrimary ? AppColors.brown : color)
+                      .withValues(alpha: 0.24),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (enabled)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: btnHeight * 0.48,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.36),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: onPressed,
+                child: Container(
+                  height: btnHeight,
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 22),
+                  alignment: Alignment.center,
+                  child: content,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class DesignTabs extends StatelessWidget {

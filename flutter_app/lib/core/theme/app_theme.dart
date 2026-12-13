@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +23,7 @@ class AppTheme {
       onError: AppColors.n0,
       surface: AppColors.n50,
       onSurface: AppColors.n900,
+      surfaceContainerLow: AppColors.card,
       surfaceContainerHighest: AppColors.lightSurfaceAlt,
       outline: AppColors.outline,
     );
@@ -41,6 +43,7 @@ class AppTheme {
       onError: AppColors.n0,
       surface: AppColors.darkSurface,
       onSurface: AppColors.n50,
+      surfaceContainerLow: AppColors.darkSurface,
       surfaceContainerHighest: AppColors.darkSurfaceAlt,
       outline: AppColors.n700,
     );
@@ -57,7 +60,7 @@ class AppTheme {
       // follows the user's back swipe smoothly instead of a sudden pop.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         },
       ),
       textTheme: textTheme,
@@ -67,7 +70,9 @@ class AppTheme {
         selectionHandleColor: scheme.secondary,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: scaffoldBg,
+        backgroundColor: scheme.brightness == Brightness.light
+            ? AppColors.lightSkyNav
+            : AppColors.darkSkyNav,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
@@ -128,13 +133,34 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.amber,
-          foregroundColor: AppColors.ink,
-          minimumSize: const Size(0, 52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.rMd),
+          backgroundColor: AppColors.brown,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 48),
+          elevation: 2,
+          shadowColor: AppColors.brown.withValues(alpha: 0.26),
+          side: BorderSide(
+            color: Colors.white.withValues(alpha: 0.35),
+            width: 1,
           ),
-          textStyle: textTheme.labelLarge,
+          shape: const StadiumBorder(),
+          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: scheme.brightness == Brightness.light
+              ? Colors.white.withValues(alpha: 0.78)
+              : AppColors.darkSurface.withValues(alpha: 0.78),
+          foregroundColor: scheme.onSurface,
+          minimumSize: const Size(0, 46),
+          side: BorderSide(
+            color: scheme.brightness == Brightness.light
+                ? AppColors.lightSkyBorder
+                : Colors.white.withValues(alpha: 0.22),
+            width: 1.1,
+          ),
+          shape: const StadiumBorder(),
+          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

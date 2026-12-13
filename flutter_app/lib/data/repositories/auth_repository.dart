@@ -9,8 +9,8 @@ class AuthRepository {
   final DioClient _client;
   final TokenStorage _tokens;
 
-  /// Returns the dev OTP code when the backend runs in development, else null.
-  Future<String?> requestOtp(String phone) async {
+  /// Requests an OTP and returns the dynamic OTP digit count plus devCode in dev mode.
+  Future<({String? devCode, int otpLength})> requestOtp(String phone) async {
     try {
       final res = await _client.dio.post(
         '/auth/otp/request',
@@ -18,7 +18,9 @@ class AuthRepository {
         options: _noAuth(),
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
-      return data['devCode'] as String?;
+      final devCode = data['devCode'] as String?;
+      final length = (data['otpLength'] as int?) ?? (devCode?.length ?? 6);
+      return (devCode: devCode, otpLength: length.clamp(4, 6));
     } catch (e) {
       throw DioClient.toApiException(e);
     }
@@ -42,7 +44,32 @@ class AuthRepository {
           DioClient.unwrap(profile) as Map<String, dynamic>,
         );
       } catch (_) {
-        // A confirmed login can still continue while the profile is unavailable.
+        return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+      }
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
+  /// Direct Gmail / Email + Password sign-in (`POST /auth/login`).
+  Future<UserModel> loginWithEmail(String email, String password) async {
+    try {
+      final res = await _client.dio.post(
+        '/auth/login',
+        data: {'email': email.trim().toLowerCase(), 'password': password},
+        options: _noAuth(),
+      );
+      final data = DioClient.unwrap(res) as Map<String, dynamic>;
+      await _tokens.save(
+        access: data['accessToken'] as String,
+        refresh: data['refreshToken'] as String,
+      );
+      try {
+        final profile = await _client.dio.get('/users/me');
+        return UserModel.fromJson(
+          DioClient.unwrap(profile) as Map<String, dynamic>,
+        );
+      } catch (_) {
         return UserModel.fromJson(data['user'] as Map<String, dynamic>);
       }
     } catch (e) {

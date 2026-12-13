@@ -49,17 +49,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final tools = [
       (
         StitchIcons.quiz,
-        'Daily Jatra Quiz',
-        'Answer today?s questions and earn points',
+        'Dainika Quiz',
+        '100% free daily quiz & leaderboard',
         '/quiz',
         AppColors.amber,
-      ),
-      (
-        StitchIcons.poll,
-        'Community Poll',
-        'Vote on weekly cultural topics',
-        '/polls',
-        AppColors.success,
       ),
       (
         StitchIcons.event,
@@ -91,23 +84,16 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       ),
       (
         StitchIcons.emoji_events,
-        'Rewards',
-        'Balance, daily streak and referrals',
+        'Puraskara',
+        'Wallet, daily streak and invite & refer',
         '/rewards',
         AppColors.amber,
-      ),
-      (
-        Icons.location_on_outlined,
-        'Village Directory',
-        'Find villages and suggest corrections',
-        '/villages',
-        AppColors.success,
       ),
     ];
     return Scaffold(
       appBar: DesignHeader(
-        'Services',
-        subtitle: 'Rewards, events & artist tools',
+        AppLanguage.text(context, 'Services'),
+        subtitle: AppLanguage.text(context, 'Rewards, events & artist tools'),
         back: false,
         actions: [
           InkWell(
@@ -295,66 +281,95 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'COMMUNITY & ARTIST TOOLS',
-                style: t.labelSmall?.copyWith(color: AppColors.muted),
+                style: t.labelSmall?.copyWith(
+                  color: AppColors.muted,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            DesignCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (int i = 0; i < tools.length; i++) ...[
-                    if (i > 0)
-                      const Divider(height: 1, color: AppColors.outline),
-                    InkWell(
-                      onTap: () => context.push(
-                        tools[i].$4 == '/rewards' && auth.user == null
-                            ? '/login'
-                            : tools[i].$4,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              tools[i].$1,
-                              color: tools[i].$5,
-                              size: 22,
-                              fill: i == 0 ? 1 : 0,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    AppLanguage.text(context, tools[i].$2),
-                                    style: t.titleMedium,
-                                  ),
-                                  Text(tools[i].$3, style: t.bodySmall),
-                                ],
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.08,
+              ),
+              itemCount: tools.length,
+              itemBuilder: (context, i) {
+                final tool = tools[i];
+                final accent = tool.$5;
+                return DesignCard(
+                  padding: EdgeInsets.zero,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => context.push(
+                      tool.$4 == '/rewards' && auth.user == null
+                          ? '/login'
+                          : tool.$4,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  tool.$1,
+                                  color: accent,
+                                  size: 22,
+                                  fill: i == 0 ? 1 : 0,
+                                ),
                               ),
+                              Icon(
+                                StitchIcons.chevron_right,
+                                size: 18,
+                                color: AppColors.muted.withValues(alpha: 0.7),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            AppLanguage.text(context, tool.$2),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                            const Icon(
-                              StitchIcons.chevron_right,
-                              size: 18,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tool.$3,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall?.copyWith(
                               color: AppColors.muted,
+                              height: 1.25,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ],
-              ),
+                  ),
+                );
+              },
             ),
           ],
         ),
