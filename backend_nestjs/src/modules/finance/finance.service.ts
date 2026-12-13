@@ -73,29 +73,23 @@ export class FinanceService {
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + plan.durationDays * 86400000);
-    const paymentRef = dto.paymentRef?.trim() || `SUB-${Date.now().toString().slice(-6)}`;
+    const paymentRef = plan.priceInr > 0 ? 'DEMO' : null;
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      const current = await tx.userSubscription.findFirst({
+        where: { userId, planId: plan.id, status: 'active', expiresAt: { gt: now } },
+        include: { plan: true },
+      });
+      if (current) return current;
       await tx.userSubscription.updateMany({
         where: { userId, status: 'active' },
         data: { status: 'expired' },
       });
       const sub = await tx.userSubscription.create({
-        data: { userId, planId: plan.id, status: 'active', amountInr: plan.priceInr, paymentRef, expiresAt },
+        data: { userId, planId: plan.id, status: 'active', amountInr: 0, paymentRef, expiresAt },
         include: { plan: true },
       });
-      if (plan.priceInr > 0) {
-        await tx.financeTransaction.create({
-          data: {
-            userId,
-            type: 'subscription',
-            amountInr: plan.priceInr,
-            status: 'completed',
-            reference: paymentRef,
-            note: `Subscribed to ${plan.name}`,
-          },
-        });
-      }
       return sub;
     });
   }

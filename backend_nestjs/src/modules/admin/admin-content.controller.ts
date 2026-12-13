@@ -74,6 +74,10 @@ export class AdminContentController {
   @Roles('admin', 'superadmin') @Patch('rewards/catalog/:id') updateReward(@CurrentUser('id') a: string, @Param('id', uuid) id: string, @Body() d: RewardDto) { return this.s.updateReward(a, id, d); }
   @Roles('admin', 'superadmin') @Delete('rewards/catalog/:id') delReward(@CurrentUser('id') a: string, @Param('id', uuid) id: string) { return this.s.deleteReward(a, id); }
   @Roles('admin', 'superadmin') @Get('rewards/redemptions') redemptions(@Query() q: AdminListDto) { return this.s.redemptions(q); }
+  @Roles('admin', 'superadmin') @Patch('rewards/redemptions/:id/fulfill')
+  fulfillRedemption(@CurrentUser('id') actor: string, @Param('id', uuid) id: string) {
+    return this.s.fulfillRedemption(actor, id);
+  }
 
   @Roles('editor', 'admin', 'superadmin') @Get('greetings') greetings(@Query() q: AdminListDto) { return this.s.greetings(q); }
   @Roles('editor', 'admin', 'superadmin') @Post('greetings') createGreeting(@CurrentUser('id') a: string, @Body() d: GreetingTemplateDto) { return this.s.createGreeting(a, d); }

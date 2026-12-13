@@ -20,6 +20,7 @@ class LiquidGlass extends StatelessWidget {
     this.dark = false,
     this.padding,
     this.tintOpacity,
+    this.blur = true,
   });
 
   final Widget child;
@@ -27,6 +28,7 @@ class LiquidGlass extends StatelessWidget {
   final bool dark;
   final EdgeInsetsGeometry? padding;
   final double? tintOpacity;
+  final bool blur;
 
   static List<double> _saturationMatrix(double s) {
     final inv = 1 - s;
@@ -63,7 +65,7 @@ class LiquidGlass extends StatelessWidget {
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
 
-    final effectiveOpacity = tintOpacity ?? (dark ? 0.56 : 0.56);
+    final effectiveOpacity = tintOpacity ?? 0.56;
     final tintColor = reduceTransparency
         ? (dark ? AppColors.darkSurface : AppColors.lightSurface)
         : (dark
@@ -110,7 +112,7 @@ class LiquidGlass extends StatelessWidget {
       ),
     );
 
-    if (reduceTransparency) {
+    if (reduceTransparency || !blur) {
       return RepaintBoundary(
         child: ClipRRect(borderRadius: borderRadius, child: inner),
       );
@@ -121,7 +123,7 @@ class LiquidGlass extends StatelessWidget {
         borderRadius: borderRadius,
         child: BackdropFilter(
           filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            outer: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             inner: ColorFilter.matrix(_saturationMatrix(1.65)),
           ),
           child: inner,

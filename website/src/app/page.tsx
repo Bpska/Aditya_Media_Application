@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { tSite, normalizeLang } from '@/lib/i18n';
 import AndroidPhoneMockup from '@/components/AndroidPhoneMockup';
 import {
   ArrowRight,
@@ -42,6 +43,7 @@ export default async function HomePage({
 }) {
   const sp = await searchParams;
   const lang = sp.lang === 'en' || sp.lang === 'hi' ? sp.lang : 'od';
+  const uiLang = normalizeLang(sp.lang);
 
   const [articlesRes, events, shortsRes] = await Promise.all([
     apiGet<{ items: Article[] }>(`/articles?lang=${lang}&limit=6`),
@@ -61,10 +63,20 @@ export default async function HomePage({
         <div className="mt-6 flex flex-col justify-between gap-5 border-b border-[#E2EEF8] pb-7 md:flex-row md:items-center">
           <div className="max-w-2xl">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#002970] sm:text-4xl">
-              Acting Auditions, <span className="text-[#00BAF2]">Kalyan Bima</span> &amp; Odisha Media
+              {uiLang === 'en' ? (
+                <>
+                  Acting Auditions, <span className="text-[#00BAF2]">Kalyan Bima</span> &amp; Odisha Media
+                </>
+              ) : (
+                tSite(uiLang, 'HeroTitle')
+              )}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Apply for verified film &amp; stage auditions, protect your family with Jatra Kalyan Bima up to ₹10,00,000, and watch official Aditya Entertainment releases.
+              {tSite(
+                uiLang,
+                'HeroSubtitle',
+                'Apply for verified film & stage auditions, protect your family with Jatra Kalyan Bima up to ₹10,00,000, and watch official Aditya Entertainment releases.',
+              )}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -146,14 +158,14 @@ export default async function HomePage({
               Aditya Entertainment
             </p>
             <h2 className="mt-0.5 text-xl font-bold text-[#002970] sm:text-2xl">
-              Video Gallery &amp; Jatra Shorts
+              {tSite(uiLang, 'Video Gallery & Jatra Shorts')}
             </h2>
           </div>
           <Link
             href="/videos"
             className="inline-flex items-center gap-1 rounded-full bg-[#00BAF2] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#009FD4]"
           >
-            Watch All Videos <ArrowRight className="h-3.5 w-3.5" />
+            {tSite(uiLang, 'Watch All Videos')} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
         {shorts.length === 0 ? (
@@ -378,7 +390,7 @@ export default async function HomePage({
               Official Android App
             </p>
             <h2 className="mt-1.5 text-2xl font-extrabold leading-tight text-[#002970] sm:text-3xl">
-              Aditya Media in Your Pocket
+              {tSite(uiLang, 'Aditya Media in Your Pocket')}
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
               Apply for Acting Auditions, watch Jatra Shorts, play the free Dainika Quiz, and manage your Kalyan Bima policy card — all in one fast, smooth app.

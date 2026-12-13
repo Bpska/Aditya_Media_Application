@@ -6,6 +6,15 @@ class UserRepository {
   UserRepository(this._client);
   final DioClient _client;
 
+  Future<List<Map<String, dynamic>>> recentActivity() async {
+    try {
+      final response = await _client.dio.get('/users/me/recent-activity');
+      return (DioClient.unwrap(response) as List).cast<Map<String, dynamic>>();
+    } catch (error) {
+      throw DioClient.toApiException(error);
+    }
+  }
+
   Future<UserModel> me() async {
     try {
       final res = await _client.dio.get('/users/me');
@@ -62,6 +71,29 @@ class UserRepository {
           .toList();
     } catch (error) {
       throw DioClient.toApiException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> requestPhoneChange(String phone) async {
+    try {
+      final res = await _client.dio.post(
+        '/auth/phone/change/request',
+        data: {'phone': phone},
+      );
+      return DioClient.unwrap(res) as Map<String, dynamic>;
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
+  Future<void> verifyPhoneChange(String phone, String code) async {
+    try {
+      await _client.dio.post(
+        '/auth/phone/change/verify',
+        data: {'phone': phone, 'code': code},
+      );
+    } catch (e) {
+      throw DioClient.toApiException(e);
     }
   }
 

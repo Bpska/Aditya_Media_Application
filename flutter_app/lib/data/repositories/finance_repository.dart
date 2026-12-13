@@ -11,11 +11,20 @@ class FinanceRepository {
   }
 
   Future<Map<String, dynamic>?> mySubscription() async {
-    final res = await _client.dio.get<Map<String, dynamic>>('/finance/my-subscription');
+    final res = await _client.dio.get<Map<String, dynamic>>(
+      '/finance/my-subscription',
+    );
     return DioClient.unwrap(res) as Map<String, dynamic>?;
   }
 
   Future<void> subscribe(String planId) async {
-    await _client.dio.post<Map<String, dynamic>>('/finance/subscribe', data: {'planId': planId});
+    try {
+      await _client.dio.post<Map<String, dynamic>>(
+        '/finance/subscribe',
+        data: {'planId': planId},
+      );
+    } catch (error) {
+      throw DioClient.toApiException(error);
+    }
   }
 }

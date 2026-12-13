@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, Matches, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class PasswordLoginDto {
   @ApiProperty({ example: 'admin@adityamedia.app' })
@@ -11,4 +11,7 @@ export class PasswordLoginDto {
   @MinLength(6)
   @MaxLength(128)
   password!: string;
+  @IsOptional()
+  @Matches(/^[a-f0-9]{1,16}$/i)
+  androidId?: string;
 }

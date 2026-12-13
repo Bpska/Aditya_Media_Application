@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/config/app_language.dart';
 import '../../core/responsive/responsive.dart';
 import '../../core/theme/app_colors.dart';
@@ -23,12 +24,12 @@ class AppShell extends StatelessWidget {
     final index = location.startsWith('/shorts')
         ? 1
         : location == '/astrology'
-            ? 2
-            : location == '/home'
-                ? 0
-                : location == '/blogs'
-                    ? 1
-                    : 3;
+        ? 2
+        : location == '/home'
+        ? 0
+        : location == '/blogs'
+        ? 1
+        : 3;
 
     void go(int i) {
       if (location == _tabs[i]) return;
@@ -82,10 +83,7 @@ class AppShell extends StatelessWidget {
         builder: (dialogContext) => AlertDialog(
           title: Text(AppLanguage.text(context, 'Exit Aditya Media?')),
           content: Text(
-            AppLanguage.text(
-              context,
-              'Do you want to close the application?',
-            ),
+            AppLanguage.text(context, 'Do you want to close the application?'),
           ),
           actions: [
             TextButton(
@@ -117,173 +115,162 @@ class AppShell extends StatelessWidget {
         handleBackPress();
       },
       child: Scaffold(
-      extendBody: false,
-      body: AnimatedSwitcher(
-        duration: Duration(milliseconds: reduced ? 0 : 420),
-        reverseDuration: Duration(milliseconds: reduced ? 0 : 320),
-        switchInCurve: Curves.easeOutQuint,
-        switchOutCurve: Curves.easeInOutCubic,
-        transitionBuilder: (w, anim) => RepaintBoundary(
-          child: FadeTransition(
-            opacity: CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic),
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.03, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutQuint)),
-              child: w,
+        extendBody: false,
+        body: RepaintBoundary(child: child),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: pillRadius,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: AppColors.brown.withValues(
+                    alpha: isDark ? 0.18 : 0.08,
+                  ),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-          ),
-        ),
-        child: KeyedSubtree(key: ValueKey(location), child: child),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: pillRadius,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
-                blurRadius: 26,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: AppColors.brown.withValues(alpha: isDark ? 0.18 : 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: LiquidGlass(
-            borderRadius: pillRadius,
-            dark: isDark,
-            tintOpacity: isDark ? 0.52 : 0.50,
-            padding: const EdgeInsets.all(5),
-            child: SizedBox(
-              height: 58,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final tabWidth = constraints.maxWidth / _items.length;
-                  return Stack(
-                    children: [
-                      // Sliding full-tab glass bubble (encloses BOTH icon & label)
-                      AnimatedAlign(
-                        duration: Duration(milliseconds: reduced ? 0 : 320),
-                        curve: Curves.easeOutQuint,
-                        alignment: Alignment(alignmentX, 0),
-                        child: Container(
-                          width: tabWidth,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            borderRadius: pillRadius,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: isDark
-                                  ? [
-                                      Colors.white.withValues(alpha: 0.20),
-                                      AppColors.amber.withValues(alpha: 0.14),
-                                    ]
-                                  : [
-                                      Colors.white.withValues(alpha: 0.62),
-                                      Colors.white.withValues(alpha: 0.30),
-                                    ],
-                            ),
-                            border: Border.all(
-                              color: Colors.white.withValues(
-                                alpha: isDark ? 0.48 : 0.90,
+            child: LiquidGlass(
+              borderRadius: pillRadius,
+              dark: isDark,
+              blur: false,
+              tintOpacity: isDark ? 0.52 : 0.50,
+              padding: const EdgeInsets.all(5),
+              child: SizedBox(
+                height: 58,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tabWidth = constraints.maxWidth / _items.length;
+                    return Stack(
+                      children: [
+                        // Sliding full-tab glass bubble (encloses BOTH icon & label)
+                        AnimatedAlign(
+                          duration: Duration(milliseconds: reduced ? 0 : 220),
+                          curve: Curves.easeInOutCubic,
+                          alignment: Alignment(alignmentX, 0),
+                          child: Container(
+                            width: tabWidth,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              borderRadius: pillRadius,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: isDark
+                                    ? [
+                                        Colors.white.withValues(alpha: 0.20),
+                                        AppColors.amber.withValues(alpha: 0.14),
+                                      ]
+                                    : [
+                                        Colors.white.withValues(alpha: 0.62),
+                                        Colors.white.withValues(alpha: 0.30),
+                                      ],
                               ),
-                              width: 1.25,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.18 : 0.06,
+                              border: Border.all(
+                                color: Colors.white.withValues(
+                                  alpha: isDark ? 0.48 : 0.90,
                                 ),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
+                                width: 1.25,
                               ),
-                            ],
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isDark ? 0.18 : 0.06,
+                                  ),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
 
-                      // Foreground 4 tab targets (outline icon + label inside)
-                      Row(
-                        children: [
-                          for (int i = 0; i < _items.length; i++)
-                            Expanded(
-                              child: Semantics(
-                                selected: i == index,
-                                button: true,
-                                label: AppLanguage.text(context, _items[i].$3),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => go(i),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        i == index
-                                            ? _items[i].$2
-                                            : _items[i].$1,
-                                        size: 22,
-                                        color: i == index
-                                            ? (isDark
-                                                  ? AppColors.amber
-                                                  : AppColors.brown)
-                                            : (isDark
-                                                  ? Colors.white.withValues(
-                                                      alpha: 0.78,
-                                                    )
-                                                  : const Color(0xFF2C3A4E)),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        AppLanguage.text(
-                                          context,
-                                          _items[i].$3,
+                        // Foreground 4 tab targets (outline icon + label inside)
+                        Row(
+                          children: [
+                            for (int i = 0; i < _items.length; i++)
+                              Expanded(
+                                child: Semantics(
+                                  selected: i == index,
+                                  button: true,
+                                  label: AppLanguage.text(
+                                    context,
+                                    _items[i].$3,
+                                  ),
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => go(i),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          i == index
+                                              ? _items[i].$2
+                                              : _items[i].$1,
+                                          size: 22,
+                                          color: i == index
+                                              ? (isDark
+                                                    ? AppColors.amber
+                                                    : AppColors.brown)
+                                              : (isDark
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.78,
+                                                      )
+                                                    : const Color(0xFF2C3A4E)),
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              fontSize: 11.5,
-                                              letterSpacing: 0.1,
-                                              fontWeight: i == index
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                              color: i == index
-                                                  ? (isDark
-                                                        ? AppColors.amber
-                                                        : AppColors.amber)
-                                                  : (isDark
-                                                        ? Colors.white
-                                                              .withValues(
-                                                                alpha: 0.76,
-                                                              )
-                                                        : const Color(
-                                                            0xFF334155,
-                                                          )),
-                                            ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          AppLanguage.text(
+                                            context,
+                                            _items[i].$3,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                fontSize: 11.5,
+                                                letterSpacing: 0.1,
+                                                fontWeight: i == index
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: i == index
+                                                    ? (isDark
+                                                          ? AppColors.amber
+                                                          : AppColors.brown)
+                                                    : (isDark
+                                                          ? Colors.white
+                                                                .withValues(
+                                                                  alpha: 0.76,
+                                                                )
+                                                          : const Color(
+                                                              0xFF334155,
+                                                            )),
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

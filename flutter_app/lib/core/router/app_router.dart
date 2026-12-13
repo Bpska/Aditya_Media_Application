@@ -15,6 +15,8 @@ import '../../features/auth/otp_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/astrology/astrology_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
+import '../../features/profile/recent_activity_screen.dart';
 import '../../data/models/user_model.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/article/article_detail_screen.dart';
@@ -22,6 +24,10 @@ import '../../data/models/article_model.dart';
 import '../../features/checkin/checkin_screen.dart';
 import '../../features/quiz/quiz_screen.dart';
 import '../../features/events/event_calendar_screen.dart';
+import '../../features/polls/poll_screen.dart';
+import '../../features/villages/village_list_screen.dart';
+import '../../features/villages/village_detail_screen.dart';
+import '../../data/models/village_model.dart';
 import '../../features/greeting/greeting_card_screen.dart';
 import '../../features/insurance/insurance_screen.dart';
 import '../../features/subscriptions/subscription_screen.dart';
@@ -77,25 +83,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Reachable before and after login (Play Store requires easy access).
       GoRoute(
         path: '/legal',
-        builder: (c, s) => LegalScreen(
-          initialTab: s.uri.queryParameters['tab'],
-        ),
+        builder: (c, s) =>
+            LegalScreen(initialTab: s.uri.queryParameters['tab']),
       ),
       ShellRoute(
         builder: (c, s, child) => AppShell(child: child),
         routes: [
-      GoRoute(
-        path: '/article/:id',
-        builder: (c, s) => ArticleDetailScreen(
-          article: s.extra is ArticleModel
-              ? s.extra as ArticleModel
-              : ArticleModel(
-                  id: s.pathParameters['id']!,
-                  slug: s.pathParameters['id']!,
-                  title: 'Article',
-                ),
-        ),
-      ),
+          GoRoute(
+            path: '/article/:id',
+            builder: (c, s) => ArticleDetailScreen(
+              article: s.extra is ArticleModel
+                  ? s.extra as ArticleModel
+                  : ArticleModel(
+                      id: s.pathParameters['id']!,
+                      slug: s.pathParameters['id']!,
+                      title: 'Article',
+                    ),
+            ),
+          ),
           GoRoute(path: '/search', builder: (c, s) => const SearchScreen()),
           GoRoute(
             path: '/notifications',
@@ -132,6 +137,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen()),
           GoRoute(
+            path: '/profile/activity',
+            builder: (c, s) => const RecentActivityScreen(),
+          ),
+          GoRoute(
+            path: '/profile/edit',
+            builder: (c, s) => const EditProfileScreen(),
+          ),
+          GoRoute(
             path: '/insurance',
             builder: (c, s) => const InsuranceScreen(),
           ),
@@ -140,6 +153,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (c, s) => const SubscriptionScreen(),
           ),
           GoRoute(path: '/services', builder: (c, s) => const ServicesScreen()),
+          GoRoute(path: '/polls', builder: (c, s) => const PollScreen()),
+          GoRoute(
+            path: '/villages',
+            builder: (c, s) => const VillageListScreen(),
+          ),
+          GoRoute(
+            path: '/villages/:id',
+            builder: (c, s) => VillageDetailScreen(
+              villageId: s.pathParameters['id']!,
+              seed: s.extra is VillageModel ? s.extra as VillageModel : null,
+            ),
+          ),
           GoRoute(path: '/check-in', builder: (c, s) => const CheckInScreen()),
           GoRoute(path: '/quiz', builder: (c, s) => const QuizScreen()),
           GoRoute(

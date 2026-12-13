@@ -109,7 +109,7 @@ export const deletePage = (raw: LegalInfo) => {
 <div class="card"><b>Fastest way &ndash; in the app</b><br>Open ${i.appName} &rarr; <b>Profile</b> &rarr; <b>Delete my account</b> &rarr; confirm. Deletion starts immediately.</div>
 <div class="card"><b>Without the app</b><br>Email <a href="mailto:${i.email}?subject=Delete%20my%20${encodeURIComponent(i.appName)}%20account">${i.email}</a> from any address with the subject <i>"Delete my account"</i> and the mobile number you registered with. We will verify it is your number and confirm deletion within 7 days.</div>
 <h2>What is deleted</h2>
-<ul><li>Your mobile number, name, photo and profile choices</li><li>Your comments, likes, bookmarks, poll/quiz answers, points, streak and referral code</li><li>Your AI assistant chat history</li><li>Your notification token</li></ul>
+<ul><li>Your mobile number, name, photo and profile choices</li><li>Your comments, likes, bookmarks, poll/quiz answers, points, streak and referral code</li><li>Your AI assistant chat history</li><li>Your notification token and a hashed Android device identifier used to link your device to one account</li></ul>
 <h2>What may be kept, and for how long</h2>
 <ul><li>Security and fraud-prevention logs &ndash; up to 90 days</li><li>Records we are legally required to keep (for example payment records, if any) &ndash; as long as the law requires</li></ul>
 <p>Personal data is removed from active systems within 30 days and from backups within 90 days.</p>`,

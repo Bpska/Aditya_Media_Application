@@ -12,8 +12,8 @@ import '../../data/models/article_model.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/article_reader_provider.dart';
+import '../../providers/recent_activity_provider.dart';
 import '../../widgets/design_widgets.dart';
-import '../../widgets/comments_section.dart';
 
 class ArticleDetailScreen extends ConsumerStatefulWidget {
   const ArticleDetailScreen({super.key, required this.article});
@@ -29,7 +29,8 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
   bool _saved = false;
   bool _savingBookmark = false;
   bool _liked = false;
-  int _comments = 0;
+  bool _liking = false;
+  int? _likeCount;
   @override
   void initState() {
     super.initState();
@@ -51,23 +52,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
       }
       if (!mounted) return;
       if (ref.read(authControllerProvider).user != null) {
-        await _loadBookmark();
-      }
-      if (!mounted) return;
-      try {
-        final response = await ref
-            .read(dioClientProvider)
-            .dio
-            .get(
-              '/articles/${(_detail ?? widget.article).id}/comments',
-              queryParameters: {'page': 1, 'limit': 1},
-            );
-        final data = DioClient.unwrap(response) as Map<String, dynamic>;
-        if (mounted) {
-          setState(() => _comments = (data['total'] as num?)?.toInt() ?? 0);
-        }
-      } catch (_) {
-        /* The article remains readable if comment counts are unavailable. */
+        await Future.wait([_loadBookmark(), _updateLike()]);
       }
     } catch (e) {
       if (mounted) {
@@ -91,6 +76,42 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
     }
   }
 
+  Future<void> _updateLike({bool toggle = false}) async {
+    if (ref.read(authControllerProvider).user == null) {
+      if (toggle) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sign in to like articles.')),
+        );
+      }
+      return;
+    }
+    if (_liking || _detail == null) return;
+    setState(() => _liking = true);
+    try {
+      final dio = ref.read(dioClientProvider).dio;
+      final path = '/articles/${_detail!.id}/like';
+      final result = toggle ? await dio.post(path) : await dio.get(path);
+      final data = DioClient.unwrap(result) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _liked = data['liked'] == true;
+        _likeCount = data['likeCount'] as int?;
+      });
+      if (toggle) {
+        ref.invalidate(recentActivityProvider);
+        ref.invalidate(articleInteractionsProvider);
+      }
+    } catch (error) {
+      if (mounted && toggle) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DioClient.toApiException(error).message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _liking = false);
+    }
+  }
+
   Future<void> _bookmark() async {
     if (ref.read(authControllerProvider).user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -106,7 +127,11 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
           ? await dio.delete(_bookmarkPath)
           : await dio.put(_bookmarkPath);
       final data = DioClient.unwrap(response) as Map<String, dynamic>;
-      if (mounted) setState(() => _saved = data['bookmarked'] == true);
+      if (mounted) {
+        setState(() => _saved = data['bookmarked'] == true);
+        ref.invalidate(recentActivityProvider);
+        ref.invalidate(articleInteractionsProvider);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -122,13 +147,6 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
     ShareParams(
       text: '${widget.article.title}\n${widget.article.summary ?? ''}',
     ),
-  );
-  void _showComments() => showCommentsModalSheet(
-    context,
-    endpoint: '/articles/${(_detail ?? widget.article).id}/comments',
-    onCountChanged: (n) {
-      if (mounted) setState(() => _comments = n);
-    },
   );
   String _plain(String value) => value
       .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n\n')
@@ -287,8 +305,10 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                _NarrationCard(url: a.audioUrl),
+                if (a.audioUrl case final url?) ...[
+                  const SizedBox(height: 16),
+                  _NarrationCard(url: url),
+                ],
               ],
             ),
           ),
@@ -331,7 +351,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                 child: Row(
                   children: [
                     InkWell(
-                      onTap: () => setState(() => _liked = !_liked),
+                      onTap: _liking ? null : () => _updateLike(toggle: true),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -343,28 +363,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${a.likeCount + (_liked ? 1 : 0)}',
-                            style: t.labelSmall?.copyWith(
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: actionGap),
-                    InkWell(
-                      onTap: _showComments,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            StitchIcons.chat_bubble_outline,
-                            size: 20,
-                            color: AppColors.muted,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '$_comments',
+                            '${_likeCount ?? a.likeCount}',
                             style: t.labelSmall?.copyWith(
                               color: AppColors.muted,
                             ),
@@ -434,8 +433,8 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
 }
 
 class _NarrationCard extends StatefulWidget {
-  const _NarrationCard({this.url});
-  final String? url;
+  const _NarrationCard({required this.url});
+  final String url;
   @override
   State<_NarrationCard> createState() => _NarrationCardState();
 }
@@ -456,11 +455,7 @@ class _NarrationCardState extends State<_NarrationCard> {
 
   void _open() {
     _player?.dispose();
-    _player = null;
-    if (widget.url != null) {
-      _player = Player();
-      _player!.open(Media(widget.url!), play: false);
-    }
+    _player = Player()..open(Media(widget.url), play: false);
   }
 
   @override

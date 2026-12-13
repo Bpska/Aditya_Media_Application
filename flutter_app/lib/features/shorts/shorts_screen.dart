@@ -9,6 +9,7 @@ import '../../widgets/liquid_glass.dart';
 import '../../core/theme/stitch_icons.dart';
 import '../../data/models/short_model.dart';
 import '../../providers/shorts_provider.dart';
+import '../../providers/auth_controller.dart';
 import '../../widgets/async_views.dart';
 import '../../widgets/comments_section.dart';
 import '../../widgets/design_widgets.dart';
@@ -26,6 +27,8 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
   final _pool = ReelControllerPool(preloadWindow: 3);
   bool _muted = false, _paused = true;
   int _index = 0;
+  bool _opening = false;
+  String? _openError;
 
   @override
   void initState() {
@@ -35,6 +38,51 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
     _index = index < 0 ? 0 : index;
     _paused = widget.initialId == null;
     _pages = PageController(initialPage: _index);
+    if (index < 0 && widget.initialId != null) {
+      _opening = true;
+      Future.microtask(_openInitial);
+    }
+  }
+
+  Future<void> _openInitial() async {
+    if (!mounted) return;
+    setState(() {
+      _opening = true;
+      _openError = null;
+    });
+    try {
+      await ref.read(shortsFeedProvider.notifier).ensureItem(widget.initialId!);
+      if (!mounted) return;
+      final items = ref.read(shortsFeedProvider).items;
+      _index = items.indexWhere((item) => item.id == widget.initialId);
+      if (_index < 0) throw StateError('Video could not be opened.');
+      if (_index > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pages.hasClients) _pages.jumpToPage(_index);
+        });
+      }
+    } catch (error) {
+      if (mounted) _openError = '$error';
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  Future<void> _interact(
+    Future<void> Function(ShortsFeedController) action,
+  ) async {
+    if (ref.read(authControllerProvider).user == null) {
+      context.push('/login');
+      return;
+    }
+    try {
+      await action(ref.read(shortsFeedProvider.notifier));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
   }
 
   @override
@@ -72,9 +120,11 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
     final state = ref.watch(shortsFeedProvider);
     return Scaffold(
       backgroundColor: AppColors.brownDeep,
-      body: state.isLoading
+      body: _opening || state.isLoading
           ? const LoadingView()
-          : state.error != null
+          : _openError != null
+          ? ErrorView(message: _openError!, onRetry: _openInitial)
+          : state.error != null && state.items.isEmpty
           ? ErrorView(
               message: state.error!,
               onRetry: () => ref.read(shortsFeedProvider.notifier).load(),
@@ -125,12 +175,8 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
                     _muted = !_muted;
                     _pool.setMuted(short.id, _muted);
                   }),
-                  onLike: () => ref
-                      .read(shortsFeedProvider.notifier)
-                      .toggleLike(short.id),
-                  onSave: () => ref
-                      .read(shortsFeedProvider.notifier)
-                      .toggleSaveLocal(short.id),
+                  onLike: () => _interact((feed) => feed.toggleLike(short.id)),
+                  onSave: () => _interact((feed) => feed.toggleSave(short.id)),
                   onFollow: short.troupe == null
                       ? null
                       : () => ref

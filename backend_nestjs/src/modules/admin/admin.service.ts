@@ -286,20 +286,17 @@ export class AdminService {
           coverMedia: { select: { cdnUrl: true } },
           viewCount: true, publishedAt: true, scheduledAt: true, createdAt: true,
           category: { select: { id: true, slug: true, nameOd: true, nameEn: true, nameHi: true } },
-          _count: { select: { bookmarks: true, comments: true } },
+          _count: { select: { bookmarks: true, comments: true, likes: true } },
         },
       }),
       this.prisma.article.count({ where }),
     ]);
     const enriched = await Promise.all(
       items.map(async (item) => {
-        const [likeCount, shareCount] = await Promise.all([
-          this.redis.get<number>(`article:likeCount:${item.id}`),
-          this.redis.get<number>(`article:shareCount:${item.id}`),
-        ]);
+        const shareCount = await this.redis.get<number>(`article:shareCount:${item.id}`);
         return {
           ...item,
-          likeCount: likeCount ?? 0,
+          likeCount: item._count.likes,
           shareCount: shareCount ?? 0,
           saveCount: item._count.bookmarks,
           commentCount: item._count.comments,

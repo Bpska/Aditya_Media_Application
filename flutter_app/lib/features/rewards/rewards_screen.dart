@@ -5,13 +5,18 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_language.dart';
+import '../../core/config/env.dart';
+import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/design_widgets.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../data/models/rewards_model.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/auth_controller.dart';
 import '../../providers/rewards_provider.dart';
 import '../../widgets/async_views.dart';
+import '../../widgets/liquid_glass.dart';
+import '../../widgets/share_text.dart';
 
 /// Unified Puraskara (Rewards) dashboard:
 /// 1. Wallet & Daily Streak (9 pts/day auto-claimed on daily login when enabled)
@@ -25,49 +30,72 @@ class RewardsScreen extends ConsumerStatefulWidget {
 }
 
 class _RewardsScreenState extends ConsumerState<RewardsScreen> {
-  bool _autoClaimed = false;
-
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(authControllerProvider).user == null) {
+      return Scaffold(
+        appBar: const DesignHeader('Puraskara'),
+        body: EmptyView(
+          message: 'Sign in to earn rewards',
+          subtitle: 'Play the daily quiz, invite friends, and redeem points.',
+          actionLabel: 'Sign in',
+          onAction: () => context.push('/login'),
+        ),
+      );
+    }
     final streak = ref.watch(streakProvider);
     final referral = ref.watch(referralProvider);
     final catalog = ref.watch(rewardsCatalogProvider);
     final redemptions = ref.watch(myRedemptionsProvider);
 
-    // Auto-claim daily login streak points (default 9 pts/day) when enabled by admin
-    streak.whenData((s) {
-      if (!_autoClaimed && s.streakEnabled && !s.checkedInToday) {
-        _autoClaimed = true;
-        final messenger = ScaffoldMessenger.of(context);
-        Future.microtask(() async {
-          try {
-            final earned = await ref.read(rewardsRepositoryProvider).checkIn();
-            if (!mounted) return;
-            ref.invalidate(streakProvider);
-            if (earned > 0) {
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text('Daily login bonus claimed: +$earned points!'),
-                ),
-              );
-            }
-          } catch (_) {}
-        });
-      }
-    });
-
     return Scaffold(
-      appBar: DesignHeader(AppLanguage.text(context, 'Puraskara')),
+      appBar: const DesignHeader('Puraskara'),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(streakProvider);
-          ref.invalidate(referralProvider);
-          ref.invalidate(rewardsCatalogProvider);
-          ref.invalidate(myRedemptionsProvider);
+          try {
+            await Future.wait([
+              ref.refresh(streakProvider.future),
+              ref.refresh(referralProvider.future),
+              ref.refresh(rewardsCatalogProvider.future),
+              ref.refresh(myRedemptionsProvider.future),
+            ]);
+          } catch (_) {
+            // The affected section displays its retry control.
+          }
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
           children: [
+            _WalletSummaryCard(
+              points: streak.value?.points,
+              referrals: referral.asData?.value.totalReferrals ?? 0,
+              streakDays: streak.asData?.value.streak ?? 0,
+            ),
+            const SizedBox(height: 12),
+            DesignCard(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => context.push('/quiz'),
+                      icon: const Icon(Icons.quiz_outlined),
+                      label: const Text('Play quiz'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push('/check-in'),
+                      icon: const Icon(Icons.event_available_outlined),
+                      label: const Text('Check-in'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
             streak.when(
               loading: () => const LoadingView(),
               error: (e, _) => ErrorView(
@@ -78,6 +106,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
             ),
             const SizedBox(height: AppSpacing.xl),
             _CashbackClaimCard(
+              points: streak.value?.points,
               catalog: catalog,
               redemptions: redemptions,
               onRedeemed: () {
@@ -108,15 +137,14 @@ class _MoreActivitiesCard extends StatelessWidget {
   const _MoreActivitiesCard();
 
   static const _items = [
-    (Icons.event_available_rounded, 'Daily Check-In Details', '/check-in'),
-    (Icons.quiz_outlined, 'Dainika Quiz', '/quiz'),
     (Icons.calendar_month_rounded, 'Jatra Event Calendar', '/events'),
     (Icons.card_giftcard_outlined, 'Greeting Card Studio', '/greeting-card'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return DesignCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           for (final item in _items)
@@ -159,8 +187,9 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
       ref.invalidate(streakProvider);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(DioClient.toApiException(e).message)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -172,7 +201,8 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
     final t = Theme.of(context).textTheme;
     // Show the current week as 7 dots; filled = days already in the streak.
     final filled = s.streak % 7 == 0 && s.streak > 0 ? 7 : s.streak % 7;
-    return Card(
+    return DesignCard(
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -225,7 +255,7 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
             const SizedBox(height: AppSpacing.sm),
             Text(
               s.streakEnabled
-                  ? 'Auto-claimed on daily login: +${s.rewardPerCheckIn} points per day.'
+                  ? 'Check in daily to earn +${s.rewardPerCheckIn} points.'
                   : 'Daily streak rewards are currently paused by admin.',
               style: t.bodySmall,
             ),
@@ -286,8 +316,9 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
       ref.invalidate(streakProvider);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(DioClient.toApiException(e).message)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -298,13 +329,17 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
     final r = widget.referral;
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return DesignCard(
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppLanguage.text(context, 'Invite & Refer'), style: t.titleLarge),
+            Text(
+              AppLanguage.text(context, 'Invite & Refer'),
+              style: t.titleLarge,
+            ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Earn ${r.rewardPerReferral} points for every friend who joins with your code.',
@@ -348,8 +383,12 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
                 minimumSize: const Size.fromHeight(48),
               ),
               icon: const Icon(Icons.share_rounded),
-              label: const Text('Copy invite message'),
-              onPressed: () => _copy(r.shareText, 'Invite message'),
+              label: const Text('Share invite'),
+              onPressed: () => shareText(
+                context,
+                '${r.shareText.split(RegExp(r'\shttps?://')).first}\n\n${Env.appDownloadUrl}',
+                title: 'Join Aditya Media',
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
@@ -422,11 +461,13 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
 
 class _CashbackClaimCard extends ConsumerStatefulWidget {
   const _CashbackClaimCard({
+    required this.points,
     required this.catalog,
     required this.redemptions,
     required this.onRedeemed,
   });
 
+  final int? points;
   final AsyncValue<List<Map<String, dynamic>>> catalog;
   final AsyncValue<List<Map<String, dynamic>>> redemptions;
   final VoidCallback onRedeemed;
@@ -439,6 +480,25 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
   String? _busyId;
 
   Future<void> _redeem(String id, String title) async {
+    if (_busyId != null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Claim reward?'),
+        content: Text('Use your points to claim $title?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Claim'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true || _busyId != null) return;
     setState(() => _busyId = id);
     try {
       await ref.read(rewardsRepositoryProvider).redeem(id);
@@ -449,8 +509,9 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
       widget.onRedeemed();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DioClient.toApiException(e).message)),
+        );
       }
     } finally {
       if (mounted) setState(() => _busyId = null);
@@ -463,7 +524,8 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
     final items = widget.catalog.asData?.value ?? const [];
     final claims = widget.redemptions.asData?.value ?? const [];
 
-    return Card(
+    return DesignCard(
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -479,12 +541,24 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
               style: t.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
-            if (items.isEmpty && claims.isEmpty)
+            if (widget.catalog.isLoading || widget.redemptions.isLoading)
+              const LinearProgressIndicator(),
+            if (widget.catalog.hasError)
+              TextButton(
+                onPressed: () => ref.invalidate(rewardsCatalogProvider),
+                child: const Text('Retry reward catalog'),
+              ),
+            if (widget.redemptions.hasError)
+              TextButton(
+                onPressed: () => ref.invalidate(myRedemptionsProvider),
+                child: const Text('Retry claim history'),
+              ),
+            if (widget.catalog.hasValue && items.isEmpty)
               Text(
-                'No active cashback offers or claims yet. Keep building your daily streak!',
+                'No rewards are currently in stock.',
                 style: t.bodySmall?.copyWith(color: AppColors.muted),
               ),
-            for (final reward in items.take(4))
+            for (final reward in items)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(
@@ -492,9 +566,21 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
                   color: AppColors.brown,
                 ),
                 title: Text(reward['title'] as String? ?? 'Reward'),
-                subtitle: Text('${reward['costPoints'] ?? 0} points'),
+                subtitle: Text(
+                  [
+                    '${reward['costPoints'] ?? 0} points',
+                    if (reward['description'] case final String description)
+                      description,
+                    if (widget.points != null &&
+                        widget.points! < (reward['costPoints'] as num? ?? 0))
+                      'Earn more points to claim',
+                  ].join('\n'),
+                ),
                 trailing: FilledButton(
-                  onPressed: _busyId == reward['id']
+                  onPressed:
+                      _busyId != null ||
+                          widget.points == null ||
+                          widget.points! < (reward['costPoints'] as num? ?? 0)
                       ? null
                       : () => _redeem(
                           reward['id'] as String,
@@ -507,7 +593,7 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
               const Divider(height: 24),
               Text('Recent Claims', style: t.titleSmall),
               const SizedBox(height: 6),
-              for (final claim in claims.take(5))
+              for (final claim in claims)
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -527,7 +613,7 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
-                      (claim['status'] as String? ?? 'pending').toUpperCase(),
+                      claim['fulfilledAt'] == null ? 'PENDING' : 'FULFILLED',
                       style: t.labelSmall?.copyWith(color: AppColors.brown),
                     ),
                   ),
@@ -538,4 +624,102 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
       ),
     );
   }
+}
+
+class _WalletSummaryCard extends StatelessWidget {
+  final int? points;
+  final int referrals;
+  final int streakDays;
+
+  const _WalletSummaryCard({
+    required this.points,
+    required this.referrals,
+    required this.streakDays,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF192B60), Color(0xFF554395), Color(0xFF1A62A2)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: LiquidGlass(
+        dark: true,
+        blur: false,
+        tintOpacity: .24,
+        borderRadius: BorderRadius.circular(20),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: Color(0xFF00BAF2),
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  AppLanguage.text(context, 'My Wallet'),
+                  style: t.labelLarge?.copyWith(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              points == null ? '—' : '$points points',
+              style: t.headlineMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _statPill('Referrals', '$referrals joined')),
+                const SizedBox(width: 10),
+                Expanded(child: _statPill('Daily Streak', '$streakDays days')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statPill(String label, String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 11),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 }

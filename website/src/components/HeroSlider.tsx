@@ -23,7 +23,7 @@ export default function HeroSlider() {
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-[#CBE9FF] bg-white shadow-sm">
-      <div className="relative h-[210px] w-full sm:h-[290px] md:h-[350px] lg:h-[390px]">
+      <div className="relative aspect-[16/9] w-full">
         {SLIDES.map((slide, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -41,7 +41,7 @@ export default function HeroSlider() {
         type="button"
         onClick={prev}
         aria-label="Previous slide"
-        className="absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white"
+        className="absolute left-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:left-3 sm:h-9 sm:w-9"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -49,7 +49,7 @@ export default function HeroSlider() {
         type="button"
         onClick={next}
         aria-label="Next slide"
-        className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white"
+        className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:right-3 sm:h-9 sm:w-9"
       >
         <ChevronRight className="h-4 w-4" />
       </button>

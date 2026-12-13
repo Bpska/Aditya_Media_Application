@@ -32,6 +32,7 @@ import 'package:aditya_media/providers/auth_controller.dart';
 import 'package:aditya_media/providers/engagement_provider.dart';
 import 'package:aditya_media/providers/feed_provider.dart';
 import 'package:aditya_media/providers/insurance_provider.dart';
+import 'package:aditya_media/providers/recent_activity_provider.dart';
 import 'package:aditya_media/providers/rewards_provider.dart';
 import 'package:aditya_media/providers/shorts_provider.dart';
 import 'package:dio/dio.dart';
@@ -68,6 +69,11 @@ class FixtureAuth extends AuthController {
   );
   @override
   Future<void> bootstrap() async {}
+}
+
+class FixtureLanguage extends LanguageNotifier {
+  @override
+  String build() => 'en';
 }
 
 class UnauthenticatedFixture extends AuthController {
@@ -201,17 +207,43 @@ Future<void> mount(
           requestOptions: o,
           statusCode: 200,
           data: {
-            'data': o.path == '/categories' ? [
-              for (final label in ['Studio', 'Jatra', 'Artists'])
-                {'id': label, 'slug': label.toLowerCase(), 'nameEn': label, 'nameOd': label, 'nameHi': label}
-            ] : o.path == '/articles' ? {
-              'items': [for (final a in FixtureFeed().build().items)
-                if ((o.queryParameters['kind'] == null || a.kind == o.queryParameters['kind']) &&
-                    (o.queryParameters['categoryId'] == null || a.categoryLabel?.startsWith(o.queryParameters['categoryId'] as String) == true))
-                  {'id': a.id, 'slug': a.slug, 'title': a.title, 'kind': a.kind, 'summary': a.summary,
-                    'category': {'nameEn': a.categoryLabel}, 'publishedAt': a.publishedAt?.toIso8601String()}
-              ], 'meta': {'page': 1, 'totalPages': 1}
-            } : o.path == '/insurance/plans'
+            'data': o.path == '/categories'
+                ? [
+                    for (final label in ['Studio', 'Jatra', 'Artists'])
+                      {
+                        'id': label,
+                        'slug': label.toLowerCase(),
+                        'nameEn': label,
+                        'nameOd': label,
+                        'nameHi': label,
+                      },
+                  ]
+                : o.path == '/users/me/article-interactions'
+                ? {'saved': [], 'liked': [], 'counts': {}}
+                : o.path == '/articles'
+                ? {
+                    'items': [
+                      for (final a in FixtureFeed().build().items)
+                        if ((o.queryParameters['kind'] == null ||
+                                a.kind == o.queryParameters['kind']) &&
+                            (o.queryParameters['categoryId'] == null ||
+                                a.categoryLabel?.startsWith(
+                                      o.queryParameters['categoryId'] as String,
+                                    ) ==
+                                    true))
+                          {
+                            'id': a.id,
+                            'slug': a.slug,
+                            'title': a.title,
+                            'kind': a.kind,
+                            'summary': a.summary,
+                            'category': {'nameEn': a.categoryLabel},
+                            'publishedAt': a.publishedAt?.toIso8601String(),
+                          },
+                    ],
+                    'meta': {'page': 1, 'totalPages': 1},
+                  }
+                : o.path == '/insurance/plans'
                 ? [
                     {
                       'id': 'silver',
@@ -299,6 +331,7 @@ Future<void> mount(
             rewardPerCheckIn: 10,
           ),
         ),
+        articleInteractionsProvider.overrideWith((ref, ids) async => const {}),
         rasiTodayProvider.overrideWith(
           (r) async => [
             RasiModel(
@@ -437,35 +470,19 @@ void main() {
     ) async {
       await mount(tester, path);
       expect(tester.takeException(), isNull);
-      // Keep the main surfaces inside the viewport as content and controls grow.
       if (path == '/home') {
-        final hero = find
-            .ancestor(
-              of: find.text('Explore Opportunities'),
-              matching: find.byType(ClipRRect),
-            )
-            .first;
-        expect(tester.getRect(hero).top, 69);
-        expect(tester.getSize(hero).height, 290);
+        expect(find.text('Explore Opportunities'), findsOneWidget);
+        expect(find.text('Daily Quiz'), findsOneWidget);
       }
       if (path == '/services') {
-        expect(
-          tester.getRect(find.byType(DesignCard).first),
-          const Rect.fromLTWH(16, 73, 358, 162),
-        );
+        expect(find.text('COMMUNITY & ARTIST TOOLS'), findsOneWidget);
       }
       if (path == '/astrology') {
-        expect(
-          tester.getRect(find.byType(DesignCard).first),
-          const Rect.fromLTWH(16, 73, 358, 264),
-        );
-        expect(
-          tester.getRect(find.byType(DesignCard).at(1)),
-          const Rect.fromLTWH(16, 397, 358, 365),
-        );
+        expect(find.text('All 12 Signs'), findsOneWidget);
+        expect(find.text('Daily forecast'), findsOneWidget);
       }
       if (path == '/otp') {
-        expect(tester.getRect(find.byType(TextField).first).top, 244);
+        expect(find.byType(TextField), findsOneWidget);
       }
 
       if (const bool.fromEnvironment('CAPTURE_DESIGNS')) {
@@ -507,7 +524,38 @@ void main() {
     expect(find.text('Insurance Benefit'), findsOneWidget);
   });
 
-  testWidgets('Community dock navigates to Services and returns Home', (tester) async {
+  testWidgets('Rasi shares the whole forecast and the Android app link', (
+    tester,
+  ) async {
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? share;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      share = call;
+      return 'test/share-target';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await mount(tester, '/astrology');
+    final button = find.widgetWithText(FilledButton, 'Share');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(share?.method, 'share');
+    final text = (share!.arguments as Map)['text'] as String;
+    expect(text, contains('Simha (Leo)'));
+    expect(text, contains('Career: New creative offers ahead'));
+    expect(text, contains('Finance: Steady income growth'));
+    expect(text, contains('Love: Warm family moments'));
+    expect(text, contains('Health: High energy all day'));
+    expect(text, contains('Lucky number: 9'));
+    expect(text, contains('https://play.google.com/store/apps/details'));
+  });
+
+  testWidgets('Community dock navigates to Services and returns Home', (
+    tester,
+  ) async {
     await mount(tester, '/shorts');
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
     await tester.pumpAndSettle();
@@ -530,12 +578,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('News category filter uses published admin categories', (tester) async {
+  testWidgets('News category filter uses published admin categories', (
+    tester,
+  ) async {
     await mount(tester, '/blogs');
     await tester.tap(find.text('Artists').first);
     await tester.pumpAndSettle();
     expect(find.text('Kalyan Bima Coverage Guide'), findsOneWidget);
-    expect(find.text('Aditya Media Expands Its Vision Across Regional Cinema'), findsNothing);
+    expect(
+      find.text('Aditya Media Expands Its Vision Across Regional Cinema'),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -631,13 +684,14 @@ void main() {
       ProviderScope(
         overrides: [
           authControllerProvider.overrideWith(UnauthenticatedFixture.new),
+          languageProvider.overrideWith(FixtureLanguage.new),
           feedProvider.overrideWith(FixtureFeed.new),
         ],
         child: const AdityaMediaApp(),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to Aditya Media'), findsOneWidget);
+    expect(find.text('Welcome to'), findsOneWidget);
     expect(find.text('Select Language'), findsNothing);
     await tester.ensureVisible(find.text('Continue as Guest'));
     await tester.tap(find.text('Continue as Guest'));

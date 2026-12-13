@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { Pencil, Plus, Sparkle, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Sparkle, Trash2, X } from 'lucide-react';
 import { PageHeader, Card, Status, td } from '@/components/ui';
 import Pager from '@/components/Pager';
 import {
@@ -34,6 +34,55 @@ export default function GreetingsPage() {
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const [bannerImages, setBannerImages] = useState<string[]>([]);
+  const [bannerMsg, setBannerMsg] = useState<{ k: 'ok' | 'error'; t: string } | null>(null);
+
+  useEffect(() => {
+    api<{ items?: { key: string; value: unknown }[]; data?: { key: string; value: unknown }[] }>('admin/settings')
+      .then((res) => {
+        const list = res?.items ?? res?.data ?? [];
+        const found = list.find((s) => s.key === 'festival.heroImages');
+        if (found && Array.isArray(found.value)) {
+          setBannerImages(found.value.filter((u): u is string => typeof u === 'string' && u.trim().length > 0));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveBanners(nextList: string[]) {
+    try {
+      await api('admin/settings/festival.heroImages', {
+        method: 'PUT',
+        body: JSON.stringify({ value: nextList }),
+      });
+      setBannerMsg({ k: 'ok', t: `Saved ${nextList.length} festival banner${nextList.length === 1 ? '' : 's'}` });
+    } catch (e) {
+      setBannerMsg({ k: 'error', t: (e as Error).message });
+    }
+  }
+
+  function addBannerImage(url: string) {
+    if (!url || bannerImages.includes(url) || bannerImages.length >= 10) return;
+    const next = [...bannerImages, url];
+    setBannerImages(next);
+    void saveBanners(next);
+  }
+
+  function moveBannerImage(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= bannerImages.length) return;
+    const next = [...bannerImages];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setBannerImages(next);
+    void saveBanners(next);
+  }
+
+  function removeBannerImage(idx: number) {
+    const next = bannerImages.filter((_, i) => i !== idx);
+    setBannerImages(next);
+    void saveBanners(next);
+  }
 
   function resetForm() {
     setEditingId(null);
@@ -104,7 +153,47 @@ export default function GreetingsPage() {
 
   return (
     <>
-      <PageHeader title="Greeting Templates" sub="Festival greeting card templates shown in the mobile app's card generator." />
+      <PageHeader title="Greeting Templates" sub="Festival greeting card templates & dynamic banner slider shown in the mobile app's Festival section." />
+      <Card className="mb-6 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-ink">
+              Festival Page Banner Slider ({bannerImages.length}/10 active)
+            </h2>
+            <p className="text-xs text-muted">
+              Upload or pick dynamic banner images for the top of the Festival / Greeting Card Studio page in the app.
+            </p>
+          </div>
+          {bannerMsg && (
+            <span className={`text-xs font-medium ${bannerMsg.k === 'ok' ? 'text-emerald-600' : 'text-red-600'}`}>
+              {bannerMsg.t}
+            </span>
+          )}
+        </div>
+        <div className="mb-3">
+          <ImagePicker value="" onChoose={(img) => addBannerImage(img.cdnUrl)} onClear={() => {}} />
+        </div>
+        {bannerImages.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {bannerImages.map((url, idx) => (
+              <div key={`${url}-${idx}`} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page p-2">
+                <img src={imagePreviewUrl(url)} alt={`Banner ${idx + 1}`} className="h-12 w-20 rounded object-cover" />
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => moveBannerImage(idx, -1)} disabled={idx === 0} className="rounded p-1 text-muted hover:bg-white disabled:opacity-30" title="Move up">
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => moveBannerImage(idx, 1)} disabled={idx === bannerImages.length - 1} className="rounded p-1 text-muted hover:bg-white disabled:opacity-30" title="Move down">
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => removeBannerImage(idx)} className="rounded p-1 text-red-600 hover:bg-white" title="Remove">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="h-fit p-5">
           <div className="mb-4 flex items-center justify-between">

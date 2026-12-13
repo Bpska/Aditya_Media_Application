@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,9 +83,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _startCountdown();
       _otpFocus.requestFocus();
       if (result.devCode != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Dev OTP: ${result.devCode}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Dev OTP: ${result.devCode}')));
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -157,9 +158,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Text(
                   AppLanguage.text(context, 'Continue with Gmail'),
-                  style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -200,9 +200,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 10),
                   Text(
                     modalError!,
-                    style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
-                      color: AppColors.error,
-                    ),
+                    style: Theme.of(sheetCtx).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.error),
                   ),
                 ],
                 const SizedBox(height: 18),
@@ -403,11 +402,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         fillColor: AppColors.n50,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
-                          borderSide: const BorderSide(color: AppColors.outline),
+                          borderSide: const BorderSide(
+                            color: AppColors.outline,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
-                          borderSide: const BorderSide(color: AppColors.outline),
+                          borderSide: const BorderSide(
+                            color: AppColors.outline,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -543,7 +546,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: (_sendingOtp || _verifying)
+                          ? null
+                          : () {
+                              ref
+                                  .read(authControllerProvider.notifier)
+                                  .continueAsGuest();
+                              context.go('/home');
+                            },
+                      child: Text(
+                        AppLanguage.text(context, 'Continue as Guest'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Center(
                       child: Wrap(
                         alignment: WrapAlignment.center,
@@ -563,8 +580,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: () =>
-                                context.push('/legal?tab=privacy'),
+                            onPressed: () => context.push('/legal?tab=privacy'),
                             child: Text(
                               AppLanguage.text(context, 'Privacy Policy'),
                               style: t.bodySmall?.copyWith(
@@ -643,7 +659,8 @@ class _DynamicOtpBoxes extends StatelessWidget {
                 children: [
                   for (int i = 0; i < length; i++)
                     Container(
-                      width: (constraints.maxWidth - (length - 1) * 10) / length,
+                      width:
+                          (constraints.maxWidth - (length - 1) * 10) / length,
                       height: 50,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
@@ -654,12 +671,12 @@ class _DynamicOtpBoxes extends StatelessWidget {
                         border: Border.all(
                           color:
                               i == controller.text.length && focusNode.hasFocus
-                                  ? AppColors.amber
-                                  : AppColors.outline,
+                              ? AppColors.amber
+                              : AppColors.outline,
                           width:
                               i == controller.text.length && focusNode.hasFocus
-                                  ? 2
-                                  : 1,
+                              ? 2
+                              : 1,
                         ),
                       ),
                       child: Text(

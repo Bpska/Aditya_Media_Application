@@ -1,4 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/network/api_exception.dart';
 
 import '../../core/network/dio_client.dart';
 import '../../core/storage/token_storage.dart';
@@ -28,9 +32,10 @@ class AuthRepository {
 
   Future<UserModel> verifyOtp(String phone, String code) async {
     try {
+      final androidId = await _androidId();
       final res = await _client.dio.post(
         '/auth/otp/verify',
-        data: {'phone': phone, 'code': code},
+        data: {'phone': phone, 'code': code, 'androidId': ?androidId},
         options: _noAuth(),
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
@@ -54,9 +59,14 @@ class AuthRepository {
   /// Direct Gmail / Email + Password sign-in (`POST /auth/login`).
   Future<UserModel> loginWithEmail(String email, String password) async {
     try {
+      final androidId = await _androidId();
       final res = await _client.dio.post(
         '/auth/login',
-        data: {'email': email.trim().toLowerCase(), 'password': password},
+        data: {
+          'email': email.trim().toLowerCase(),
+          'password': password,
+          'androidId': ?androidId,
+        },
         options: _noAuth(),
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
@@ -87,7 +97,31 @@ class AuthRepository {
     }
   }
 
+  Future<void> linkCurrentAndroidDevice() async {
+    final id = await _androidId();
+    if (id == null) return;
+    try {
+      await _client.dio.put('/auth/android-device', data: {'androidId': id});
+    } catch (error) {
+      throw DioClient.toApiException(error);
+    }
+  }
+
+  Future<void> clearSession() => _tokens.clear();
+
   Future<bool> hasSession() async => (await _tokens.accessToken) != null;
+
+  Future<String?> _androidId() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    final id = await const MethodChannel('aditya_media/device')
+        .invokeMethod<String>('androidId');
+    if (id == null || !RegExp(r'^[a-fA-F0-9]{1,16}$').hasMatch(id)) {
+      throw ApiException(
+        'Could not identify this Android device. Please restart the app and try again.',
+      );
+    }
+    return id;
+  }
 
   Options _noAuth() => Options(headers: {'no-auth': true});
 }

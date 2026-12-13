@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/app_language.dart';
+import '../../core/network/dio_client.dart';
+import '../../providers/recent_activity_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
@@ -20,10 +22,9 @@ class MediaFeedScreen extends ConsumerStatefulWidget {
 }
 
 class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
-  final int _filter = 0;
+  int _filter = 0;
   final _scroll = ScrollController();
-  final Set<String> _likedIds = {};
-  final Set<String> _savedIds = {};
+  final _pending = <(String, bool)>{};
   final Set<String> _viewedIds = {};
 
   static const ContentFilter _query = (
@@ -45,7 +46,6 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
       },
     );
     Future.microtask(() {
-      _loadBookmarks();
       if (!mounted) return;
       final articlesState = ref.read(contentFeedProvider(_query));
       final videosState = ref.read(shortsFeedProvider);
@@ -56,23 +56,6 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
         _refresh();
       }
     });
-  }
-
-  Future<void> _loadBookmarks() async {
-    if (ref.read(authControllerProvider).status != AuthStatus.authenticated) {
-      return;
-    }
-    try {
-      final res = await ref.read(dioClientProvider).dio.get('/users/me/bookmarks');
-      final rows = (res.data?['data'] as List?) ?? const [];
-      if (!mounted) return;
-      setState(() {
-        for (final row in rows) {
-          final id = (row as Map<String, dynamic>)['articleId'] as String?;
-          if (id != null) _savedIds.add(id);
-        }
-      });
-    } catch (_) {}
   }
 
   @override
@@ -97,59 +80,43 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
     return '${diff.inDays}d';
   }
 
-  Future<void> _toggleLike(String id, int type) async {
-    if (ref.read(authControllerProvider).status != AuthStatus.authenticated) {
+  Future<void> _interact(
+    String id,
+    int type, {
+    required bool save,
+    bool saved = false,
+  }) async {
+    if (ref.read(authControllerProvider).user == null) {
       context.push('/login');
       return;
     }
-    final wasLiked = _likedIds.contains(id);
-    setState(() {
-      if (wasLiked) {
-        _likedIds.remove(id);
-      } else {
-        _likedIds.add(id);
-      }
-    });
+    final key = (id, save);
+    if (!_pending.add(key)) return;
     try {
       if (type == 2) {
-        await ref.read(shortsFeedProvider.notifier).toggleLike(id);
+        final feed = ref.read(shortsFeedProvider.notifier);
+        await (save ? feed.toggleSave(id) : feed.toggleLike(id));
       } else {
-        await ref.read(dioClientProvider).dio.post('/articles/$id/like');
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (wasLiked) {
-          _likedIds.add(id);
-        } else {
-          _likedIds.remove(id);
-        }
-      });
-    }
-  }
-
-  Future<void> _toggleSave(String id, int type) async {
-    if (ref.read(authControllerProvider).status != AuthStatus.authenticated) {
-      context.push('/login');
-      return;
-    }
-    final wasSaved = _savedIds.contains(id);
-    setState(() {
-      if (wasSaved) {
-        _savedIds.remove(id);
-      } else {
-        _savedIds.add(id);
-      }
-    });
-    if (type != 2) {
-      try {
         final dio = ref.read(dioClientProvider).dio;
-        if (wasSaved) {
+        if (!save) {
+          await dio.post('/articles/$id/like');
+        } else if (saved) {
           await dio.delete('/articles/$id/bookmark');
         } else {
           await dio.put('/articles/$id/bookmark');
         }
-      } catch (_) {}
+        if (!mounted) return;
+        ref.invalidate(articleInteractionsProvider);
+        ref.invalidate(recentActivityProvider);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DioClient.toApiException(error).message)),
+        );
+      }
+    } finally {
+      _pending.remove(key);
     }
   }
 
@@ -157,12 +124,27 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
   Widget build(BuildContext context) {
     final articles = ref.watch(contentFeedProvider(_query));
     final videos = ref.watch(shortsFeedProvider);
+    final shortById = {for (final short in videos.items) short.id: short};
+    final ids = articles.items.map((article) => article.id).toList();
+    final likedArticles = <String>{};
+    final savedArticles = <String>{};
+    final likeCounts = <String, int>{};
+    for (var start = 0; start < ids.length; start += 100) {
+      final end = (start + 100).clamp(0, ids.length);
+      final state = ref.watch(
+        articleInteractionsProvider(ids.sublist(start, end).join(',')),
+      );
+      final data = state.value;
+      if (data == null) continue;
+      likedArticles.addAll((data['liked'] as List? ?? const []).cast<String>());
+      savedArticles.addAll((data['saved'] as List? ?? const []).cast<String>());
+      likeCounts.addAll(
+        (data['counts'] as Map? ?? const {}).cast<String, int>(),
+      );
+    }
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final outlineColor = isDark ? theme.dividerColor : AppColors.outline;
-    final cardSurface = isDark
-        ? theme.colorScheme.surfaceContainerHighest
-        : AppColors.n50;
 
     final entries =
         <
@@ -213,7 +195,11 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                 views: video.viewCount,
                 open: () {
                   setState(() => _viewedIds.add(video.id));
-                  ref.read(dioClientProvider).dio.post('/shorts/${video.id}/view').ignore();
+                  ref
+                      .read(dioClientProvider)
+                      .dio
+                      .post('/shorts/${video.id}/view')
+                      .ignore();
                   context.push('/shorts/video/${video.id}');
                 },
               ),
@@ -261,7 +247,11 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                       color: AppColors.brown,
                       border: Border.all(color: AppColors.amber, width: 2),
                     ),
-                    child: const DesignImage('home_modern_bento', 0, radius: 99),
+                    child: const DesignImage(
+                      'home_modern_bento',
+                      0,
+                      radius: 99,
+                    ),
                   ),
                   IconButton(
                     tooltip: AppLanguage.text(context, 'Search'),
@@ -281,10 +271,24 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          scrollCacheExtent: const ScrollCacheExtent.pixels(700),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(360),
           padding: const EdgeInsets.only(bottom: 112),
-          itemCount: visible.length + 1,
-          itemBuilder: (context, index) {
+          itemCount: visible.length + 2,
+          itemBuilder: (context, position) {
+            if (position == 0) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: DesignTabs(
+                  labels: [
+                    for (final label in ['All', 'Posts', 'Videos', 'Blogs'])
+                      AppLanguage.text(context, label),
+                  ],
+                  selected: _filter,
+                  onSelected: (filter) => setState(() => _filter = filter),
+                ),
+              );
+            }
+            final index = position - 1;
             if (index >= visible.length) {
               if (loading || loadingMore) {
                 return const Center(
@@ -309,7 +313,9 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                   child: TextButton(
                     onPressed: () async {
                       await Future.wait([
-                        ref.read(contentFeedProvider(_query).notifier).loadMore(),
+                        ref
+                            .read(contentFeedProvider(_query).notifier)
+                            .loadMore(),
                         ref.read(shortsFeedProvider.notifier).loadMore(),
                       ]);
                     },
@@ -329,349 +335,348 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
             }
 
             final item = visible[index];
-            final liked = _likedIds.contains(item.id);
-            final saved = _savedIds.contains(item.id);
-            final displayLikes = item.likes + (liked ? 1 : 0);
+            final short = shortById[item.id];
+            final liked = short?.isLiked ?? likedArticles.contains(item.id);
+            final saved = short?.isSaved ?? savedArticles.contains(item.id);
+            final displayLikes = likeCounts[item.id] ?? item.likes;
 
-            return InkWell(
+            return Padding(
               key: ValueKey(item.id),
-              onTap: item.open,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                decoration: BoxDecoration(
-                  color: isDark ? null : AppColors.card,
-                  border: Border(bottom: BorderSide(color: outlineColor)),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+              child: Material(
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: outlineColor.withValues(alpha: 0.7)),
                 ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Column(
+                elevation: isDark ? 0 : 1,
+                shadowColor: AppColors.brown.withValues(alpha: 0.08),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: item.open,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.brown,
-                              border: Border.all(
-                                color: AppColors.amber,
-                                width: 1,
-                              ),
-                            ),
-                            child: const DesignImage(
-                              'home_modern_bento',
-                              0,
-                              radius: 99,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Expanded(
-                            child: Container(
-                              width: 2,
-                              decoration: BoxDecoration(
-                                color: outlineColor,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          item.author ?? 'adityamedia.official',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleSmall?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
-                                        Icons.verified_rounded,
-                                        size: 16,
-                                        color: AppColors.success,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        _relativeTime(item.date),
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
+                          Column(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.brown,
+                                  border: Border.all(
+                                    color: AppColors.amber,
+                                    width: 1,
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
+                                child: const DesignImage(
+                                  'home_modern_bento',
+                                  0,
+                                  radius: 99,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Expanded(
+                                child: Container(
+                                  width: 2,
                                   decoration: BoxDecoration(
-                                    color: AppColors.amber.withValues(alpha: 0.14),
+                                    color: outlineColor,
                                     borderRadius: BorderRadius.circular(99),
                                   ),
-                                  child: Text(
-                                    item.type == 2
-                                        ? 'Video'
-                                        : item.type == 3
-                                        ? 'Story'
-                                        : 'Admin',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: AppColors.crimson,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              item.title,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                height: 1.25,
-                              ),
-                            ),
-                            if (item.text case final body?) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                body.replaceAll(RegExp(r'<[^>]+>'), ''),
-                                style: theme.textTheme.bodyMedium,
-                                maxLines: 5,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
-                            if (item.audioUrl != null) ...[
-                              const SizedBox(height: 10),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: cardSurface,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: outlineColor),
-                                ),
-                                child: Row(
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: const BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: AppColors.amber,
-                                      ),
-                                      child: const Icon(
-                                        Icons.play_arrow_rounded,
-                                        color: AppColors.brownDeep,
-                                        size: 22,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                    Flexible(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Text(
-                                            'Audio Briefing',
-                                            style: theme.textTheme.labelSmall?.copyWith(
-                                              fontWeight: FontWeight.w600,
+                                          Flexible(
+                                            child: Text(
+                                              item.author ??
+                                                  'adityamedia.official',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                             ),
                                           ),
-                                          const SizedBox(height: 6),
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(99),
-                                            child: LinearProgressIndicator(
-                                              value: 0.33,
-                                              minHeight: 5,
-                                              color: AppColors.amber,
-                                              backgroundColor: outlineColor,
-                                            ),
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                            Icons.verified_rounded,
+                                            size: 16,
+                                            color: Color(0xFF1D9BF0),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _relativeTime(item.date),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (item.image != null || item.type == 2) ...[
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  color: AppColors.brownDeep,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      if (item.image case final image?)
-                                        AspectRatio(
-                                          aspectRatio: 16 / 9,
-                                          child: CachedNetworkImage(
-                                            imageUrl: image,
-                                            memCacheWidth: 960,
-                                            fit: BoxFit.cover,
-                                            errorWidget: (_, _, _) => ColoredBox(
-                                              color: theme.colorScheme.surfaceContainerHighest,
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.amber.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        item.type == 2
+                                            ? 'Video'
+                                            : item.type == 3
+                                            ? 'Story'
+                                            : 'Admin',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: AppColors.crimson,
+                                              fontWeight: FontWeight.w600,
                                             ),
-                                          ),
-                                        )
-                                      else
-                                        const DesignImage(
-                                          'shorts_blogs',
-                                          0,
-                                          height: 170,
-                                          width: double.infinity,
-                                        ),
-                                      if (item.type == 2)
-                                        Container(
-                                          width: 48,
-                                          height: 48,
-                                          decoration: const BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: AppColors.amber,
-                                          ),
-                                          child: const Icon(
-                                            Icons.play_arrow_rounded,
-                                            color: AppColors.brownDeep,
-                                            size: 28,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(99),
-                                  onTap: () => _toggleLike(item.id, item.type),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          liked
-                                              ? Icons.favorite_rounded
-                                              : Icons.favorite_border_rounded,
-                                          size: 20,
-                                          color: liked
-                                              ? AppColors.crimson
-                                              : theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '$displayLikes',
-                                          style: theme.textTheme.bodySmall?.copyWith(
-                                            color: liked
-                                                ? AppColors.crimson
-                                                : theme.colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.visibility_outlined,
-                                      size: 18,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${item.views + (_viewedIds.contains(item.id) ? 1 : 0)}',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
                                 ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(99),
-                                  onTap: () async {
-                                    ref
-                                        .read(dioClientProvider)
-                                        .dio
-                                        .post(
-                                          '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/share',
-                                        )
-                                        .ignore();
-                                    try {
-                                      await SharePlus.instance.share(
-                                        ShareParams(
-                                          text:
-                                              '${item.title}\n${item.text ?? ''}\nAditya Media',
-                                        ),
-                                      );
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text('Could not share: $e'),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    child: Icon(
-                                      Icons.send_rounded,
-                                      size: 19,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  item.title,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.25,
                                   ),
                                 ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(99),
-                                  onTap: () => _toggleSave(item.id, item.type),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    child: Icon(
-                                      saved
-                                          ? Icons.bookmark_rounded
-                                          : Icons.bookmark_border_rounded,
-                                      size: 20,
-                                      color: saved
-                                          ? AppColors.amber
-                                          : theme.colorScheme.onSurfaceVariant,
+                                if (item.text case final body?) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    body.replaceAll(RegExp(r'<[^>]+>'), ''),
+                                    style: theme.textTheme.bodyMedium,
+                                    maxLines: 5,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                                if (item.image != null || item.type == 2) ...[
+                                  const SizedBox(height: 10),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Container(
+                                      color: AppColors.brownDeep,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          if (item.image case final image?)
+                                            AspectRatio(
+                                              aspectRatio: 16 / 9,
+                                              child: CachedNetworkImage(
+                                                imageUrl: image,
+                                                memCacheWidth: 960,
+                                                fit: BoxFit.cover,
+                                                errorWidget: (_, _, _) =>
+                                                    ColoredBox(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .surfaceContainerHighest,
+                                                    ),
+                                              ),
+                                            )
+                                          else
+                                            const DesignImage(
+                                              'shorts_blogs',
+                                              0,
+                                              height: 170,
+                                              width: double.infinity,
+                                            ),
+                                          if (item.type == 2)
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: const BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: AppColors.amber,
+                                              ),
+                                              child: const Icon(
+                                                Icons.play_arrow_rounded,
+                                                color: AppColors.brownDeep,
+                                                size: 28,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
+                                ],
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(99),
+                                      onTap: () => _interact(
+                                        item.id,
+                                        item.type,
+                                        save: false,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 4,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              liked
+                                                  ? Icons.favorite_rounded
+                                                  : Icons
+                                                        .favorite_border_rounded,
+                                              size: 20,
+                                              color: liked
+                                                  ? const Color(0xFFE53935)
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              '$displayLikes',
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color: liked
+                                                        ? const Color(
+                                                            0xFFE53935,
+                                                          )
+                                                        : theme
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.visibility_outlined,
+                                          size: 18,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${item.views + (_viewedIds.contains(item.id) ? 1 : 0)}',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(99),
+                                      onTap: () async {
+                                        ref
+                                            .read(dioClientProvider)
+                                            .dio
+                                            .post(
+                                              '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/share',
+                                            )
+                                            .ignore();
+                                        try {
+                                          await SharePlus.instance.share(
+                                            ShareParams(
+                                              text:
+                                                  '${item.title}\n${item.text ?? ''}\nRead more on Aditya Media: https://adityamedia.in',
+                                            ),
+                                          );
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'Could not share: $e',
+                                                    ),
+                                                  ),
+                                                );
+                                          }
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 4,
+                                        ),
+                                        child: Icon(
+                                          Icons.send_rounded,
+                                          size: 19,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(99),
+                                      onTap: () => _interact(
+                                        item.id,
+                                        item.type,
+                                        save: true,
+                                        saved: saved,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 4,
+                                        ),
+                                        child: Icon(
+                                          saved
+                                              ? Icons.bookmark_rounded
+                                              : Icons.bookmark_border_rounded,
+                                          size: 20,
+                                          color: saved
+                                              ? AppColors.amber
+                                              : theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

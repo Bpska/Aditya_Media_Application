@@ -3,6 +3,7 @@ import '../../core/theme/stitch_icons.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../providers/app_providers.dart';
@@ -33,9 +34,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
   Future<void> _submit(QuizModel quiz) async {
     if (_selected == null || _busy) return;
     if (ref.read(authControllerProvider).isGuest) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to answer the daily quiz.')),
-      );
+      context.push('/login');
       return;
     }
     setState(() => _busy = true);
@@ -49,8 +48,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           _selected = result.chosen ?? _selected;
         });
       }
-      ref.invalidate(streakProvider);
-      ref.invalidate(quizLeaderboardProvider);
+      if (mounted) {
+        ref.invalidate(streakProvider);
+        ref.invalidate(quizLeaderboardProvider);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -134,10 +135,14 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.22),
+                                color: AppColors.success.withValues(
+                                  alpha: 0.22,
+                                ),
                                 borderRadius: BorderRadius.circular(99),
                                 border: Border.all(
-                                  color: AppColors.success.withValues(alpha: 0.6),
+                                  color: AppColors.success.withValues(
+                                    alpha: 0.6,
+                                  ),
                                 ),
                               ),
                               child: Text(
@@ -204,69 +209,126 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                           icon: StitchIcons.emoji_events,
                         );
                       }
-                      return DesignCard(
-                        border: true,
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            for (int i = 0; i < rows.length; i++) ...[
-                              if (i > 0)
-                                const Divider(
-                                  height: 1,
-                                  color: AppColors.outline,
-                                ),
-                              ListTile(
-                                leading: CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: i == 0
-                                      ? AppColors.gold
-                                      : i == 1
-                                      ? const Color(0xFFE2E8F0)
-                                      : i == 2
-                                      ? const Color(0xFFFED7AA)
-                                      : AppColors.n100,
-                                  child: Text(
-                                    '#${rows[i]['rank'] ?? (i + 1)}',
-                                    style: t.labelSmall?.copyWith(
-                                      color: AppColors.ink,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  (rows[i]['name'] as String?) ??
-                                      'Aditya Member',
-                                  style: t.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${rows[i]['streakCount'] ?? 0}d streak',
-                                  style: t.bodySmall,
-                                ),
-                                trailing: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.amber.withValues(
-                                      alpha: 0.14,
-                                    ),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text(
-                                    '${rows[i]['points'] ?? 0} Pts',
-                                    style: t.labelSmall?.copyWith(
-                                      color: AppColors.brown,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                      final top3 = rows.take(3).toList();
+                      final rest = rows.length > 3
+                          ? rows.sublist(3)
+                          : const <Map<String, dynamic>>[];
+                      return Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFEBF7FF), Color(0xFFFFFFFF)],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
                               ),
-                            ],
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0xFFCCE7FF),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (top3.length > 1)
+                                  Expanded(
+                                    child: _podiumTile(
+                                      t,
+                                      row: top3[1],
+                                      rank: 2,
+                                      badgeColor: const Color(0xFF94A3B8),
+                                      elevated: false,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: _podiumTile(
+                                    t,
+                                    row: top3[0],
+                                    rank: 1,
+                                    badgeColor: AppColors.gold,
+                                    elevated: true,
+                                  ),
+                                ),
+                                if (top3.length > 2)
+                                  Expanded(
+                                    child: _podiumTile(
+                                      t,
+                                      row: top3[2],
+                                      rank: 3,
+                                      badgeColor: const Color(0xFFD97706),
+                                      elevated: false,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (rest.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            DesignCard(
+                              border: true,
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                children: [
+                                  for (int i = 0; i < rest.length; i++) ...[
+                                    if (i > 0)
+                                      const Divider(
+                                        height: 1,
+                                        color: AppColors.outline,
+                                      ),
+                                    ListTile(
+                                      leading: CircleAvatar(
+                                        radius: 17,
+                                        backgroundColor: const Color(
+                                          0xFFE8F6FF,
+                                        ),
+                                        child: Text(
+                                          '#${rest[i]['rank'] ?? (i + 4)}',
+                                          style: t.labelSmall?.copyWith(
+                                            color: AppColors.brown,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        (rest[i]['name'] as String?) ??
+                                            'Aditya Member',
+                                        style: t.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '${rest[i]['streakCount'] ?? 0}d streak',
+                                        style: t.bodySmall,
+                                      ),
+                                      trailing: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.amber.withValues(
+                                            alpha: 0.14,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            99,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${rest[i]['points'] ?? 0} Pts',
+                                          style: t.labelSmall?.copyWith(
+                                            color: AppColors.brown,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ],
-                        ),
+                        ],
                       );
                     },
                   ),
@@ -300,12 +362,25 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                       'Quiz Completed',
                       '$_correct of ${questions.length} correct. You earned +$_earned points today.',
                       icon: StitchIcons.emoji_events,
-                      action: DesignButton(
-                        AppLanguage.text(context, 'Leaderboard'),
-                        onPressed: () => setState(() {
-                          _done = false;
-                          _started = false;
-                        }),
+                      action: Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          FilledButton(
+                            onPressed: () => context.push('/rewards'),
+                            child: const Text('View rewards'),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => setState(() {
+                              _done = false;
+                              _started = false;
+                            }),
+                            child: Text(
+                              AppLanguage.text(context, 'Leaderboard'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -454,6 +529,96 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 );
               },
             ),
+    );
+  }
+
+  Widget _podiumTile(
+    TextTheme t, {
+    required Map<String, dynamic> row,
+    required int rank,
+    required Color badgeColor,
+    required bool elevated,
+  }) {
+    final name = (row['name'] as String?)?.trim();
+    final displayName = (name != null && name.isNotEmpty)
+        ? name
+        : 'Aditya Member';
+    final initial = displayName.characters.first.toUpperCase();
+    final pts = row['points'] ?? 0;
+    final streak = row['streakCount'] ?? 0;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: elevated ? 10 : 0, left: 4, right: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (elevated)
+            const Icon(
+              StitchIcons.emoji_events,
+              size: 20,
+              color: AppColors.gold,
+            ),
+          const SizedBox(height: 4),
+          Stack(
+            alignment: Alignment.bottomCenter,
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: elevated ? 28 : 22,
+                backgroundColor: badgeColor.withValues(alpha: 0.22),
+                child: CircleAvatar(
+                  radius: elevated ? 24 : 19,
+                  backgroundColor: AppColors.brown,
+                  child: Text(
+                    initial,
+                    style: (elevated ? t.titleMedium : t.titleSmall)?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '#$rank',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '$pts Pts · ${streak}d',
+            style: t.labelSmall?.copyWith(
+              color: AppColors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

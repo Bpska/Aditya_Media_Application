@@ -27,7 +27,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     setState(() => _claiming = true);
     try {
       await ref.read(rewardsRepositoryProvider).checkIn();
-      ref.invalidate(streakProvider);
+      if (mounted) ref.invalidate(streakProvider);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -49,17 +49,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final tools = [
       (
         StitchIcons.quiz,
-        'Dainika Quiz',
+        'Daily Quiz',
         '100% free daily quiz & leaderboard',
         '/quiz',
         AppColors.amber,
-      ),
-      (
-        StitchIcons.event,
-        'Jatra Event Calendar',
-        'Upcoming shows & stage schedules',
-        '/events',
-        AppColors.crimson,
       ),
       (
         StitchIcons.celebration,
@@ -78,21 +71,35 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       (
         Icons.workspace_premium_outlined,
         'Subscriptions & Plus',
-        'Membership plans & ad-free reading',
+        'Try a membership plan in demo mode',
         '/subscriptions',
         AppColors.amber,
       ),
       (
         StitchIcons.emoji_events,
-        'Puraskara',
+        'Rewards',
         'Wallet, daily streak and invite & refer',
         '/rewards',
         AppColors.amber,
       ),
+      (
+        Icons.place_outlined,
+        'Village Directory',
+        'Find villages across Odisha',
+        '/villages',
+        AppColors.brown,
+      ),
+      (
+        Icons.poll_outlined,
+        'Community Poll',
+        'Vote and see the results',
+        '/polls',
+        AppColors.brown,
+      ),
     ];
     return Scaffold(
       appBar: DesignHeader(
-        AppLanguage.text(context, 'Services'),
+        'Services',
         subtitle: AppLanguage.text(context, 'Rewards, events & artist tools'),
         back: false,
         actions: [
@@ -246,13 +253,24 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 34),
+                        backgroundColor: AppColors.amber,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: Colors.white.withValues(
+                          alpha: 0.20,
+                        ),
+                        disabledForegroundColor: Colors.white,
+                        minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: const StadiumBorder(),
-                        textStyle: t.labelSmall,
+                        textStyle: t.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      onPressed: _claiming || data?.checkedInToday == true
+                      onPressed:
+                          _claiming ||
+                              data?.checkedInToday == true ||
+                              data?.streakEnabled == false
                           ? null
                           : streak?.hasError == true
                           ? () => ref.invalidate(streakProvider)
@@ -262,6 +280,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                             ? 'Sign in to claim points'
                             : streak?.hasError == true
                             ? 'Retry rewards'
+                            : data?.streakEnabled == false
+                            ? 'Daily check-in is paused'
                             : data?.checkedInToday == true
                             ? 'Daily Points Claimed'
                             : _claiming
@@ -297,11 +317,17 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 1.08,
+                mainAxisExtent:
+                    142 +
+                    (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(
+                          0,
+                          32,
+                        ) *
+                        4,
               ),
               itemCount: tools.length,
               itemBuilder: (context, i) {
@@ -356,7 +382,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            tool.$3,
+                            AppLanguage.text(context, tool.$3),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: t.bodySmall?.copyWith(

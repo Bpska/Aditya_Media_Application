@@ -22,56 +22,78 @@ class DioClient {
   late final Dio dio;
   final TokenStorage _tokens;
   final Future<void> Function()? onLogout;
-  bool _refreshing = false;
+  Future<bool>? _refreshInFlight;
 
   Interceptor _authInterceptor() {
     return InterceptorsWrapper(
       onRequest: (options, handler) async {
-        final token = await _tokens.accessToken;
-        if (token != null && !options.headers.containsKey('no-auth')) {
+        final publicRequest = options.headers.containsKey('no-auth');
+        if (publicRequest) {
+          options.extra['skipRefresh'] = true;
+        } else if (await _tokens.accessToken case final token?) {
           options.headers['Authorization'] = 'Bearer $token';
         }
         options.headers.remove('no-auth');
         handler.next(options);
       },
-      onError: (e, handler) async {
-        final is401 = e.response?.statusCode == 401;
-        final isRefreshCall = e.requestOptions.path.contains('/auth/refresh');
-        if (is401 && !isRefreshCall && !_refreshing) {
-          final refreshed = await _tryRefresh();
-          if (refreshed) {
+      onError: (error, handler) async {
+        final request = error.requestOptions;
+        if (error.response?.statusCode == 401 &&
+            request.extra['skipRefresh'] != true &&
+            request.headers['Authorization'] != null) {
+          final current = await _tokens.accessToken;
+          final tokenChanged =
+              current != null &&
+              request.headers['Authorization'] != 'Bearer $current';
+          if (tokenChanged || await _refreshOnce()) {
             try {
-              final clone = await _retry(e.requestOptions);
-              return handler.resolve(clone);
-            } catch (_) {
-              /* fall through */
+              return handler.resolve(await _retry(request));
+            } on DioException catch (retryError) {
+              return handler.next(retryError);
             }
-          } else {
-            await onLogout?.call();
           }
         }
-        handler.next(e);
+        handler.next(error);
       },
     );
   }
 
-  Future<bool> _tryRefresh() async {
-    _refreshing = true;
+  Future<bool> _refreshOnce() async {
+    if (_refreshInFlight case final current?) return current;
+    final exchange = _tryRefresh();
+    _refreshInFlight = exchange;
     try {
-      final refresh = await _tokens.refreshToken;
-      if (refresh == null) return false;
-      final res = await Dio(BaseOptions(baseUrl: Env.apiBaseUrl))
-          .post('/auth/refresh', data: {'refreshToken': refresh});
+      return await exchange;
+    } finally {
+      _refreshInFlight = null;
+    }
+  }
+
+  Future<bool> _tryRefresh() async {
+    final refresh = await _tokens.refreshToken;
+    if (refresh == null) return false;
+    try {
+      final res = await Dio(
+        BaseOptions(
+          baseUrl: Env.apiBaseUrl,
+          connectTimeout: Env.connectTimeout,
+          receiveTimeout: Env.receiveTimeout,
+        ),
+      ).post('/auth/refresh', data: {'refreshToken': refresh});
       final data = res.data['data'] as Map<String, dynamic>;
+      if (await _tokens.refreshToken != refresh) return false;
       await _tokens.save(
         access: data['accessToken'] as String,
         refresh: data['refreshToken'] as String,
       );
       return true;
-    } catch (_) {
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401 &&
+          await _tokens.refreshToken == refresh) {
+        await _tokens.clear();
+        await onLogout?.call();
+      }
       return false;
-    } finally {
-      _refreshing = false;
     }
   }
 
@@ -83,6 +105,7 @@ class DioClient {
       queryParameters: req.queryParameters,
       options: Options(
         method: req.method,
+        extra: {...req.extra, 'skipRefresh': true},
         headers: {...req.headers, 'Authorization': 'Bearer $token'},
       ),
     );
@@ -93,6 +116,7 @@ class DioClient {
       res.data is Map ? res.data['data'] : res.data;
 
   static ApiException toApiException(Object error) {
+    if (error is ApiException) return error;
     if (error is DioException) {
       final code = error.response?.statusCode;
       final body = error.response?.data;

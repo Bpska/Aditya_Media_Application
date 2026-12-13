@@ -1,5 +1,6 @@
 import '../../core/theme/stitch_icons.dart';
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import '../../core/theme/app_colors.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/design_widgets.dart';
+import '../home/home_screen.dart' show homeSettingsProvider;
 
 typedef GreetingTemplate = ({
   String key,
@@ -130,6 +132,13 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final settings = ref.watch(homeSettingsProvider).asData?.value ?? const {};
+    final rawBanners = settings['festival.heroImages'];
+    final festivalBanners = <String>[
+      if (rawBanners is List)
+        for (final item in rawBanners)
+          if (Env.mediaUrl(item as String?) case final String u) u,
+    ];
     ref.listen(greetingTemplatesProvider, (_, next) {
       next.whenData(_updateTemplates);
     });
@@ -160,6 +169,7 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
+          ref.invalidate(homeSettingsProvider);
           ref.invalidate(greetingTemplatesProvider);
           await ref
               .read(greetingTemplatesProvider.future)
@@ -169,6 +179,10 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: designListPadding,
           children: [
+            if (festivalBanners.isNotEmpty) ...[
+              _FestivalBannerSlider(images: festivalBanners),
+              const SizedBox(height: 16),
+            ],
             Screenshot(
               controller: _capture,
               child: ClipRRect(
@@ -316,6 +330,92 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
               iconFirst: true,
               onPressed: _busy ? null : _share,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FestivalBannerSlider extends StatefulWidget {
+  const _FestivalBannerSlider({required this.images});
+  final List<String> images;
+
+  @override
+  State<_FestivalBannerSlider> createState() => _FestivalBannerSliderState();
+}
+
+class _FestivalBannerSliderState extends State<_FestivalBannerSlider> {
+  final PageController _controller = PageController();
+  Timer? _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.images.length > 1) {
+      _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+        if (!mounted || !_controller.hasClients) return;
+        final next = (_index + 1) % widget.images.length;
+        _controller.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeInOut,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 140,
+        width: double.infinity,
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: widget.images.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (_, i) => CachedNetworkImage(
+                imageUrl: widget.images[i],
+                fit: BoxFit.cover,
+                errorWidget: (_, _, _) =>
+                    const ColoredBox(color: AppColors.brownDeep),
+              ),
+            ),
+            if (widget.images.length > 1)
+              Positioned(
+                bottom: 8,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    widget.images.length,
+                    (i) => Container(
+                      width: i == _index ? 16 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(
+                          alpha: i == _index ? 0.95 : 0.45,
+                        ),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

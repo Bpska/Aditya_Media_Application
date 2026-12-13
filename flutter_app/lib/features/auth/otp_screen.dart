@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -97,9 +98,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       setState(() => _otpLength = result.otpLength);
       _startCountdown();
       if (result.devCode != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Dev OTP: ${result.devCode}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Dev OTP: ${result.devCode}')));
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -170,12 +171,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       _error = null;
     });
     try {
-      final updated = await ref.read(userRepositoryProvider).updatePreferences(
-        name: name,
-        email: email,
-        password: password,
-        gender: _gender,
-      );
+      final updated = await ref
+          .read(userRepositoryProvider)
+          .updatePreferences(
+            name: name,
+            email: email,
+            password: password,
+            gender: _gender,
+          );
       ref.read(authControllerProvider.notifier).setAuthenticated(updated);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -260,324 +263,321 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight - 44,
+                          minHeight: (constraints.maxHeight - 44).clamp(
+                            0,
+                            double.infinity,
+                          ),
                         ),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _verifiedUser != null
-                                ? [
-                                    Text(
-                                      AppLanguage.text(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _verifiedUser != null
+                              ? [
+                                  Text(
+                                    AppLanguage.text(
+                                      context,
+                                      'Complete your profile',
+                                    ),
+                                    style: t.headlineMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Verified ${widget.phone}. Enter your details to continue.',
+                                    style: t.bodyMedium?.copyWith(
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  TextField(
+                                    controller: _nameCtrl,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      labelText: AppLanguage.text(
                                         context,
-                                        'Complete your profile',
+                                        'Full Name',
                                       ),
-                                      style: t.headlineMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Verified ${widget.phone}. Enter your details to continue.',
-                                      style: t.bodyMedium?.copyWith(
-                                        color: AppColors.muted,
+                                      prefixIcon: const Icon(
+                                        Icons.person_outline,
                                       ),
                                     ),
-                                    const SizedBox(height: 20),
-                                    TextField(
-                                      controller: _nameCtrl,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: InputDecoration(
-                                        labelText: AppLanguage.text(
-                                          context,
-                                          'Full Name',
-                                        ),
-                                        prefixIcon: const Icon(
-                                          Icons.person_outline,
-                                        ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: _emailCtrl,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      labelText: AppLanguage.text(
+                                        context,
+                                        'Email Address',
+                                      ),
+                                      prefixIcon: const Icon(
+                                        Icons.email_outlined,
                                       ),
                                     ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: _emailCtrl,
-                                      keyboardType: TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: InputDecoration(
-                                        labelText: AppLanguage.text(
-                                          context,
-                                          'Email Address',
-                                        ),
-                                        prefixIcon: const Icon(
-                                          Icons.email_outlined,
-                                        ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: _passCtrl,
+                                    obscureText: _obscurePass,
+                                    decoration: InputDecoration(
+                                      labelText: AppLanguage.text(
+                                        context,
+                                        'Password',
                                       ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: _passCtrl,
-                                      obscureText: _obscurePass,
-                                      decoration: InputDecoration(
-                                        labelText: AppLanguage.text(
-                                          context,
-                                          'Password',
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline,
+                                      ),
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(
+                                          () => _obscurePass = !_obscurePass,
                                         ),
-                                        prefixIcon: const Icon(
-                                          Icons.lock_outline,
-                                        ),
-                                        suffixIcon: IconButton(
-                                          onPressed: () => setState(
-                                            () => _obscurePass = !_obscurePass,
-                                          ),
-                                          icon: Icon(
-                                            _obscurePass
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
-                                          ),
+                                        icon: Icon(
+                                          _obscurePass
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      AppLanguage.text(context, 'Gender'),
-                                      style: t.labelLarge?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    AppLanguage.text(context, 'Gender'),
+                                    style: t.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        for (final opt in const [
-                                          ('male', 'Male', Icons.male_rounded),
-                                          (
-                                            'female',
-                                            'Female',
-                                            Icons.female_rounded,
-                                          ),
-                                        ]) ...[
-                                          if (opt.$1 == 'female')
-                                            const SizedBox(width: 12),
-                                          Expanded(
-                                            child: InkWell(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              onTap: () => setState(
-                                                () => _gender = opt.$1,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      for (final opt in const [
+                                        ('male', 'Male', Icons.male_rounded),
+                                        (
+                                          'female',
+                                          'Female',
+                                          Icons.female_rounded,
+                                        ),
+                                      ]) ...[
+                                        if (opt.$1 == 'female')
+                                          const SizedBox(width: 12),
+                                        Expanded(
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            onTap: () => setState(
+                                              () => _gender = opt.$1,
+                                            ),
+                                            child: AnimatedContainer(
+                                              duration: const Duration(
+                                                milliseconds: 160,
                                               ),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(
-                                                  milliseconds: 160,
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      vertical: 12,
-                                                    ),
-                                                decoration: BoxDecoration(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 12,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _gender == opt.$1
+                                                    ? AppColors.brown
+                                                    : Colors.white,
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                border: Border.all(
                                                   color: _gender == opt.$1
                                                       ? AppColors.brown
-                                                      : Colors.white,
-                                                  borderRadius:
-                                                      BorderRadius.circular(14),
-                                                  border: Border.all(
+                                                      : AppColors.outline,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    opt.$3,
+                                                    size: 20,
                                                     color: _gender == opt.$1
-                                                        ? AppColors.brown
-                                                        : AppColors.outline,
+                                                        ? Colors.white
+                                                        : AppColors.brown,
                                                   ),
-                                                ),
-                                                child: Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    Icon(
-                                                      opt.$3,
-                                                      size: 20,
-                                                      color: _gender == opt.$1
-                                                          ? Colors.white
-                                                          : AppColors.brown,
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    AppLanguage.text(
+                                                      context,
+                                                      opt.$2,
                                                     ),
-                                                    const SizedBox(width: 6),
-                                                    Text(
-                                                      AppLanguage.text(
-                                                        context,
-                                                        opt.$2,
-                                                      ),
-                                                      style: t.labelLarge
-                                                          ?.copyWith(
-                                                            color:
-                                                                _gender ==
-                                                                    opt.$1
-                                                                ? Colors.white
-                                                                : AppColors.ink,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                    ),
-                                                  ],
-                                                ),
+                                                    style: t.labelLarge
+                                                        ?.copyWith(
+                                                          color:
+                                                              _gender == opt.$1
+                                                              ? Colors.white
+                                                              : AppColors.ink,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                ],
                                               ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                    if (_error != null) ...[
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        _error!,
-                                        style: t.bodySmall?.copyWith(
-                                          color: AppColors.error,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 24),
-                                    DesignButton(
-                                      _loading
-                                          ? 'Saving…'
-                                          : 'Continue to Aditya Media',
-                                      icon: Icons.chevron_right_rounded,
-                                      height: 50,
-                                      onPressed: _loading ? null : _saveProfile,
-                                    ),
-                                  ]
-                                : [
-                                    Text(
-                                      'Verify OTP',
-                                      style: t.headlineMedium,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Enter the $_otpLength-digit code sent to ${widget.phone}',
-                                      style: t.bodyMedium?.copyWith(
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    _OtpBoxes(
-                                      controller: _otpCtrl,
-                                      focusNode: _otpFocus,
-                                      length: _otpLength,
-                                      onChanged: (_) =>
-                                          setState(() => _error = null),
-                                      onCompleted: (_) => _verify(),
-                                    ),
-                                    if (_error != null) ...[
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        _error!,
-                                        style: t.bodySmall?.copyWith(
-                                          color: AppColors.error,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 16),
-                                    DesignCard(
-                                      color: AppColors.card,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            _secondsLeft > 0
-                                                ? 'Resend in ${_secondsLeft}s'
-                                                : 'Did not receive OTP?',
-                                            style: t.bodySmall,
-                                          ),
-                                          TextButton(
-                                            onPressed:
-                                                (_secondsLeft > 0 || _resending)
-                                                ? null
-                                                : _resend,
-                                            child: Text(
-                                              _resending
-                                                  ? 'Sending…'
-                                                  : 'Resend OTP',
-                                              style: t.labelSmall?.copyWith(
-                                                color: AppColors.crimson,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    DesignButton(
-                                      _loading
-                                          ? 'Verifying…'
-                                          : 'Verify & Continue',
-                                      icon: Icons.chevron_right_rounded,
-                                      height: 50,
-                                      onPressed: _loading ? null : _verify,
-                                    ),
-                                    const Spacer(),
-                                    const SizedBox(height: 24),
-                                    Wrap(
-                                      alignment: WrapAlignment.center,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 4,
-                                      children: [
-                                        TextButton(
-                                          style: TextButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                            ),
-                                            minimumSize: Size.zero,
-                                            tapTargetSize:
-                                                MaterialTapTargetSize.shrinkWrap,
-                                          ),
-                                          onPressed: () => context.push(
-                                            '/legal?tab=privacy',
-                                          ),
-                                          child: Text(
-                                            AppLanguage.text(
-                                              context,
-                                              'Privacy Policy',
-                                            ),
-                                            style: t.bodySmall?.copyWith(
-                                              color: AppColors.brown,
-                                              fontWeight: FontWeight.w600,
-                                              decoration:
-                                                  TextDecoration.underline,
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '&',
-                                          style: t.bodySmall?.copyWith(
-                                            color: AppColors.muted,
-                                          ),
-                                        ),
-                                        TextButton(
-                                          style: TextButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                            ),
-                                            minimumSize: Size.zero,
-                                            tapTargetSize:
-                                                MaterialTapTargetSize.shrinkWrap,
-                                          ),
-                                          onPressed: () =>
-                                              context.push('/legal?tab=terms'),
-                                          child: Text(
-                                            AppLanguage.text(
-                                              context,
-                                              'Terms & Conditions',
-                                            ),
-                                            style: t.bodySmall?.copyWith(
-                                              color: AppColors.brown,
-                                              fontWeight: FontWeight.w600,
-                                              decoration:
-                                                  TextDecoration.underline,
                                             ),
                                           ),
                                         ),
                                       ],
+                                    ],
+                                  ),
+                                  if (_error != null) ...[
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _error!,
+                                      style: t.bodySmall?.copyWith(
+                                        color: AppColors.error,
+                                      ),
                                     ),
                                   ],
-                          ),
+                                  const SizedBox(height: 24),
+                                  DesignButton(
+                                    _loading
+                                        ? 'Saving…'
+                                        : 'Continue to Aditya Media',
+                                    icon: Icons.chevron_right_rounded,
+                                    height: 50,
+                                    onPressed: _loading ? null : _saveProfile,
+                                  ),
+                                ]
+                              : [
+                                  Text('Verify OTP', style: t.headlineMedium),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Enter the $_otpLength-digit code sent to ${widget.phone}',
+                                    style: t.bodyMedium?.copyWith(
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  _OtpBoxes(
+                                    controller: _otpCtrl,
+                                    focusNode: _otpFocus,
+                                    length: _otpLength,
+                                    onChanged: (_) =>
+                                        setState(() => _error = null),
+                                    onCompleted: (_) => _verify(),
+                                  ),
+                                  if (_error != null) ...[
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _error!,
+                                      style: t.bodySmall?.copyWith(
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  DesignCard(
+                                    color: AppColors.card,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          _secondsLeft > 0
+                                              ? 'Resend in ${_secondsLeft}s'
+                                              : 'Did not receive OTP?',
+                                          style: t.bodySmall,
+                                        ),
+                                        TextButton(
+                                          onPressed:
+                                              (_secondsLeft > 0 || _resending)
+                                              ? null
+                                              : _resend,
+                                          child: Text(
+                                            _resending
+                                                ? 'Sending…'
+                                                : 'Resend OTP',
+                                            style: t.labelSmall?.copyWith(
+                                              color: AppColors.crimson,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  DesignButton(
+                                    _loading
+                                        ? 'Verifying…'
+                                        : 'Verify & Continue',
+                                    icon: Icons.chevron_right_rounded,
+                                    height: 50,
+                                    onPressed: _loading ? null : _verify,
+                                  ),
+
+                                  const SizedBox(height: 24),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 4,
+                                    children: [
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () =>
+                                            context.push('/legal?tab=privacy'),
+                                        child: Text(
+                                          AppLanguage.text(
+                                            context,
+                                            'Privacy Policy',
+                                          ),
+                                          style: t.bodySmall?.copyWith(
+                                            color: AppColors.brown,
+                                            fontWeight: FontWeight.w600,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '&',
+                                        style: t.bodySmall?.copyWith(
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () =>
+                                            context.push('/legal?tab=terms'),
+                                        child: Text(
+                                          AppLanguage.text(
+                                            context,
+                                            'Terms & Conditions',
+                                          ),
+                                          style: t.bodySmall?.copyWith(
+                                            color: AppColors.brown,
+                                            fontWeight: FontWeight.w600,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                         ),
                       ),
                     ),
@@ -630,12 +630,12 @@ class _OtpBoxes extends StatelessWidget {
                         border: Border.all(
                           color:
                               i == controller.text.length && focusNode.hasFocus
-                                  ? AppColors.amber
-                                  : AppColors.outline,
+                              ? AppColors.amber
+                              : AppColors.outline,
                           width:
                               i == controller.text.length && focusNode.hasFocus
-                                  ? 2
-                                  : 1,
+                              ? 2
+                              : 1,
                         ),
                       ),
                       child: Text(

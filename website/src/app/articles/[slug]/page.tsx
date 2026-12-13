@@ -1,6 +1,7 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { ArrowLeft, Calendar, Eye, MessageSquare } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import { apiGet } from '@/lib/api';
 
 type ArticleDetail = {
@@ -91,3 +92,4 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     </div>
   );
 }
+

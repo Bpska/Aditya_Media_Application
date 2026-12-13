@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/config/app_language.dart';
+import 'liquid_glass.dart';
 
 BoxDecoration designHeaderPill(BuildContext context, {bool dark = false}) {
   final theme = Theme.of(context);
@@ -91,82 +92,88 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
         child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          child: IconButtonTheme(
-            data: IconButtonThemeData(
-              style: IconButton.styleFrom(
-                foregroundColor: foreground,
-                minimumSize: const Size(40, 40),
-                maximumSize: const Size(40, 40),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-            child: SizedBox(
-              height: preferredSize.height - 6,
-              child: Row(
-                children: [
-                  if (back) ...[
-                    DecoratedBox(
-                      decoration: designHeaderPill(context, dark: dark),
-                      child: IconButton(
-                        tooltip: 'Go back',
-                        icon: const Icon(StitchIcons.arrow_back, size: 22),
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/home');
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                Expanded(
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface.withValues(alpha: 0.72)
-                          : Colors.white.withValues(alpha: 0.76),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.16)
-                            : Colors.white.withValues(alpha: 0.92),
-                        width: 1,
-                      ),
-                    ),
-                    child: FittedBox(
-                      alignment: back
-                          ? Alignment.center
-                          : Alignment.centerLeft,
-                      fit: BoxFit.scaleDown,
-                      child: titleWidget,
-                    ),
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            child: LiquidGlass(
+              dark: isDark,
+              blur: false,
+              borderRadius: BorderRadius.circular(22),
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: IconButtonTheme(
+                data: IconButtonThemeData(
+                  style: IconButton.styleFrom(
+                    foregroundColor: foreground,
+                    minimumSize: const Size(40, 40),
+                    maximumSize: const Size(40, 40),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-                  if (actions.isEmpty && back) const SizedBox(width: 48),
-                  for (final action in actions) ...[
-                    const SizedBox(width: 8),
-                    DecoratedBox(
-                      decoration: designHeaderPill(context, dark: dark),
-                      child: action,
-                    ),
-                  ],
-                ],
+                child: SizedBox(
+                  height: preferredSize.height - 6,
+                  child: Row(
+                    children: [
+                      if (back) ...[
+                        DecoratedBox(
+                          decoration: designHeaderPill(context, dark: dark),
+                          child: IconButton(
+                            tooltip: 'Go back',
+                            icon: const Icon(StitchIcons.arrow_back, size: 22),
+                            onPressed: () {
+                              if (context.canPop()) {
+                                context.pop();
+                              } else {
+                                context.go('/home');
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppColors.darkSurface.withValues(alpha: 0.72)
+                                : Colors.white.withValues(alpha: 0.76),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : Colors.white.withValues(alpha: 0.92),
+                              width: 1,
+                            ),
+                          ),
+                          child: FittedBox(
+                            alignment: back
+                                ? Alignment.center
+                                : Alignment.centerLeft,
+                            fit: BoxFit.scaleDown,
+                            child: titleWidget,
+                          ),
+                        ),
+                      ),
+                      if (actions.isEmpty && back) const SizedBox(width: 48),
+                      for (final action in actions) ...[
+                        const SizedBox(width: 8),
+                        DecoratedBox(
+                          decoration: designHeaderPill(context, dark: dark),
+                          child: action,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -191,15 +198,56 @@ class DesignCard extends StatelessWidget {
     final theme = Theme.of(context);
     final base = color ?? theme.colorScheme.surfaceContainerLow;
     return Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .035), blurRadius: 16, offset: const Offset(0, 5))]),
-      child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
-        child: Ink(decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color.alphaBlend(Colors.white.withValues(alpha: theme.brightness == Brightness.dark ? .035 : .3), base), base]),
-          border: Border.all(color: theme.colorScheme.outline.withValues(alpha: border ? .4 : .18))),
-          child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)))),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .035),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.alphaBlend(
+                  Colors.white.withValues(
+                    alpha: theme.brightness == Brightness.dark ? .11 : .68,
+                  ),
+                  base,
+                ),
+                base,
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.white.withValues(
+                  alpha: theme.brightness == Brightness.dark ? .08 : .52,
+                ),
+                blurRadius: 2,
+              ),
+            ],
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(
+                alpha: border ? .4 : .18,
+              ),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -369,10 +417,11 @@ class DesignButton extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: (compact
-                    ? Theme.of(context).textTheme.labelSmall
-                    : Theme.of(context).textTheme.labelLarge)
-                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+            style:
+                (compact
+                        ? Theme.of(context).textTheme.labelSmall
+                        : Theme.of(context).textTheme.labelLarge)
+                    ?.copyWith(color: fg, fontWeight: FontWeight.w700),
           ),
         ),
         if (icon != null && !iconFirst) ...[
@@ -385,14 +434,14 @@ class DesignButton extends StatelessWidget {
     final List<Color> gradientColors = !enabled
         ? [AppColors.n100, AppColors.n200]
         : isPrimary
-            ? [
-                AppColors.amber.withValues(alpha: 0.94),
-                AppColors.brown.withValues(alpha: 0.96),
-              ]
-            : [
-                color.withValues(alpha: 0.92),
-                Color.lerp(color, Colors.black, 0.14)!.withValues(alpha: 0.96),
-              ];
+        ? [
+            AppColors.amber.withValues(alpha: 0.94),
+            AppColors.brown.withValues(alpha: 0.96),
+          ]
+        : [
+            color.withValues(alpha: 0.92),
+            Color.lerp(color, Colors.black, 0.14)!.withValues(alpha: 0.96),
+          ];
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -411,8 +460,9 @@ class DesignButton extends StatelessWidget {
         boxShadow: enabled
             ? [
                 BoxShadow(
-                  color: (isPrimary ? AppColors.brown : color)
-                      .withValues(alpha: 0.24),
+                  color: (isPrimary ? AppColors.brown : color).withValues(
+                    alpha: 0.24,
+                  ),
                   blurRadius: 14,
                   offset: const Offset(0, 5),
                 ),

@@ -99,8 +99,9 @@ export default function Footer() {
           </h3>
           <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
             <li><Link href="/" className="transition-colors hover:text-[#00BAF2]">Home</Link></li>
+            <li><Link href="/services" className="transition-colors hover:text-[#00BAF2]">Services</Link></li>
             <li><Link href="/videos" className="transition-colors hover:text-[#00BAF2]">Video Gallery &amp; Shorts</Link></li>
-            <li><Link href="/events" className="transition-colors hover:text-[#00BAF2]">Jatra Events</Link></li>
+            <li><Link href="/blog" className="transition-colors hover:text-[#00BAF2]">Blog</Link></li>
             <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]">Mobile App Preview</Link></li>
           </ul>
         </div>
@@ -202,3 +203,4 @@ export default function Footer() {
     </footer>
   );
 }
+

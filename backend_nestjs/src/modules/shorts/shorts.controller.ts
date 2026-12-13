@@ -20,6 +20,24 @@ export class ShortsController {
   }
 
   @ApiBearerAuth()
+  @Get('my-feed')
+  myFeed(@Query() q: PaginationDto, @CurrentUser('id') userId: string) {
+    return this.shorts.feed(q.page, q.limit, userId);
+  }
+
+  @Public()
+  @Get('item/:id')
+  item(@Param('id', ParseUUIDPipe) id: string) {
+    return this.shorts.item(id);
+  }
+
+  @ApiBearerAuth()
+  @Get('my-item/:id')
+  myItem(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {
+    return this.shorts.item(id, userId);
+  }
+
+  @ApiBearerAuth()
   @Post(':id/like')
   @ApiOperation({ summary: 'Toggle like on a short' })
   like(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {

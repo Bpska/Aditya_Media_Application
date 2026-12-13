@@ -3,6 +3,7 @@ import { Inter, Noto_Sans_Oriya, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { LanguageProvider } from '@/components/LanguageProvider';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const notoOriya = Noto_Sans_Oriya({ subsets: ['oriya'], variable: '--font-noto-oriya' });
@@ -47,10 +48,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${notoOriya.variable} ${jakarta.variable}`}>
-      <body className="flex min-h-screen flex-col bg-page text-ink antialiased selection:bg-[#00BAF2]/25 selection:text-[#002E9E]">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+      <body className="flex min-h-screen flex-col overflow-x-hidden bg-page text-ink antialiased selection:bg-[#00BAF2]/25 selection:text-[#002E9E]">
+        <LanguageProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </LanguageProvider>
       </body>
     </html>
   );

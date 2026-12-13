@@ -126,6 +126,9 @@ model User {
   pointsLedger   PointsLedger[]
   rewardRedemptions RewardRedemption[]
   deviceTokens   DeviceToken[]
+  androidDevices AndroidAccountDevice[]
+  articleLikes ArticleLike[]
+  savedShorts ShortBookmark[]
   notifications  Notification[]
   chatSessions   ChatSession[]
   corrections    VillageCorrection[]
@@ -140,6 +143,38 @@ model User {
   @@index([status])
   @@index([role])
   @@map("users")
+}
+
+model AndroidAccountDevice {
+  deviceHash String @id
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("android_account_devices")
+}
+
+model ArticleLike {
+  userId String @db.Uuid
+  articleId String @db.Uuid
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId])
+  @@index([articleId])
+  @@map("article_likes")
+}
+
+model ShortBookmark {
+  userId String @db.Uuid
+  shortId String @db.Uuid
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  short JatraShort @relation(fields: [shortId], references: [id], onDelete: Cascade)
+
+  @@id([userId, shortId])
+  @@map("short_bookmarks")
 }
 
 model OtpRequest {
@@ -222,6 +257,8 @@ model Article {
   @@index([categoryId])
   @@index([isBreaking])
   @@index([searchVector], type: Gin, map: "articles_search_vector_idx")
+  likes ArticleLike[]
+
   @@map("articles")
 }
 
@@ -261,6 +298,8 @@ model JatraShort {
   reactions  Reaction[]
 
   @@index([status, publishedAt])
+  bookmarks ShortBookmark[]
+
   @@map("jatra_shorts")
 }
 
@@ -644,6 +683,7 @@ model RewardRedemption {
   rewardId   String   @db.Uuid
   userId     String   @db.Uuid
   pointsPaid Int
+  fulfilledAt DateTime?
   createdAt  DateTime @default(now())
 
   reward Reward @relation(fields: [rewardId], references: [id])

@@ -265,6 +265,10 @@ export class AdminContentService {
 
   async saveSetting(actor: string, key: string, value: unknown) {
     if (!ALLOWED_SETTINGS.includes(key)) throw new BadRequestException('Unknown setting');
+    if ((key === 'points.referrer' || key === 'points.newUser')
+        && (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 10000)) {
+      throw new BadRequestException('Referral points must be a whole number between 0 and 10000');
+    }
     if (key === 'auditions.open' && typeof value !== 'boolean') {
       throw new BadRequestException('Auditions open setting must be true or false');
     }
@@ -432,6 +436,23 @@ export class AdminContentService {
     await this.audit(actor, 'reward.deactivate', 'reward', id);
     return { id };
   }
+  async fulfillRedemption(actorId: string, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.rewardRedemption.updateMany({
+        where: { id, fulfilledAt: null },
+        data: { fulfilledAt: new Date() },
+      });
+      const redemption = await tx.rewardRedemption.findUnique({ where: { id } });
+      if (!redemption) throw new NotFoundException('Redemption not found');
+      if (updated.count) {
+        await tx.auditLog.create({
+          data: { actorId, action: 'reward.fulfill', entity: 'redemption', entityId: id },
+        });
+      }
+      return redemption;
+    });
+  }
+
   async redemptions(q: AdminListDto) {
     const [items, total] = await Promise.all([
       this.prisma.rewardRedemption.findMany({

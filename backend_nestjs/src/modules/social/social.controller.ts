@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SocialService } from './social.service';
 import { CreateCommentDto, ListCommentsDto } from './dto/social.dto';
@@ -27,6 +28,40 @@ export class SocialController {
   @ApiOperation({ summary: 'Toggle like on an article/community post' })
   likeArticle(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.social.toggleArticleLike(userId, id);
+  }
+
+  @ApiBearerAuth()
+  @Get('articles/:id/like')
+  articleLikeStatus(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.social.articleLikeStatus(userId, id);
+  }
+
+  @ApiBearerAuth()
+  @Get('users/me/article-interactions')
+  articleInteractions(@CurrentUser('id') userId: string, @Query('ids') ids?: string) {
+    const articleIds = ids?.split(',') ?? [];
+    if (articleIds.length > 100 || articleIds.some((id) => !isUUID(id))) {
+      throw new BadRequestException('Provide up to 100 article IDs');
+    }
+    return this.social.articleInteractions(userId, articleIds);
+  }
+
+  @ApiBearerAuth()
+  @Get('users/me/recent-activity')
+  recentActivity(@CurrentUser('id') userId: string) {
+    return this.social.recentActivity(userId);
+  }
+
+  @ApiBearerAuth()
+  @Put('shorts/:id/bookmark')
+  saveShort(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.social.setShortBookmark(userId, id, true);
+  }
+
+  @ApiBearerAuth()
+  @Delete('shorts/:id/bookmark')
+  removeShort(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.social.setShortBookmark(userId, id, false);
   }
 
   @Public()

@@ -103,25 +103,77 @@ export class SocialService {
   }
 
   async toggleArticleLike(userId: string, articleId: string) {
-    const article = await this.prisma.article.findFirst({
-      where: { id: articleId, status: 'published', deletedAt: null },
-      select: { id: true },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM articles WHERE id = ${articleId}::uuid FOR UPDATE`;
+      const article = await tx.article.findFirst({
+        where: { id: articleId, status: 'published', deletedAt: null },
+        select: { id: true },
+      });
+      if (!article) throw new NotFoundException('Article not found');
+      const where = { userId, articleId };
+      const removed = await tx.articleLike.deleteMany({ where });
+      const liked = !removed.count;
+      if (liked) await tx.articleLike.create({ data: where });
+      const likeCount = await tx.articleLike.count({ where: { articleId } });
+      return { liked, likeCount };
     });
-    if (!article) throw new NotFoundException('Article not found');
-    const userKey = `article:like:${articleId}:${userId}`;
-    const countKey = `article:likeCount:${articleId}`;
-    const alreadyLiked = Boolean(await this.redis.get<boolean>(userKey));
-    const currentCount = (await this.redis.get<number>(countKey)) ?? 0;
-    if (alreadyLiked) {
-      await this.redis.del(userKey);
-      const nextCount = Math.max(0, currentCount - 1);
-      await this.redis.set(countKey, nextCount, 365 * 86400);
-      return { liked: false, likeCount: nextCount };
+  }
+
+  async articleLikeStatus(userId: string, articleId: string) {
+    const [entry, likeCount] = await Promise.all([
+      this.prisma.articleLike.findUnique({ where: { userId_articleId: { userId, articleId } } }),
+      this.prisma.articleLike.count({ where: { articleId } }),
+    ]);
+    return { liked: entry !== null, likeCount };
+  }
+
+  async setShortBookmark(userId: string, shortId: string, bookmarked: boolean) {
+    if (bookmarked) {
+      const short = await this.prisma.jatraShort.findFirst({
+        where: { id: shortId, status: 'published', deletedAt: null },
+        select: { id: true },
+      });
+      if (!short) throw new NotFoundException('Short not found');
+      await this.prisma.shortBookmark.createMany({ data: { userId, shortId }, skipDuplicates: true });
+    } else {
+      await this.prisma.shortBookmark.deleteMany({ where: { userId, shortId } });
     }
-    await this.redis.set(userKey, true, 365 * 86400);
-    const nextCount = currentCount + 1;
-    await this.redis.set(countKey, nextCount, 365 * 86400);
-    return { liked: true, likeCount: nextCount };
+    return { bookmarked };
+  }
+
+  async recentActivity(userId: string) {
+    const orderBy = { createdAt: 'desc' } as const;
+    const article = { status: 'published', deletedAt: null } as const;
+    const short = { ...article, videoMedia: { status: 'ready' } } as const;
+    const articleSelect = { article: { select: { id: true, title: true, slug: true } }, createdAt: true };
+    const shortSelect = { short: { select: { id: true, caption: true } }, createdAt: true };
+    const [savedArticles, likedArticles, savedShorts, likedShorts] = await Promise.all([
+      this.prisma.bookmark.findMany({ where: { userId, article }, orderBy, take: 50, select: articleSelect }),
+      this.prisma.articleLike.findMany({ where: { userId, article }, orderBy, take: 50, select: articleSelect }),
+      this.prisma.shortBookmark.findMany({ where: { userId, short }, orderBy, take: 50, select: shortSelect }),
+      this.prisma.reaction.findMany({ where: { userId, short }, orderBy, take: 50, select: shortSelect }),
+    ]);
+    return [
+      ...savedArticles.map(({ article, createdAt }) => ({ ...article, createdAt, type: 'article', action: 'saved' })),
+      ...likedArticles.map(({ article, createdAt }) => ({ ...article, createdAt, type: 'article', action: 'liked' })),
+      ...savedShorts.map(({ short, createdAt }) => ({ id: short.id, title: short.caption ?? 'Stage highlight', createdAt, type: 'short', action: 'saved' })),
+      ...likedShorts.map(({ short, createdAt }) => ({ id: short.id, title: short.caption ?? 'Stage highlight', createdAt, type: 'short', action: 'liked' })),
+    ].sort((a, b) => b.createdAt.valueOf() - a.createdAt.valueOf());
+  }
+
+  async articleInteractions(userId: string, articleIds: string[]) {
+    const [likes, bookmarks, counts] = await Promise.all([
+      this.prisma.articleLike.findMany({ where: { userId, articleId: { in: articleIds } }, select: { articleId: true } }),
+      this.prisma.bookmark.findMany({ where: { userId, articleId: { in: articleIds } }, select: { articleId: true } }),
+      this.prisma.articleLike.groupBy({
+        by: ['articleId'], where: { articleId: { in: articleIds } }, _count: { _all: true },
+      }),
+    ]);
+    return {
+      liked: likes.map(({ articleId }) => articleId),
+      saved: bookmarks.map(({ articleId }) => articleId),
+      counts: Object.fromEntries(counts.map(({ articleId, _count }) => [articleId, _count._all])),
+    };
   }
 
   async recordShare(kind: 'article' | 'short', id: string) {

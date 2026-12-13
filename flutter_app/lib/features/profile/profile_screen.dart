@@ -132,78 +132,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final troupes = ref.read(userRepositoryProvider).followedTroupes();
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
-        child: FutureBuilder(
-          future: troupes,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SizedBox(
-                height: 100,
-                child: Center(child: CircularProgressIndicator()),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: FutureBuilder(
+            future: troupes,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(
+                  height: 100,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return ListTile(
+                  title: const Text('Could not load followed troupes'),
+                  subtitle: Text(snapshot.error.toString()),
+                );
+              }
+              final items = snapshot.data!;
+              if (items.isEmpty) {
+                return const ListTile(
+                  title: Text('You have not followed any troupes yet.'),
+                );
+              }
+              return ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+                children: [
+                  for (final troupe in items)
+                    ListTile(
+                      title: Text(troupe.name),
+                      subtitle: troupe.district == null
+                          ? null
+                          : Text(troupe.district!),
+                    ),
+                ],
               );
-            }
-            if (snapshot.hasError) {
-              return ListTile(
-                title: const Text('Could not load followed troupes'),
-                subtitle: Text(snapshot.error.toString()),
-              );
-            }
-            final items = snapshot.data!;
-            if (items.isEmpty) {
-              return const ListTile(
-                title: Text('You have not followed any troupes yet.'),
-              );
-            }
-            return ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-              children: [
-                for (final troupe in items)
-                  ListTile(
-                    title: Text(troupe.name),
-                    subtitle: troupe.district == null
-                        ? null
-                        : Text(troupe.district!),
-                  ),
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
     );
-  }
-
-  Future<void> _edit() async {
-    final controller = TextEditingController(
-      text: ref.read(authControllerProvider).user?.name ?? '',
-    );
-    final value = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Edit Name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 80,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(AppLanguage.text(context, 'Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    controller.dispose();
-    if (value != null && value.isNotEmpty && mounted) {
-      await _update(name: value);
-    }
   }
 
   @override
@@ -231,8 +203,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         actions: [
           if (user != null)
             IconButton(
-              tooltip: 'Edit profile',
-              onPressed: _busy ? null : _edit,
+              tooltip: AppLanguage.text(context, 'Edit Profile'),
+              onPressed: _busy ? null : () => context.push('/profile/edit'),
               icon: const Icon(StitchIcons.edit_outlined, size: 20),
             ),
         ],
@@ -322,9 +294,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 if (user != null && user.isSubscribed) ...[
                                   const SizedBox(width: 6),
                                   const Icon(
-                                    Icons.verified_rounded,
+                                    Icons.workspace_premium_rounded,
                                     size: 18,
-                                    color: AppColors.amber,
+                                    color: Color(0xFF1D9BF0),
                                   ),
                                   const SizedBox(width: 4),
                                   Container(
@@ -344,7 +316,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       ),
                                     ),
                                     child: Text(
-                                      'VERIFIED',
+                                      'PLAN ACTIVE',
                                       style: t.labelSmall?.copyWith(
                                         fontSize: 9.5,
                                         letterSpacing: 0.5,
@@ -452,6 +424,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ],
 
+          const SizedBox(height: 16),
+          DesignCard(
+            padding: EdgeInsets.zero,
+            onTap: () => context.push('/profile/activity'),
+            child: const ListTile(
+              leading: Icon(Icons.history_rounded),
+              title: Text('Recent Activity'),
+              subtitle: Text('Saved and liked articles and videos'),
+              trailing: Icon(Icons.chevron_right_rounded),
+            ),
+          ),
           const SizedBox(height: 20),
           _sectionTitle(context, 'LANGUAGE & DISPLAY'),
           const SizedBox(height: 8),
@@ -572,7 +555,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 iconBg: const Color(0xFF002E9E).withValues(alpha: 0.12),
                 iconFg: isDark ? AppColors.amber : AppColors.brown,
                 title: AppLanguage.text(context, 'Dark Mode'),
-                subtitle: 'Deep midnight theme (#121212) for comfortable reading',
+                subtitle: AppLanguage.text(
+                  context,
+                  'Comfortable dark theme for night reading',
+                ),
                 value: dark == true,
                 onChanged: _busy ? null : (v) => _update(dark: v),
               ),
@@ -696,7 +682,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 icon: StitchIcons.support_agent,
                 iconBg: AppColors.success.withValues(alpha: 0.14),
                 iconFg: AppColors.success,
-                title: AppLanguage.text(context, '24×7 Help & WhatsApp Support'),
+                title: AppLanguage.text(
+                  context,
+                  '24×7 Help & WhatsApp Support',
+                ),
                 subtitle: 'Chat directly with the Aditya Media support desk',
                 onTap: _support,
               ),
@@ -827,38 +816,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
-              ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        letterSpacing: 0.8,
+        fontWeight: FontWeight.w700,
+        color: AppColors.muted,
+      ),
+    ),
+  );
 
   Widget _groupCard({
     required Color cardBg,
     required Color borderColor,
     required List<Widget> children,
-  }) =>
-      Container(
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brown.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+  }) => Container(
+    decoration: BoxDecoration(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: borderColor),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.brown.withValues(alpha: 0.04),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
-      );
+      ],
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(children: children),
+  );
 
   Widget _iconBadge(IconData icon, {required Color bg, required Color fg}) =>
       Container(

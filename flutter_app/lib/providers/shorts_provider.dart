@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/network/api_exception.dart';
 import '../data/models/short_model.dart';
 import 'app_providers.dart';
+import 'auth_controller.dart';
+import 'recent_activity_provider.dart';
 
 class ShortsState {
   const ShortsState({
@@ -45,17 +47,38 @@ final shortsFeedProvider = NotifierProvider<ShortsFeedController, ShortsState>(
 );
 
 class ShortsFeedController extends Notifier<ShortsState> {
+  Future<void>? _loading;
+  String? _loadingUser;
+
+  bool _isForUser(String? userId) =>
+      ref.mounted && ref.read(authControllerProvider).user?.id == userId;
+
   @override
   ShortsState build() {
+    ref.watch(authControllerProvider.select((s) => s.user?.id));
     Future.microtask(load);
     return const ShortsState();
   }
 
-  Future<void> load() async {
+  Future<void> load() {
+    final userId = ref.read(authControllerProvider).user?.id;
+    final pending = _loading;
+    if (pending != null && _loadingUser == userId) return pending;
+    _loadingUser = userId;
+    final request = _loadFor(userId);
+    _loading = request;
+    return request.whenComplete(() {
+      if (identical(_loading, request)) _loading = null;
+    });
+  }
+
+  Future<void> _loadFor(String? userId) async {
     state = const ShortsState(isLoading: true);
     try {
-      final page = await ref.read(shortsRepositoryProvider).feed(page: 1);
-      if (!ref.mounted) return;
+      final page = await ref
+          .read(shortsRepositoryProvider)
+          .feed(page: 1, personalized: userId != null);
+      if (!_isForUser(userId)) return;
       state = ShortsState(
         items: page.items,
         isLoading: false,
@@ -63,32 +86,44 @@ class ShortsFeedController extends Notifier<ShortsState> {
         hasMore: page.hasMore,
       );
     } on ApiException catch (e) {
-      if (!ref.mounted) return;
+      if (!_isForUser(userId)) return;
       state = ShortsState(isLoading: false, error: e.message, hasMore: false);
     } catch (e) {
-      if (!ref.mounted) return;
-      state = ShortsState(isLoading: false, error: e.toString(), hasMore: false);
+      if (!_isForUser(userId)) return;
+      state = ShortsState(
+        isLoading: false,
+        error: e.toString(),
+        hasMore: false,
+      );
     }
   }
 
   Future<void> loadMore() async {
     if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    final userId = ref.read(authControllerProvider).user?.id;
     state = state.copyWith(isLoadingMore: true);
     try {
       final next = state.page + 1;
-      final page = await ref.read(shortsRepositoryProvider).feed(page: next);
-      if (!ref.mounted) return;
+      final page = await ref
+          .read(shortsRepositoryProvider)
+          .feed(page: next, personalized: userId != null);
+      if (!_isForUser(userId)) return;
       state = state.copyWith(
-        items: [...state.items, ...page.items],
+        items: [
+          ...state.items,
+          ...page.items.where(
+            (item) => !state.items.any((existing) => existing.id == item.id),
+          ),
+        ],
         isLoadingMore: false,
         page: next,
         hasMore: page.hasMore,
       );
     } on ApiException catch (e) {
-      if (!ref.mounted) return;
+      if (!_isForUser(userId)) return;
       state = state.copyWith(isLoadingMore: false, error: e.message);
     } catch (e) {
-      if (!ref.mounted) return;
+      if (!_isForUser(userId)) return;
       state = state.copyWith(isLoadingMore: false, error: e.toString());
     }
   }
@@ -99,30 +134,60 @@ class ShortsFeedController extends Notifier<ShortsState> {
     );
   }
 
-  /// Optimistic like toggle; reverts on failure.
+  final _liking = <String>{};
+  final _saving = <String>{};
+
   Future<void> toggleLike(String shortId) async {
-    final current = state.items.firstWhere((s) => s.id == shortId);
-    final optimistic = current.copyWith(
-      isLiked: !current.isLiked,
-      likeCount: current.likeCount + (current.isLiked ? -1 : 1),
-    );
-    _replace(shortId, (_) => optimistic);
+    if (!_liking.add(shortId)) return;
+    final userId = ref.read(authControllerProvider).user?.id;
     try {
-      final liked = await ref
+      final result = await ref
           .read(shortsRepositoryProvider)
           .toggleLike(shortId);
-      if (!ref.mounted) return;
-      _replace(shortId, (s) => s.copyWith(isLiked: liked));
-    } on ApiException {
-      if (!ref.mounted) return;
-      _replace(shortId, (_) => current); // revert
+      if (!_isForUser(userId)) return;
+      _replace(
+        shortId,
+        (short) =>
+            short.copyWith(isLiked: result.liked, likeCount: result.likeCount),
+      );
+      ref.invalidate(recentActivityProvider);
+    } finally {
+      _liking.remove(shortId);
     }
   }
 
-  /// Local-only "save"/bookmark toggle for the reel icon rail (no dedicated
-  /// short-bookmark endpoint exists yet on the backend).
-  void toggleSaveLocal(String shortId) {
-    _replace(shortId, (s) => s.copyWith(isSaved: !s.isSaved));
+  Future<void> toggleSave(String shortId) async {
+    final current = state.items
+        .where((short) => short.id == shortId)
+        .firstOrNull;
+    if (current == null || !_saving.add(shortId)) return;
+    final userId = ref.read(authControllerProvider).user?.id;
+    try {
+      await ref
+          .read(shortsRepositoryProvider)
+          .setSaved(shortId, !current.isSaved);
+      if (!_isForUser(userId)) return;
+      _replace(shortId, (short) => short.copyWith(isSaved: !current.isSaved));
+      ref.invalidate(recentActivityProvider);
+    } finally {
+      _saving.remove(shortId);
+    }
+  }
+
+  Future<void> ensureItem(String id) async {
+    final userId = ref.read(authControllerProvider).user?.id;
+    if (state.items.any((item) => item.id == id)) return;
+    if (_loading case final loading?) await loading;
+    if (!_isForUser(userId) || state.items.any((item) => item.id == id)) {
+      return;
+    }
+    final item = await ref
+        .read(shortsRepositoryProvider)
+        .item(id, personalized: userId != null);
+    if (!_isForUser(userId)) return;
+    state = state.copyWith(
+      items: [item, ...state.items.where((item) => item.id != id)],
+    );
   }
 
   Future<void> toggleFollow(String shortId, String troupeId) async {

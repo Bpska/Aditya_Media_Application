@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import '../../providers/app_providers.dart';
 import '../../providers/insurance_provider.dart';
 import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
 
 import 'package:intl/intl.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../core/network/dio_client.dart';
 import '../discover/discover_screens.dart';
@@ -19,12 +21,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/feed_provider.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
+
 import '../../widgets/design_widgets.dart';
 
-final homeSettingsProvider = FutureProvider<Map<String, dynamic>>((
-  ref,
-) async {
+final homeSettingsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final response = await ref
       .watch(dioClientProvider)
       .dio
@@ -62,7 +64,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(homeSettingsProvider);
     ref.invalidate(insurancePlansProvider);
     ref.invalidate(unreadNotificationsProvider);
-    await ref.read(feedProvider.notifier).load();
+    await Future.wait([
+      ref.read(feedProvider.notifier).load(),
+      ref
+          .read(homeSettingsProvider.future)
+          .then<void>((_) {}, onError: (Object _) {}),
+    ]);
   }
 
   @override
@@ -71,7 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final openAuditions = settings['openAuditions'] as int?;
     final rawHeroTitle = (settings['home.heroTitle'] as String?)?.trim();
     final heroTitle = (rawHeroTitle == null || rawHeroTitle.isEmpty)
-        ? null
+        ? AppLanguage.text(context, 'Acting Auditions')
         : rawHeroTitle;
     final rawHeroSub = (settings['home.heroSubtitle'] as String?)?.trim();
     final heroSubtitle = (rawHeroSub == null || rawHeroSub.isEmpty)
@@ -79,18 +86,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : rawHeroSub;
     final rawHeroCta = (settings['home.heroActionLabel'] as String?)?.trim();
     final heroCta = (rawHeroCta == null || rawHeroCta.isEmpty)
-        ? null
+        ? AppLanguage.text(context, 'Explore Opportunities')
         : rawHeroCta;
-    final heroHeight = (settings['home.heroHeight'] as num? ?? 136)
-        .toDouble()
-        .clamp(115.0, 175.0);
+    final configuredHeight = (settings['home.heroHeight'] as num?)?.toDouble();
+    final heroHeight = configuredHeight == null
+        ? 152.0
+        : (configuredHeight >= 220 ? configuredHeight * .62 : configuredHeight)
+              .clamp(115.0, 272.0);
     final heroImageUrl = Env.mediaUrl(settings['home.heroImageUrl'] as String?);
     final rawSlider = settings['home.heroImages'];
     final heroImages = <String>[
       if (rawSlider is List)
         for (final item in rawSlider)
-          if (item is String && Env.mediaUrl(item) != null)
-            Env.mediaUrl(item)!,
+          if (item is String && Env.mediaUrl(item) != null) Env.mediaUrl(item)!,
     ];
     if (heroImages.isEmpty && heroImageUrl != null) {
       heroImages.add(heroImageUrl);
@@ -103,9 +111,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ) ??
         0;
     final user = ref.watch(authControllerProvider).user;
-    final unreadCount = ref.watch(unreadNotificationsProvider).asData?.value ?? 0;
+    final unreadCount =
+        ref.watch(unreadNotificationsProvider).asData?.value ?? 0;
     final feed = ref.watch(feedProvider);
     final t = Theme.of(context).textTheme;
+    final extraTextHeight = (MediaQuery.textScalerOf(context).scale(16) - 16)
+        .clamp(0, 24);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hour = DateTime.now().hour;
     final baseGreeting = hour < 12
@@ -131,7 +142,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(280),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
           children: [
             DecoratedBox(
@@ -151,7 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: InkWell(
                   onTap: () => context.push('/opportunities'),
                   child: SizedBox(
-                    height: heroHeight,
+                    height: heroHeight + extraTextHeight * 3,
                     width: double.infinity,
                     child: Stack(
                       fit: StackFit.expand,
@@ -159,64 +170,85 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         RepaintBoundary(
                           child: _HeroImageSlider(images: heroImages),
                         ),
-                        if (heroTitle != null ||
-                            heroSubtitle != null ||
-                            heroCta != null)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.52),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (heroTitle != null)
-                                    Text(
-                                      heroTitle,
-                                      style: t.titleMedium?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  if (heroSubtitle != null)
-                                    Text(
-                                      heroSubtitle,
-                                      style: t.bodySmall?.copyWith(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.92,
-                                        ),
-                                      ),
-                                    ),
-                                  if (heroCta != null) ...[
-                                    const SizedBox(height: 6),
-                                    DesignButton(
-                                      heroCta,
-                                      height: 32,
-                                      icon: StitchIcons.arrow_forward,
-                                      onPressed: () =>
-                                          context.push('/opportunities'),
-                                    ),
-                                  ],
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.52),
+                                  Colors.transparent,
                                 ],
                               ),
                             ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  heroTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.titleMedium?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (heroSubtitle != null)
+                                  Text(
+                                    heroSubtitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t.bodySmall?.copyWith(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.92,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
+                        ),
                       ],
                     ),
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            DesignCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Row(
+                children: [
+                  for (final (icon, label, route) in [
+                    (Icons.wb_sunny_outlined, 'Rasi Phal', '/astrology'),
+                    (Icons.quiz_outlined, 'Daily Quiz', '/quiz'),
+                    (Icons.redeem_rounded, 'Rewards', '/rewards'),
+                  ])
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => context.push(route),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: 23),
+                            const SizedBox(height: 5),
+                            Text(
+                              AppLanguage.text(context, label),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
@@ -228,18 +260,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: isDark
-                      ? [
-                          const Color(0xFF142A57),
-                          const Color(0xFF1B3B7A),
-                        ]
-                      : [
-                          const Color(0xFFEBF5FF),
-                          const Color(0xFFD9EEFF),
-                        ],
+                      ? [const Color(0xFF142A57), const Color(0xFF1B3B7A)]
+                      : [const Color(0xFFEBF5FF), const Color(0xFFD9EEFF)],
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.brown.withValues(alpha: isDark ? 0.28 : 0.10),
+                    color: AppColors.brown.withValues(
+                      alpha: isDark ? 0.28 : 0.10,
+                    ),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
@@ -248,6 +276,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: LiquidGlass(
                 borderRadius: BorderRadius.circular(20),
                 dark: isDark,
+                blur: false,
                 tintOpacity: isDark ? 0.36 : 0.45,
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -339,37 +368,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             const SizedBox(height: 12),
             // Symmetrical 2-card row: Acting Calls & Kalyan Bima Insurance
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _feature(
-                      context,
-                      Icons.movie_creation_outlined,
-                      AppLanguage.text(context, 'Acting Calls'),
-                      openAuditions == null
-                          ? AppLanguage.text(context, 'Explore auditions')
-                          : '$openAuditions ${AppLanguage.text(context, 'Auditions')}',
-                      '/opportunities',
-                      AppColors.brown,
-                    ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _feature(
+                    context,
+                    Icons.movie_creation_outlined,
+                    AppLanguage.text(context, 'Acting Calls'),
+                    openAuditions == null
+                        ? AppLanguage.text(context, 'Explore auditions')
+                        : '$openAuditions ${AppLanguage.text(context, 'Auditions')}',
+                    '/opportunities',
+                    AppColors.brown,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _feature(
-                      context,
-                      StitchIcons.verified_user,
-                      AppLanguage.text(context, 'Kalyan Bima Insurance'),
-                      maxCover > 0
-                          ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
-                          : AppLanguage.text(context, 'View coverage and plans'),
-                      '/insurance',
-                      AppColors.crimson,
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _feature(
+                    context,
+                    StitchIcons.verified_user,
+                    AppLanguage.text(context, 'Kalyan Bima Insurance'),
+                    maxCover > 0
+                        ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
+                        : AppLanguage.text(context, 'View coverage and plans'),
+                    '/insurance',
+                    AppColors.crimson,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Row(
@@ -377,10 +404,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 for (final item in [
                   (StitchIcons.newspaper, 'News', '/blogs', AppColors.crimson),
                   (
-                    StitchIcons.wb_sunny,
-                    'Rasi Phal',
-                    '/astrology',
-                    AppColors.amber,
+                    Icons.grid_view_outlined,
+                    'Services',
+                    '/services',
+                    AppColors.brown,
                   ),
                   (StitchIcons.event, 'Calendar', '/events', AppColors.brown),
                   (StitchIcons.person, 'Profile', '/profile', AppColors.brown),
@@ -397,13 +424,124 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: [
                           Icon(item.$1, size: 22, color: item.$4),
                           const SizedBox(height: 6),
-                          Text(AppLanguage.text(context, item.$2), style: t.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            AppLanguage.text(context, item.$2),
+                            style: t.labelSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ],
               ],
+            ),
+            const SizedBox(height: 12),
+            DesignCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => context.push('/greeting-card'),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      StitchIcons.celebration,
+                      color: AppColors.amber,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppLanguage.text(context, 'Greeting Card Studio'),
+                          style: t.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppLanguage.text(
+                            context,
+                            'Create & share Rath Yatra and festival wishes',
+                          ),
+                          style: t.bodySmall?.copyWith(color: AppColors.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    StitchIcons.chevron_right,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            DesignCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => context.push(
+                ref.read(authControllerProvider).user == null
+                    ? '/login'
+                    : '/rewards',
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.card_giftcard_outlined,
+                      color: AppColors.success,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppLanguage.text(context, 'Refer & Earn'),
+                          style: t.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppLanguage.text(
+                            context,
+                            'Invite friends and earn reward points',
+                          ),
+                          style: t.bodySmall?.copyWith(color: AppColors.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    StitchIcons.chevron_right,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             SectionHeading(
@@ -413,29 +551,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             const SizedBox(height: 12),
             if (feed.items.isNotEmpty)
-              SizedBox(height: 210, child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: feed.items.length.clamp(0, 6),
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final story = feed.items[index];
-                  return SizedBox(width: 230, child: DesignCard(
-                    onTap: () => context.push('/article/${Uri.encodeComponent(story.slug)}', extra: story),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (story.coverUrl != null)
-                        ClipRRect(borderRadius: BorderRadius.circular(14), child: CachedNetworkImage(
-                          imageUrl: story.coverUrl!, width: double.infinity, height: 90, memCacheWidth: 600,
-                          fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox(height: 90, child: Icon(Icons.image_outlined))))
-                      else const SizedBox(height: 70, child: Icon(Icons.forum_outlined, size: 36)),
-                      const SizedBox(height: 10),
-                      Text(story.title, style: t.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      const Spacer(),
-                      Text(story.authorName ?? 'Aditya Editorial', style: t.bodySmall, maxLines: 1),
-                    ]),
-                  ));
-                },
-              ))
-            else if (feed.isLoading) const LinearProgressIndicator()
-            else DesignCard(child: Text(feed.error ?? 'New stories will appear here when published.')),
+              SizedBox(
+                height: 210 + extraTextHeight * 5,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: feed.items.length.clamp(0, 6),
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final story = feed.items[index];
+                    return SizedBox(
+                      width: 230,
+                      child: DesignCard(
+                        onTap: () => context.push(
+                          '/article/${Uri.encodeComponent(story.slug)}',
+                          extra: story,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (story.coverUrl != null)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: CachedNetworkImage(
+                                  imageUrl: story.coverUrl!,
+                                  width: double.infinity,
+                                  height: 90,
+                                  memCacheWidth: 600,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, _, _) => const SizedBox(
+                                    height: 90,
+                                    child: Icon(Icons.image_outlined),
+                                  ),
+                                ),
+                              )
+                            else
+                              const SizedBox(
+                                height: 70,
+                                child: Icon(Icons.forum_outlined, size: 36),
+                              ),
+                            const SizedBox(height: 10),
+                            Text(
+                              story.title,
+                              style: t.titleSmall,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const Spacer(),
+                            Text(
+                              story.authorName ?? 'Aditya Editorial',
+                              style: t.bodySmall,
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              )
+            else if (feed.isLoading)
+              const LinearProgressIndicator()
+            else
+              DesignCard(
+                child: Text(
+                  feed.error ?? 'New stories will appear here when published.',
+                ),
+              ),
             const SizedBox(height: 16),
             SectionHeading(
               AppLanguage.text(context, 'Latest News'),
@@ -601,10 +782,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ],
-            ] else DesignCard(
-              onTap: () => context.push('/blogs'),
-              child: const Text('Explore news and stories from our editorial team.'),
-            ),
+            ] else
+              DesignCard(
+                onTap: () => context.push('/blogs'),
+                child: const Text(
+                  'Explore news and stories from our editorial team.',
+                ),
+              ),
           ],
         ),
       ),
@@ -651,9 +835,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 3),
             Text(
@@ -702,6 +885,13 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
     if (widget.images.length < 2) return;
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
       if (!mounted || !_controller.hasClients || widget.images.isEmpty) return;
+      if (MediaQuery.disableAnimationsOf(context) ||
+          !TickerMode.valuesOf(context).enabled ||
+          _controller.position.isScrollingNotifier.value ||
+          _controller.position.userScrollDirection != ScrollDirection.idle ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
       final next = (_index + 1) % widget.images.length;
       _controller.animateToPage(
         next,

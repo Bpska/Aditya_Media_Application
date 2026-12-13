@@ -33,14 +33,14 @@ export class ArticlesService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.article.findMany({
         where,
-        include: { category: true, coverMedia: true, author: { select: { id: true, name: true } } },
+        include: { category: true, coverMedia: true, author: { select: { id: true, name: true } }, _count: { select: { likes: true } } },
         skip: skip(q.page, q.limit),
         take: q.limit,
         orderBy: q.sort === 'popular' ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'asc' }],
       }),
       this.prisma.article.count({ where }),
     ]);
-    return paginate(items, total, q.page, q.limit);
+    return paginate(items.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })), total, q.page, q.limit);
     });
   }
 
@@ -65,11 +65,11 @@ export class ArticlesService {
 
     const rows = await this.prisma.article.findMany({
       where: { ...where, id: { in: pageIds } },
-      include: { category: true, coverMedia: true, author: { select: { id: true, name: true } } },
+      include: { category: true, coverMedia: true, author: { select: { id: true, name: true } }, _count: { select: { likes: true } } },
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
-    return paginate(ordered, total, page, limit);
+    return paginate(ordered.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })), total, page, limit);
   }
 
   async bySlug(slug: string) {
@@ -85,6 +85,7 @@ export class ArticlesService {
         coverMedia: true,
         audioMedia: true,
         author: { select: { id: true, name: true, avatarUrl: true } },
+        _count: { select: { likes: true } },
       },
     });
     if (!article) throw new NotFoundException('Article not found');
@@ -92,7 +93,8 @@ export class ArticlesService {
     this.prisma.article
       .update({ where: { id: article.id }, data: { viewCount: { increment: 1 } } })
       .catch(() => undefined);
-    return article;
+    const { _count, ...detail } = article;
+    return { ...detail, likeCount: _count.likes };
   }
 
   private async checkCover(id: string | null | undefined) {

@@ -13,7 +13,7 @@ type Person = { id?: string; name?: string | null; phone?: string; points?: numb
 type Summary = { totalPoints: number; users: number; referralsMade: number; top: Person[]; referrers: Person[] };
 type Ledger = { id: string; delta: number; reason: string; createdAt: string; user: { name: string | null; phone: string } };
 type Reward = { id: string; title: string; description: string | null; costPoints: number; stock: number; isActive: boolean; _count: { redemptions: number } };
-type Redemption = { id: string; pointsPaid: number; createdAt: string; reward: { title: string }; user: { name: string | null; phone: string } };
+type Redemption = { id: string; pointsPaid: number; createdAt: string; fulfilledAt: string | null; reward: { title: string }; user: { name: string | null; phone: string } };
 
 const blankReward = { title: '', description: '', costPoints: 100, stock: 0, isActive: true };
 
@@ -176,18 +176,37 @@ function Catalog() {
 
 function Redemptions() {
   const [page, setPage] = useState(1);
-  const { data, error, loading } = useList<Redemption>('admin/rewards/redemptions', { page });
+  const { data, error, loading, reload } = useList<Redemption>('admin/rewards/redemptions', { page });
+  const [pending, setPending] = useState<string | null>(null);
+  const [fulfilled, setFulfilled] = useState<string[]>([]);
+  const [updateError, setUpdateError] = useState('');
+
+  async function fulfill(redemption: Redemption) {
+    if (pending || !confirm(`Mark "${redemption.reward.title}" as delivered?`)) return;
+    setPending(redemption.id);
+    setUpdateError('');
+    try {
+      await api(`admin/rewards/redemptions/${redemption.id}/fulfill`, { method: 'PATCH' });
+      setFulfilled((ids) => [...ids, redemption.id]);
+      reload();
+    } catch (error) {
+      setUpdateError((error as Error).message);
+    } finally {
+      setPending(null);
+    }
+  }
   return (
     <Card className="max-h-[70vh] overflow-auto">
-      <table className="w-full min-w-[560px]">
-        <thead><tr><th className={stickyTh}>Redeemed</th><th className={stickyTh}>User</th><th className={stickyTh}>Reward</th><th className={`${stickyTh} text-right`}>Points paid</th></tr></thead>
+      {updateError && <div className="p-4"><Notice kind="error">{updateError}</Notice></div>}
+      <table className="w-full min-w-[690px]">
+        <thead><tr><th className={stickyTh}>Redeemed</th><th className={stickyTh}>User</th><th className={stickyTh}>Reward</th><th className={`${stickyTh} text-right`}>Points paid</th><th className={stickyTh}>Fulfillment</th></tr></thead>
         <tbody>
           {error ? (
-            <tr><td colSpan={4} className="p-5 text-sm text-danger" role="alert">{error}</td></tr>
+            <tr><td colSpan={5} className="p-5 text-sm text-danger" role="alert">{error}</td></tr>
           ) : loading && !data ? (
-            <TableSkeleton rows={4} cols={4} />
+            <TableSkeleton rows={4} cols={5} />
           ) : !data?.items.length ? (
-            <tr><td colSpan={4}><EmptyState icon={<Package size={28} />} title="No redemptions yet." hint="Redemptions happen automatically when a user spends points in the app; this is a read-only history." /></td></tr>
+            <tr><td colSpan={5}><EmptyState icon={<Package size={28} />} title="No redemptions yet." hint="Claims appear here after a member spends points in the app." /></td></tr>
           ) : (
             data.items.map((r) => (
               <tr key={r.id} className="border-t border-line">
@@ -195,6 +214,15 @@ function Redemptions() {
                 <td className={td}>{r.user.name ?? r.user.phone}</td>
                 <td className={td}>{r.reward.title}</td>
                 <td className={`${td} text-right tabular-nums`}>{r.pointsPaid}</td>
+                <td className={td}>
+                  {r.fulfilledAt || fulfilled.includes(r.id) ? (
+                    <span className="text-ok">Fulfilled</span>
+                  ) : (
+                    <button className={engBtnGhost} disabled={pending !== null} onClick={() => fulfill(r)}>
+                      {pending === r.id ? 'Saving...' : 'Mark fulfilled'}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))
           )}

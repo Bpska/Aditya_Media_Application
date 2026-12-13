@@ -71,6 +71,9 @@ export class UsersService {
     await this.prisma.$transaction([
       this.prisma.comment.deleteMany({ where: { userId: id } }),
       this.prisma.reaction.deleteMany({ where: { userId: id } }),
+      this.prisma.androidAccountDevice.deleteMany({ where: { userId: id } }),
+      this.prisma.articleLike.deleteMany({ where: { userId: id } }),
+      this.prisma.shortBookmark.deleteMany({ where: { userId: id } }),
       this.prisma.bookmark.deleteMany({ where: { userId: id } }),
       this.prisma.follow.deleteMany({ where: { userId: id } }),
       this.prisma.pollVote.deleteMany({ where: { userId: id } }),

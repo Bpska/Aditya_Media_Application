@@ -6,10 +6,13 @@ class ShortsRepository {
   ShortsRepository(this._client);
   final DioClient _client;
 
-  Future<Paginated<ShortModel>> feed({int page = 1}) async {
+  Future<Paginated<ShortModel>> feed({
+    int page = 1,
+    bool personalized = false,
+  }) async {
     try {
       final res = await _client.dio.get(
-        '/shorts/feed',
+        personalized ? '/shorts/my-feed' : '/shorts/feed',
         queryParameters: {'page': page, 'limit': 10},
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
@@ -19,12 +22,39 @@ class ShortsRepository {
     }
   }
 
-  /// Returns the new liked state.
-  Future<bool> toggleLike(String shortId) async {
+  Future<ShortModel> item(String id, {required bool personalized}) async {
+    try {
+      final response = await _client.dio.get(
+        personalized ? '/shorts/my-item/$id' : '/shorts/item/$id',
+      );
+      return ShortModel.fromJson(
+        DioClient.unwrap(response) as Map<String, dynamic>,
+      );
+    } catch (error) {
+      throw DioClient.toApiException(error);
+    }
+  }
+
+  Future<void> setSaved(String id, bool saved) async {
+    try {
+      if (saved) {
+        await _client.dio.put('/shorts/$id/bookmark');
+      } else {
+        await _client.dio.delete('/shorts/$id/bookmark');
+      }
+    } catch (error) {
+      throw DioClient.toApiException(error);
+    }
+  }
+
+  Future<({bool liked, int likeCount})> toggleLike(String shortId) async {
     try {
       final res = await _client.dio.post('/shorts/$shortId/like');
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
-      return data['liked'] as bool? ?? false;
+      return (
+        liked: data['liked'] == true,
+        likeCount: data['likeCount'] as int? ?? 0,
+      );
     } catch (e) {
       throw DioClient.toApiException(e);
     }

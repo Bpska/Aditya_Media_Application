@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/user_model.dart';
+import '../core/network/api_exception.dart';
 import 'app_providers.dart';
 
 /// `guest` = "Skip as Guest": in the app with limited, read-only access —
@@ -35,11 +36,19 @@ class AuthController extends Notifier<AuthState> {
       return;
     }
     try {
+      await auth.linkCurrentAndroidDevice();
+      if (!ref.mounted) return;
       final user = await ref.read(userRepositoryProvider).me();
       if (!ref.mounted) return;
       state = AuthState(status: AuthStatus.authenticated, user: user);
+    } on ApiException catch (error) {
+      if (error.statusCode == 409) {
+        await auth.clearSession();
+      }
+      if (!ref.mounted) return;
+      state = const AuthState(status: AuthStatus.unauthenticated);
     } catch (_) {
-      await auth.logout();
+      await auth.clearSession();
       if (!ref.mounted) return;
       state = const AuthState(status: AuthStatus.unauthenticated);
     }
@@ -53,6 +62,8 @@ class AuthController extends Notifier<AuthState> {
   /// local state so toggles reflect immediately.
   Future<void> updatePreferences({
     String? name,
+    String? email,
+    String? gender,
     String? language,
     bool? nightModeEnabled,
     bool? darkThemeEnabled,
@@ -63,11 +74,20 @@ class AuthController extends Notifier<AuthState> {
         .read(userRepositoryProvider)
         .updatePreferences(
           name: name,
+          email: email,
+          gender: gender,
           language: language,
           nightModeEnabled: nightModeEnabled,
           darkThemeEnabled: darkThemeEnabled,
           notificationsEnabled: notificationsEnabled,
         );
+    if (!ref.mounted || state.user?.id != previousId) return;
+    state = AuthState(status: state.status, user: user);
+  }
+
+  Future<void> refreshProfile() async {
+    final previousId = state.user?.id;
+    final user = await ref.read(userRepositoryProvider).me();
     if (!ref.mounted || state.user?.id != previousId) return;
     state = AuthState(status: state.status, user: user);
   }

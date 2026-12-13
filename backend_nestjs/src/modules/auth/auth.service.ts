@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt, createHash } from 'crypto';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { SmsService } from './sms/sms.service';
@@ -40,12 +41,11 @@ export class AuthService {
 
     const length = this.config.get<number>('otp.length') ?? 6;
     const ttl = this.config.get<number>('otp.ttlSeconds') ?? 300;
-    const code =
-      isDev && isMockSms
-        ? (process.env.DEV_DEFAULT_OTP ?? '123456')
-        : randomInt(0, 10 ** length)
-            .toString()
-            .padStart(length, '0');
+    const code = isMockSms
+      ? (process.env.DEV_DEFAULT_OTP ?? '123456')
+      : randomInt(0, 10 ** length)
+          .toString()
+          .padStart(length, '0');
     const codeHash = await bcrypt.hash(code, 10);
 
     await this.prisma.otpRequest.create({
@@ -75,8 +75,7 @@ export class AuthService {
     await this.redis.set(cooldownKey, true, OTP_REQUEST_COOLDOWN_SECONDS);
   }
 
-  async verifyOtp(rawPhone: string, code: string) {
-    const phone = normalizePhone(rawPhone);
+  private async consumeOtp(phone: string, code: string) {
     const otp = await this.prisma.otpRequest.findFirst({
       where: { phone, consumed: false, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
@@ -98,18 +97,80 @@ export class AuthService {
       throw new BadRequestException('Invalid OTP');
     }
 
-    await this.prisma.otpRequest.update({ where: { id: otp.id }, data: { consumed: true } });
+    const consumed = await this.prisma.otpRequest.updateMany({
+      where: { id: otp.id, consumed: false, attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
+      data: { consumed: true },
+    });
+    if (!consumed.count) throw new BadRequestException('OTP expired or already used');
+  }
 
-    const user = await this.prisma.user.upsert({
-      where: { phone },
-      update: {},
-      create: { phone, referralCode: generateReferralCode() },
+  async verifyOtp(rawPhone: string, code: string, androidId?: string) {
+    const phone = normalizePhone(rawPhone);
+    await this.consumeOtp(phone, code);
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const account = await tx.user.upsert({
+        where: { phone },
+        update: {},
+        create: { phone, referralCode: generateReferralCode() },
+      });
+      if (account.status !== 'active') throw new UnauthorizedException('Account is unavailable');
+      await this.bindAndroidDevice(tx, account.id, androidId);
+      return account;
     });
 
     return this.issueTokens(user.id, user.phone, user.role);
   }
 
-  async loginWithPassword(rawEmail: string, password: string) {
+  async linkAndroidDevice(userId: string, androidId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const account = await tx.user.findUnique({ where: { id: userId }, select: { status: true } });
+      if (account?.status !== 'active') throw new UnauthorizedException('Account is unavailable');
+      await this.bindAndroidDevice(tx, userId, androidId);
+    });
+    return { linked: true };
+  }
+
+  private async bindAndroidDevice(tx: Prisma.TransactionClient, userId: string, androidId?: string) {
+    if (!androidId) return;
+    const deviceHash = this.hash(androidId.toLowerCase().padStart(16, '0'));
+    await tx.androidAccountDevice.createMany({
+      data: { deviceHash, userId },
+      skipDuplicates: true,
+    });
+    const binding = await tx.androidAccountDevice.findUniqueOrThrow({ where: { deviceHash } });
+    if (binding.userId !== userId) {
+      throw new ConflictException('This Android device is linked to another account. Sign in with that account.');
+    }
+  }
+
+  async requestPhoneChange(userId: string, rawPhone: string) {
+    const phone = normalizePhone(rawPhone);
+    const existing = await this.prisma.user.findUnique({ where: { phone } });
+    if (existing) {
+      if (existing.id === userId) {
+        throw new BadRequestException('This is already your mobile number');
+      }
+      throw new ConflictException('This mobile number is already linked to another account');
+    }
+    return this.requestOtp(rawPhone);
+  }
+
+  async verifyPhoneChange(userId: string, rawPhone: string, code: string) {
+    const phone = normalizePhone(rawPhone);
+    await this.consumeOtp(phone, code);
+    try {
+      await this.prisma.user.update({ where: { id: userId }, data: { phone } });
+    } catch (e: unknown) {
+      if (typeof e === 'object' && e !== null && 'code' in e && (e as { code?: string }).code === 'P2002') {
+        throw new ConflictException('This mobile number is already linked to another account');
+      }
+      throw e;
+    }
+    return { phone };
+  }
+
+  async loginWithPassword(rawEmail: string, password: string, androidId?: string) {
     const email = rawEmail.trim().toLowerCase();
     const failKey = `login:fail:${email}`;
     const fails = (await this.redis.get<number>(failKey)) ?? 0;
@@ -131,6 +192,9 @@ export class AuthService {
     }
 
     await this.redis.del(failKey);
+    if (androidId) {
+      await this.prisma.$transaction((tx) => this.bindAndroidDevice(tx, user.id, androidId));
+    }
     return this.issueTokens(user.id, user.phone, user.role);
   }
 
