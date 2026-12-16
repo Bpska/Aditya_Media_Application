@@ -25,10 +25,19 @@
   --font-display: var(--font-display-face), var(--font-inter), sans-serif;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+img, video {
+  max-width: 100%;
 }
 
 h1, h2, h3, h4 {

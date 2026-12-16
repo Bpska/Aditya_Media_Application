@@ -53,8 +53,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     setLangState(normalized);
     try {
       localStorage.setItem('aditya_site_lang', normalized);
+      document.cookie = `aditya_lang=${normalized}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {}
     router.replace(`${pathname}?lang=${normalized}`, { scroll: false });
+    router.refresh();
   }
 
   return (

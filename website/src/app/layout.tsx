@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Noto_Sans_Oriya, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
@@ -13,35 +13,55 @@ const jakarta = Plus_Jakarta_Sans({
   variable: '--font-display-face',
 });
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL('https://adityamedia.in'),
+  alternates: {
+    canonical: 'https://adityamedia.in',
+  },
   title: {
-    default: 'Aditya Foods & Media — Odisha News, Video Gallery, Jatra Shorts & Rasi Phal',
-    template: '%s | Aditya Foods & Media',
+    default: 'Aditya Media — Odisha News, Acting Auditions, Kalyan Bima & Doctor Consultancy',
+    template: '%s | Aditya Media',
   },
   description:
-    'ଆଦିତ୍ୟ ଫୁଡ୍ସ ଏବଂ ମିଡିଆ (Aditya Foods & Media) — Trusted Odia, English & Hindi news, Sambalpuri music & comedy video gallery, Jatra shorts, daily Panchang & Rasi Phal, and Jatra Kalyan Bima.',
+    'ଆଦିତ୍ୟ ମିଡିଆ (Aditya Media) — Official Odisha platform for Acting Auditions, Jatra Kalyan Bima Insurance, Medical & Doctor Consultancy, Odia/English/Hindi news, Jatra Shorts, and daily Rasi Phal.',
   keywords: [
     'Aditya Media',
     'Aditya Foods and Media',
     'Odisha News',
     'Odia News',
+    'Acting Auditions Odisha',
+    'Jatra Kalyan Bima',
+    'Medical Doctor Consultancy Odisha',
     'Jatra Shorts',
     'Sambalpuri Song',
     'Odia Rasi Phal',
-    'Jatra Kalyan Bima',
     'Bhubaneswar Media',
+    'Cuttack Auditions',
   ],
+  other: {
+    'geo.region': 'IN-OR',
+    'geo.placename': 'Bhubaneswar, Odisha, India',
+    'geo.position': '20.2961;85.8245',
+    ICBM: '20.2961, 85.8245',
+  },
   openGraph: {
-    title: 'Aditya Foods & Media — Odisha News, Video Gallery & Culture',
+    title: 'Aditya Media — Odisha News, Acting Auditions, Kalyan Bima & Doctor Consultancy',
     description:
-      'Regional news in Odia, English & Hindi, official YouTube video gallery, Jatra shorts, and daily Rasi Phal.',
+      'Verified Acting Auditions, Kalyan Bima Insurance, Medical & Doctor Consultancy, Jatra Shorts, and daily Rasi Phal in Bhubaneswar & Cuttack, Odisha.',
+    url: 'https://adityamedia.in',
+    siteName: 'Aditya Media',
     type: 'website',
     locale: 'en_IN',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Aditya Foods & Media',
-    description: 'Odisha News, Video Gallery, Jatra Shorts & Rasi Phal.',
+    title: 'Aditya Media — Odisha Official Platform',
+    description: 'Acting Auditions, Kalyan Bima, Medical Consultancy, Video Gallery & Rasi Phal.',
   },
 };
 

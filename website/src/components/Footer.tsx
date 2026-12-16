@@ -1,7 +1,9 @@
+'use client';
 import Link from 'next/link';
 import { Mail, MapPin, Phone, ShieldCheck, Smartphone } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { PUBLIC_API } from '@/lib/api';
+import { useSiteLang } from './LanguageProvider';
 
 const PLAY_STORE_URL =
   process.env.NEXT_PUBLIC_PLAY_STORE_URL ||
@@ -50,6 +52,7 @@ export function PlayStoreBadge({ className = '' }: { className?: string }) {
 }
 
 export default function Footer() {
+  const { t } = useSiteLang();
   return (
     <footer className="mt-16 border-t border-[#E2EEF8] bg-white text-slate-700">
       {/* Paytm Light Sky App Download Strip */}
@@ -61,7 +64,7 @@ export default function Footer() {
             </div>
             <div>
               <p className="text-sm font-bold text-[#002970] sm:text-base">
-                Download the Aditya Media Android App
+                {t('Download the Aditya Media Android App')}
               </p>
               <p className="text-xs text-slate-600">
                 Live auditions, Odia audio news, daily Rasi Phal, Kalyan Bima &amp; Puraskara rewards.
@@ -89,26 +92,26 @@ export default function Footer() {
           </p>
           <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D2EBFF] bg-[#E8F6FF] px-3 py-1.5 text-xs font-semibold text-[#002970]">
             <ShieldCheck className="h-4 w-4 text-[#00BAF2]" />
-            DPDP Act 2023 Compliant Platform
+            {t('DPDP Act 2023 Compliant Platform')}
           </div>
         </div>
 
         <div className="md:col-span-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#002970]">
-            Explore
+            {t('Explore')}
           </h3>
           <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
-            <li><Link href="/" className="transition-colors hover:text-[#00BAF2]">Home</Link></li>
-            <li><Link href="/services" className="transition-colors hover:text-[#00BAF2]">Services</Link></li>
-            <li><Link href="/videos" className="transition-colors hover:text-[#00BAF2]">Video Gallery &amp; Shorts</Link></li>
-            <li><Link href="/blog" className="transition-colors hover:text-[#00BAF2]">Blog</Link></li>
-            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]">Mobile App Preview</Link></li>
+            <li><Link href="/" className="transition-colors hover:text-[#00BAF2]">{t('Home')}</Link></li>
+            <li><Link href="/services" className="transition-colors hover:text-[#00BAF2]">{t('Services')}</Link></li>
+            <li><Link href="/videos" className="transition-colors hover:text-[#00BAF2]">{t('Video Gallery')}</Link></li>
+            <li><Link href="/blog" className="transition-colors hover:text-[#00BAF2]">{t('Blog')}</Link></li>
+            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]">{t('Android App')}</Link></li>
           </ul>
         </div>
 
         <div className="md:col-span-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#002970]">
-            App Services &amp; Legal
+            {t('App Services & Legal')}
           </h3>
           <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
             <li><Link href="/about" className="transition-colors hover:text-[#00BAF2]">About Aditya Food &amp; Media</Link></li>
@@ -122,7 +125,7 @@ export default function Footer() {
 
         <div className="md:col-span-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#002970]">
-            Newsroom &amp; Contact
+            {t('Newsroom & Contact')}
           </h3>
           <ul className="mt-3.5 space-y-3 text-sm text-slate-600">
             <li className="flex items-start gap-2.5">

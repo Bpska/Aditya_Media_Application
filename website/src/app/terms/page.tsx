@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import T from '@/components/T';
 import { FileText, CheckCircle2, Scale } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export default function TermsPage() {
           <FileText className="h-4 w-4 text-[#00BAF2]" /> User Agreement
         </span>
         <h1 className="mt-3 text-2xl font-extrabold text-[#002970] sm:text-4xl">
-          Terms &amp; Conditions
+          <T k="Terms & Conditions" />
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Aditya Food &amp; Media · Bhubaneswar, Odisha, India · Effective: 2026
@@ -53,6 +54,8 @@ export default function TermsPage() {
             <li>Acting audition submissions are reviewed by the Aditya Media casting team; submission does not guarantee selection.</li>
             <li>Puraskara points, Dainika Quiz rewards, and referral bonuses are subject to fair-use verification and anti-abuse rules.</li>
             <li>Jatra Kalyan Bima artist welfare plans are subject to valid KYC verification and applicable policy terms.</li>
+            <li><strong>Medical &amp; Doctor Consultancy:</strong> General health updates are published for awareness. Direct doctor consultancy is available to active subscribed members and is intended for tele-consultation guidance; in medical emergencies, please visit the nearest hospital immediately.</li>
+            <li><strong>Subscriptions:</strong> Paid membership plans unlock verified member benefits and direct consultancy access as described in the app.</li>
           </ul>
         </section>
 
@@ -70,7 +73,7 @@ export default function TermsPage() {
             Read Privacy Policy →
           </Link>
           <Link href="/" className="rounded-full border border-[#E2EEF8] px-4 py-2 text-slate-600 hover:border-[#00BAF2]">
-            Back to Home
+            <T k="Back to Home" />
           </Link>
         </div>
       </div>

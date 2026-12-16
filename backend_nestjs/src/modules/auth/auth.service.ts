@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -144,30 +144,16 @@ export class AuthService {
     }
   }
 
-  async requestPhoneChange(userId: string, rawPhone: string) {
-    const phone = normalizePhone(rawPhone);
-    const existing = await this.prisma.user.findUnique({ where: { phone } });
-    if (existing) {
-      if (existing.id === userId) {
-        throw new BadRequestException('This is already your mobile number');
-      }
-      throw new ConflictException('This mobile number is already linked to another account');
-    }
-    return this.requestOtp(rawPhone);
+  async requestPhoneChange(_userId: string, _rawPhone: string) {
+    throw new ForbiddenException(
+      'Only one account is allowed per phone number. Please contact Customer Support for any account update requests.',
+    );
   }
 
-  async verifyPhoneChange(userId: string, rawPhone: string, code: string) {
-    const phone = normalizePhone(rawPhone);
-    await this.consumeOtp(phone, code);
-    try {
-      await this.prisma.user.update({ where: { id: userId }, data: { phone } });
-    } catch (e: unknown) {
-      if (typeof e === 'object' && e !== null && 'code' in e && (e as { code?: string }).code === 'P2002') {
-        throw new ConflictException('This mobile number is already linked to another account');
-      }
-      throw e;
-    }
-    return { phone };
+  async verifyPhoneChange(_userId: string, _rawPhone: string, _code: string) {
+    throw new ForbiddenException(
+      'Only one account is allowed per phone number. Please contact Customer Support for any account update requests.',
+    );
   }
 
   async loginWithPassword(rawEmail: string, password: string, androidId?: string) {

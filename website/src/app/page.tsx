@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { tSite, normalizeLang } from '@/lib/i18n';
 import AndroidPhoneMockup from '@/components/AndroidPhoneMockup';
 import {
@@ -42,11 +43,14 @@ export default async function HomePage({
   searchParams: Promise<{ lang?: string }>;
 }) {
   const sp = await searchParams;
-  const lang = sp.lang === 'en' || sp.lang === 'hi' ? sp.lang : 'od';
-  const uiLang = normalizeLang(sp.lang);
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get('aditya_lang')?.value;
+  const effectiveLang = sp.lang ?? cookieLang;
+  const lang = effectiveLang === 'en' || effectiveLang === 'hi' ? effectiveLang : 'od';
+  const uiLang = normalizeLang(effectiveLang);
 
   const [articlesRes, events, shortsRes] = await Promise.all([
-    apiGet<{ items: Article[] }>(`/articles?lang=${lang}&limit=6`),
+    apiGet<{ items: Article[] }>(`/articles?language=${lang}&limit=6`),
     apiGet<EventItem[]>('/engagement/events/upcoming'),
     apiGet<{ items: ShortItem[] }>('/shorts/feed?limit=4'),
   ]);
@@ -56,11 +60,12 @@ export default async function HomePage({
   const shorts = shortsRes?.items ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* 1. Full-Width Sliding Hero Banner */}
-      <section>
+    <div className="w-full">
+      {/* 1. Full-Bleed Edge-to-Edge Sliding Hero Banner */}
+      <section className="w-full">
         <HeroSlider />
-        <div className="mt-6 flex flex-col justify-between gap-5 border-b border-[#E2EEF8] pb-7 md:flex-row md:items-center">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mt-6 flex flex-col justify-between gap-5 border-b border-[#E2EEF8] pb-7 md:flex-row md:items-center">
           <div className="max-w-2xl">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#002970] sm:text-4xl">
               {uiLang === 'en' ? (
@@ -87,10 +92,12 @@ export default async function HomePage({
             >
               Video Gallery <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            </div>
           </div>
         </div>
       </section>
 
+      <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
       {/* 2. Asymmetric Split: Kalyan Bima Insurance + Acting Audition Flow */}
       <section className="mt-10 grid gap-8 lg:grid-cols-12">
         <div className="rounded-2xl border border-[#E2EEF8] border-l-4 border-l-[#00BAF2] bg-white p-6 sm:p-8 lg:col-span-7">
@@ -478,6 +485,7 @@ export default async function HomePage({
           }),
         }}
       />
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export default function BrandLogo({
     <Link href="/" className="group inline-flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/brand-logo.jpeg"
+        src="/aditya-logo.svg"
         alt="Aditya Media"
         width={iconSize}
         height={iconSize}

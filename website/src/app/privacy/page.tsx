@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import T from '@/components/T';
 import { ShieldCheck, Lock, UserCheck, Mail, Trash2 } from 'lucide-react';
 import { PUBLIC_API } from '@/lib/api';
 
@@ -17,7 +18,7 @@ export default function PrivacyPage() {
           <ShieldCheck className="h-4 w-4 text-[#009865]" /> DPDP Act 2023 Compliant
         </span>
         <h1 className="mt-3 text-2xl font-extrabold text-[#002970] sm:text-4xl">
-          Privacy Policy
+          <T k="Privacy Policy" />
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Aditya Food &amp; Media · Bhubaneswar, Odisha, India · Effective: 2026
@@ -41,7 +42,8 @@ export default function PrivacyPage() {
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
             <li><strong>Account &amp; Authentication:</strong> Mobile phone number for OTP sign-in, plus optional Name, Email Address, and Gender during onboarding.</li>
             <li><strong>Personalisation Preferences:</strong> Selected language (Odia, English, or Hindi), Rasi (zodiac sign), and notification preferences.</li>
-            <li><strong>Service Submissions:</strong> Acting audition applications, Kalyan Bima welfare KYC details, and Puraskara reward claims submitted voluntarily by you.</li>
+            <li><strong>Service Submissions:</strong> Acting audition applications, Kalyan Bima welfare KYC details, Medical &amp; Doctor Consultancy requests, and Puraskara reward claims submitted voluntarily by you.</li>
+            <li><strong>Subscriptions &amp; Verification:</strong> Subscription status and verified member badge eligibility. Payment processing is handled via authorized payment gateways; we do not store full card or UPI credentials.</li>
             <li><strong>Device &amp; Security Logs:</strong> Encrypted authentication tokens and push notification device tokens. We do <strong>not</strong> sell your personal data to third parties.</li>
           </ul>
         </section>

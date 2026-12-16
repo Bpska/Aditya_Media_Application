@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, FileText, MessageSquareWarning, Gift, Bell, Settings, LogOut,
-  BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock,
+  BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock, HeartPulse,
   Calendar, Tv, Flame, ShieldCheck, Shield, Sparkle, Scale, Image as ImageIcon,
   CreditCard, Wallet, ChevronDown,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ const GROUPS: NavGroup[] = [
       { area: 'events', href: '/events', label: 'Events', icon: Calendar },
       { area: 'greetings', href: '/greetings', label: 'Greetings', icon: Sparkle },
       { area: 'astrology', href: '/astrology', label: 'Rasi & Panchang', icon: Sun },
+      { area: 'settings', href: '/health', label: 'Ama Sarira (Health)', icon: HeartPulse },
       { area: 'polls', href: '/polls', label: 'Polls', icon: BarChart3 },
       { area: 'quizzes', href: '/quizzes', label: 'Quizzes', icon: HelpCircle },
       { area: 'rewards', href: '/rewards', label: 'Rewards', icon: Gift },

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="ring" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#002970"/>
+      <stop offset="50%" stop-color="#0055B8"/>
+      <stop offset="100%" stop-color="#00BAF2"/>
+    </linearGradient>
+    <linearGradient id="swoosh" x1="20" y1="22" x2="88" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B00"/>
+      <stop offset="100%" stop-color="#FFB800"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="56" fill="#FFFFFF" stroke="url(#ring)" stroke-width="8"/>
+  <path d="M26 42C36 28 56 22 76 26C62 28 44 34 32 46Z" fill="url(#swoosh)"/>
+  <circle cx="56" cy="34" r="6" stroke="#002970" stroke-width="2.5"/>
+  <circle cx="70" cy="34" r="6" stroke="#002970" stroke-width="2.5"/>
+  <rect x="49" y="40" width="27" height="10" rx="2.5" stroke="#002970" stroke-width="2.5" fill="#E8F6FF"/>
+  <polygon points="76,42 86,38 86,52 76,48" fill="#00BAF2"/>
+  <text x="60" y="72" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="24" fill="#002970" letter-spacing="-0.5">Aditya</text>
+  <text x="60" y="92" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="16" fill="#00BAF2" letter-spacing="0.5">Media</text>
+  <path d="M28 97C42 104 78 104 92 97" stroke="#002970" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
+</svg>

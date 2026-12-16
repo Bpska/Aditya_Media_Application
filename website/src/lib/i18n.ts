@@ -37,6 +37,14 @@ const DICT: Record<string, { od: string; hi: string }> = {
   'Popular on Aditya Entertainment': { od: 'ଆଦିତ୍ୟ ଏଣ୍ଟରଟେନମେଣ୍ଟରେ ଲୋକପ୍ରିୟ', hi: 'आदित्य एंटरटेनमेंट पर लोकप्रिय' },
   'Aditya Media in Your Pocket': { od: 'ଆପଣଙ୍କ ପକେଟରେ ଆଦିତ୍ୟ ମିଡିଆ', hi: 'आपकी जेब में आदित्य मीडिया' },
   'Download Android App': { od: 'ଆଣ୍ଡ୍ରଏଡ୍ ଆପ୍ ଡାଉନଲୋଡ୍ କରନ୍ତୁ', hi: 'एंड्रॉइड ऐप डाउनलोड करें' },
+  'All Platform Services': { od: 'ସମସ୍ତ ପ୍ଲାଟଫର୍ମ ସେବା', hi: 'सभी प्लेटफ़ॉर्म सेवाएँ' },
+  'Aditya Media Ecosystem': { od: 'ଆଦିତ୍ୟ ମିଡିଆ ଇକୋସିଷ୍ଟମ୍', hi: 'आदित्य मीडिया इकोसिस्टम' },
+  'Use in Android App': { od: 'ଆଣ୍ଡ୍ରଏଡ୍ ଆପ୍‌ରେ ବ୍ୟବହାର କରନ୍ତୁ', hi: 'एंड्रॉइड ऐप में उपयोग करें' },
+  'Privacy Policy': { od: 'ଗୋପନୀୟତା ନୀତି', hi: 'गोपनीयता नीति' },
+  'Terms & Conditions': { od: 'ନିୟମ ଓ ସର୍ତ୍ତାବଳୀ', hi: 'नियम और शर्तें' },
+  'Insurance ka Super Market': { od: 'ବୀମାର ସୁପର ମାର୍କେଟ୍', hi: 'बीमा का सुपर मार्केट' },
+  'Get It Now': { od: 'ବର୍ତ୍ତମାନ ପାଆନ୍ତୁ', hi: 'अभी प्राप्त करें' },
+  'Back to Home': { od: 'ମୁଖ୍ୟ ପୃଷ୍ଠାକୁ ଫେରନ୍ତୁ', hi: 'होम पर वापस जाएँ' },
 };
 
 export function tSite(lang: SiteLang, key: string, fallback?: string): string {

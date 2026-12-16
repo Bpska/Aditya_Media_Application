@@ -62,11 +62,80 @@ export default function Quizzes() {
     }
   }
 
+  async function seedBasicQuizzes() {
+    setErr('');
+    setBusy(true);
+    const sample = [
+      {
+        question: 'Which city is the capital of Odisha?',
+        options: ['Cuttack', 'Bhubaneswar', 'Puri', 'Rourkela'],
+        answerIndex: 1,
+        points: 10,
+      },
+      {
+        question: 'Where is the famous Sun Temple located in Odisha?',
+        options: ['Konark', 'Berhampur', 'Sambalpur', 'Balasore'],
+        answerIndex: 0,
+        points: 10,
+      },
+      {
+        question: 'Which is the largest brackish water lagoon in Asia?',
+        options: ['Dal Lake', 'Chilika Lake', 'Pulicat Lake', 'Wular Lake'],
+        answerIndex: 1,
+        points: 10,
+      },
+      {
+        question: 'Which major river flows through Cuttack and Sambalpur?',
+        options: ['Godavari', 'Krishna', 'Mahanadi', 'Narmada'],
+        answerIndex: 2,
+        points: 10,
+      },
+      {
+        question: 'Which festival is celebrated globally in Puri with grand chariots?',
+        options: ['Raja Parba', 'Rath Yatra', 'Nuakhai', 'Dhanu Jatra'],
+        answerIndex: 1,
+        points: 10,
+      },
+    ];
+    try {
+      const targetDate = today();
+      for (let i = 0; i < sample.length; i++) {
+        await api('admin/quizzes', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...sample[i],
+            forDate: targetDate,
+            sortOrder: i + 1,
+            isPublished: true,
+          }),
+        });
+      }
+      reload();
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const totalAttempts = data?.items.reduce((a, z) => a + z._count.attempts, 0) ?? 0;
 
   return (
     <>
-      <PageHeader title="Daily quizzes" sub="Group questions by date, set their order, and publish them for the daily mobile quiz." />
+      <PageHeader
+        title="Daily quizzes"
+        sub="Group questions by date, set their order, and publish them for the daily mobile quiz."
+        action={
+          <button
+            type="button"
+            disabled={busy}
+            onClick={seedBasicQuizzes}
+            className={engBtnPrimary}
+          >
+            {busy ? 'Adding…' : '+ Add 5 Basic Quizzes'}
+          </button>
+        }
+      />
       <div className="grid grid-cols-3 gap-6 max-[1100px]:grid-cols-1">
         <div className="col-span-2 max-[1100px]:col-span-1">
           <div className="mb-4 grid grid-cols-2 gap-4 max-[600px]:grid-cols-1">

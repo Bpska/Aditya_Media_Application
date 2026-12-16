@@ -3,9 +3,18 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const SLIDES = [
-  { src: '/hero/hero-1.jpg', alt: 'Your Journey Starts Here — Acting Opportunities & Insurance Benefit' },
-  { src: '/hero/hero-2.jpg', alt: 'Welcome to Aditya Media — Dream. Act. Achieve.' },
-  { src: '/hero/hero-3.jpg', alt: '₹50 Flat Cashback for New Verified Users' },
+  {
+    src: '/hero/hero-1.jpg',
+    alt: 'Aditya Media Odisha — Acting Auditions, Film & Stage Casting Studio in Bhubaneswar and Cuttack',
+  },
+  {
+    src: '/hero/hero-2.jpg',
+    alt: 'Aditya Media Kalyan Bima Insurance & Direct Medical Doctor Consultancy for Odisha Artists and Families',
+  },
+  {
+    src: '/hero/hero-3.jpg',
+    alt: 'Aditya Entertainment Odisha — Jatra Stage Shows, Sambalpuri Music & Regional Culture',
+  },
 ];
 
 export default function HeroSlider() {
@@ -22,8 +31,8 @@ export default function HeroSlider() {
   const next = () => setIndex((i) => (i + 1) % SLIDES.length);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#CBE9FF] bg-white shadow-sm">
-      <div className="relative aspect-[16/9] w-full">
+    <div className="relative w-full overflow-hidden bg-white">
+      <div className="relative aspect-[16/9] max-h-[540px] w-full">
         {SLIDES.map((slide, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img

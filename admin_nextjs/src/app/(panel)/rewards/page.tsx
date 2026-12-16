@@ -38,8 +38,46 @@ function Overview() {
   const [s, setS] = useState<Summary | null>(null);
   const [err, setErr] = useState('');
   const [page, setPage] = useState(1);
+  const [referrerPts, setReferrerPts] = useState(50);
+  const [newUserPts, setNewUserPts] = useState(25);
+  const [savingPts, setSavingPts] = useState(false);
+  const [ptsNotice, setPtsNotice] = useState<{ k: 'ok' | 'error'; t: string } | null>(null);
   const ledger = useList<Ledger>('admin/rewards/ledger', { page });
-  useEffect(() => { api<Summary>('admin/rewards/summary').then(setS).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => {
+    api<Summary>('admin/rewards/summary').then(setS).catch((e) => setErr(e.message));
+    api<{ items?: { key: string; value: unknown }[]; data?: { key: string; value: unknown }[] }>('admin/settings')
+      .then((res) => {
+        const list = res?.items ?? res?.data ?? [];
+        const refVal = list.find((r) => r.key === 'points.referrer')?.value;
+        const newVal = list.find((r) => r.key === 'points.newUser')?.value;
+        if (typeof refVal === 'number') setReferrerPts(refVal);
+        if (typeof newVal === 'number') setNewUserPts(newVal);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveReferralPoints(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPts(true);
+    setPtsNotice(null);
+    try {
+      await Promise.all([
+        api('admin/settings/points.referrer', {
+          method: 'PUT',
+          body: JSON.stringify({ value: Math.max(0, Math.min(10000, Math.round(Number(referrerPts) || 0))) }),
+        }),
+        api('admin/settings/points.newUser', {
+          method: 'PUT',
+          body: JSON.stringify({ value: Math.max(0, Math.min(10000, Math.round(Number(newUserPts) || 0))) }),
+        }),
+      ]);
+      setPtsNotice({ k: 'ok', t: 'Referral point values updated.' });
+    } catch (ex) {
+      setPtsNotice({ k: 'error', t: (ex as Error).message });
+    } finally {
+      setSavingPts(false);
+    }
+  }
   const who = (p: Person) => p.name || p.phone || '—';
 
   return (
@@ -50,6 +88,38 @@ function Overview() {
         <Stat label="Users with points" value={s?.users ?? 0} />
         <Stat label="Referrals made" value={s?.referralsMade ?? 0} />
       </div>
+      <Card className="mt-6 p-5">
+        <h2 className="text-sm font-semibold text-ink">Referral Point Control</h2>
+        <p className="mt-0.5 text-xs text-muted">Configure points awarded dynamically to referrers and newly invited users.</p>
+        {ptsNotice && <div className="mt-3"><Notice kind={ptsNotice.k}>{ptsNotice.t}</Notice></div>}
+        <form onSubmit={saveReferralPoints} className="mt-4 grid grid-cols-3 items-end gap-4 max-[800px]:grid-cols-1">
+          <Field label="Referrer Bonus Points">
+            <input
+              type="number"
+              min={0}
+              max={10000}
+              className={engInput}
+              value={referrerPts}
+              onChange={(e) => setReferrerPts(Number(e.target.value))}
+            />
+          </Field>
+          <Field label="New User Welcome Points">
+            <input
+              type="number"
+              min={0}
+              max={10000}
+              className={engInput}
+              value={newUserPts}
+              onChange={(e) => setNewUserPts(Number(e.target.value))}
+            />
+          </Field>
+          <div>
+            <button type="submit" disabled={savingPts} className={engBtnPrimary}>
+              {savingPts ? 'Saving…' : 'Save Referral Points'}
+            </button>
+          </div>
+        </form>
+      </Card>
       <div className="mt-6 grid grid-cols-2 gap-4 max-[1100px]:grid-cols-1">
         <Card>
           <h2 className="px-5 pt-5 text-sm font-semibold text-ink">Top earners</h2>

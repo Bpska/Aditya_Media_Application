@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import T from '@/components/T';
 import {
   ArrowRight,
   Award,
@@ -9,6 +10,7 @@ import {
   HelpCircle,
   Image as ImageIcon,
   ShieldCheck,
+  Stethoscope,
   Sun,
 } from 'lucide-react';
 
@@ -19,6 +21,11 @@ export const metadata: Metadata = {
 };
 
 const SERVICES = [
+  {
+    icon: Stethoscope,
+    title: 'Medical & Doctor Consultancy',
+    desc: 'Read verified medical & wellness updates for free; subscribed members get direct doctor consultancy in the app.',
+  },
   {
     icon: Clapperboard,
     title: 'Acting Auditions',
@@ -66,10 +73,10 @@ export default function ServicesPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="max-w-2xl">
         <p className="text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
-          Aditya Media Ecosystem
+          <T k="Aditya Media Ecosystem" />
         </p>
         <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#002970] sm:text-4xl">
-          All Platform Services
+          <T k="All Platform Services" />
         </h1>
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
           Every feature of the Aditya Media Android application in one place — from artist auditions and Kalyan Bima protection to daily quizzes, Rasi Phal, and community rewards.
@@ -95,7 +102,7 @@ export default function ServicesPage() {
               href="/about#download"
               className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[#0082B8] transition-colors hover:text-[#002970]"
             >
-              Use in Android App <ArrowRight className="h-3.5 w-3.5" />
+              <T k="Use in Android App" /> <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         ))}
