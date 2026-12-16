@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
@@ -37,10 +36,20 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
       final user = await ref
           .read(userRepositoryProvider)
           .updateMyRasi(entry.key);
+      if (!user.notificationsEnabled) {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updatePreferences(notificationsEnabled: true);
+      } else if (mounted) {
+        ref.read(authControllerProvider.notifier).setAuthenticated(user);
+      }
       if (!mounted) return;
-      ref.read(authControllerProvider.notifier).setAuthenticated(user);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${entry.english} saved as your Rasi.')),
+        SnackBar(
+          content: Text(
+            '${entry.english} saved as your Rasi. Daily notifications enabled!',
+          ),
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -120,8 +129,6 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
               'Panchang for ${DateFormat('d MMMM yyyy').format(now)}',
               for (final (label, value) in calendarDetails) '$label: $value',
             ],
-            if (reading.source != null) 'Source: ${reading.source}',
-            if (reading.sourceUrl != null) reading.sourceUrl!,
             '',
             'Get the Aditya Media app',
             Env.appDownloadUrl,
@@ -233,47 +240,60 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
             const SizedBox(height: 14),
             SectionHeading(AppLanguage.text(context, 'All 12 Signs')),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 78,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: RasiCatalog.all.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 7),
-                itemBuilder: (context, i) {
-                  final sign = RasiCatalog.all[i];
-                  return Semantics(
-                    selected: entry == sign,
-                    button: true,
-                    child: SizedBox(
-                      width: 77,
-                      child: DesignCard(
-                        color: entry == sign
-                            ? scheme.primary.withValues(alpha: .14)
-                            : null,
-                        border: entry == sign,
-                        onTap: () => setState(() => _selected = sign.key),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 7,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _signImage(sign, 36),
-                            const SizedBox(height: 5),
-                            Text(
-                              lang == 'od' ? sign.odia : sign.english,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: t.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.95,
               ),
+              itemCount: RasiCatalog.all.length,
+              itemBuilder: (context, i) {
+                final sign = RasiCatalog.all[i];
+                final selected = entry == sign;
+                return Semantics(
+                  selected: selected,
+                  button: true,
+                  child: DesignCard(
+                    color: selected
+                        ? scheme.primary.withValues(alpha: .14)
+                        : null,
+                    border: selected,
+                    onTap: () => setState(() => _selected = sign.key),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _signImage(sign, 42),
+                        const SizedBox(height: 6),
+                        Text(
+                          lang == 'od' ? sign.odia : sign.english,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (lang != 'od')
+                          Text(
+                            sign.odia,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.labelSmall?.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
             DesignCard(
@@ -291,22 +311,6 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                       Text(
                         'Reading language · ${reading.language!.toUpperCase()}',
                         style: t.bodySmall,
-                      ),
-                    if (reading.source case final source?)
-                      TextButton(
-                        onPressed: reading.sourceUrl == null
-                            ? null
-                            : () {
-                                final uri = Uri.tryParse(reading.sourceUrl!);
-                                if (uri != null &&
-                                    ['https', 'http'].contains(uri.scheme)) {
-                                  launchUrl(
-                                    uri,
-                                    mode: LaunchMode.externalApplication,
-                                  );
-                                }
-                              },
-                        child: Text(source),
                       ),
                     const SizedBox(height: 12),
                     Builder(
@@ -358,8 +362,15 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          if (label == 'Sunrise') ...[
+                            const _CelestialIcon(isSun: true),
+                            const SizedBox(width: 8),
+                          ] else if (label == 'Sunset') ...[
+                            const _CelestialIcon(isSun: false),
+                            const SizedBox(width: 8),
+                          ],
                           Expanded(
                             child: Text(
                               AppLanguage.text(context, label),
@@ -382,6 +393,58 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CelestialIcon extends StatefulWidget {
+  const _CelestialIcon({required this.isSun});
+  final bool isSun;
+
+  @override
+  State<_CelestialIcon> createState() => _CelestialIconState();
+}
+
+class _CelestialIconState extends State<_CelestialIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.isSun ? 3600 : 3200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final icon = Icon(
+      widget.isSun ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
+      size: 20,
+      color: widget.isSun ? const Color(0xFFF59E0B) : const Color(0xFF6366F1),
+    );
+    if (reduced) return icon;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, child) {
+          final v = Curves.easeInOut.transform(_ctrl.value);
+          if (widget.isSun) {
+            return Transform.scale(
+              scale: 0.94 + 0.14 * v,
+              child: Transform.rotate(angle: v * 0.35, child: child),
+            );
+          }
+          return Transform.translate(
+            offset: Offset(0, -2.0 + 4.0 * v),
+            child: child,
+          );
+        },
+        child: icon,
       ),
     );
   }

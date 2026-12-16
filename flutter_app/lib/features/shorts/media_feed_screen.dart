@@ -278,13 +278,73 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
             if (position == 0) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                child: DesignTabs(
-                  labels: [
-                    for (final label in ['All', 'Posts', 'Videos', 'Blogs'])
-                      AppLanguage.text(context, label),
+                child: Column(
+                  children: [
+                    DesignTabs(
+                      labels: [
+                        for (final label in ['All', 'Posts', 'Videos', 'Blogs'])
+                          AppLanguage.text(context, label),
+                      ],
+                      selected: _filter,
+                      onSelected: (filter) => setState(() => _filter = filter),
+                    ),
+                    const SizedBox(height: 10),
+                    DesignCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      onTap: () => context.push('/medical-consultancy'),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.medical_services_outlined,
+                              color: AppColors.success,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ref.watch(languageProvider) == 'od'
+                                      ? 'ଆମ ଶରୀର'
+                                      : 'Our Health',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  ref.watch(languageProvider) == 'od'
+                                      ? 'ଡାକ୍ତରୀ ପରାମର୍ଶ, ଶରୀର ଅଙ୍ଗ, ସ୍ୱାସ୍ଥ୍ୟ ନିୟମ ଓ ରୋଗ'
+                                      : 'Doctor consultation, body parts, health tips & diseases',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.muted,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                  selected: _filter,
-                  onSelected: (filter) => setState(() => _filter = filter),
                 ),
               );
             }

@@ -76,18 +76,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(homeSettingsProvider).asData?.value ?? const {};
     final openAuditions = settings['openAuditions'] as int?;
-    final rawHeroTitle = (settings['home.heroTitle'] as String?)?.trim();
-    final heroTitle = (rawHeroTitle == null || rawHeroTitle.isEmpty)
-        ? AppLanguage.text(context, 'Acting Auditions')
-        : rawHeroTitle;
-    final rawHeroSub = (settings['home.heroSubtitle'] as String?)?.trim();
-    final heroSubtitle = (rawHeroSub == null || rawHeroSub.isEmpty)
-        ? null
-        : rawHeroSub;
-    final rawHeroCta = (settings['home.heroActionLabel'] as String?)?.trim();
-    final heroCta = (rawHeroCta == null || rawHeroCta.isEmpty)
-        ? AppLanguage.text(context, 'Explore Opportunities')
-        : rawHeroCta;
     final configuredHeight = (settings['home.heroHeight'] as num?)?.toDouble();
     final heroHeight = configuredHeight == null
         ? 152.0
@@ -169,50 +157,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         RepaintBoundary(
                           child: _HeroImageSlider(images: heroImages),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  Colors.black.withValues(alpha: 0.52),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  heroTitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: t.titleMedium?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (heroSubtitle != null)
-                                  Text(
-                                    heroSubtitle,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t.bodySmall?.copyWith(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.92,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
                         ),
                       ],
                     ),

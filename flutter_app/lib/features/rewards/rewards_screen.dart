@@ -18,7 +18,7 @@ import '../../widgets/async_views.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/share_text.dart';
 
-/// Unified Puraskara (Rewards) dashboard:
+/// Unified Rewards (Rewards) dashboard:
 /// 1. Wallet & Daily Streak (9 pts/day auto-claimed on daily login when enabled)
 /// 2. Cashback / Claim Status & Redeemable Rewards
 /// 3. Invite & Refer
@@ -34,7 +34,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   Widget build(BuildContext context) {
     if (ref.watch(authControllerProvider).user == null) {
       return Scaffold(
-        appBar: const DesignHeader('Puraskara'),
+        appBar: const DesignHeader('Rewards'),
         body: EmptyView(
           message: 'Sign in to earn rewards',
           subtitle: 'Play the daily quiz, invite friends, and redeem points.',
@@ -49,7 +49,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
     final redemptions = ref.watch(myRedemptionsProvider);
 
     return Scaffold(
-      appBar: const DesignHeader('Puraskara'),
+      appBar: const DesignHeader('Rewards'),
       body: RefreshIndicator(
         onRefresh: () async {
           try {
@@ -81,7 +81,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                     child: FilledButton.icon(
                       onPressed: () => context.push('/quiz'),
                       icon: const Icon(Icons.quiz_outlined),
-                      label: const Text('Play quiz'),
+                      label: Text(AppLanguage.text(context, 'Play quiz')),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -89,7 +89,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => context.push('/check-in'),
                       icon: const Icon(Icons.event_available_outlined),
-                      label: const Text('Check-in'),
+                      label: Text(AppLanguage.text(context, 'Check-in')),
                     ),
                   ),
                 ],
@@ -218,7 +218,10 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
                 const SizedBox(width: AppSpacing.md),
                 Text('${s.streak}', style: t.displaySmall),
                 const SizedBox(width: AppSpacing.sm),
-                Text('day streak', style: t.bodyMedium),
+                Text(
+                  AppLanguage.text(context, 'day streak'),
+                  style: t.bodyMedium,
+                ),
                 const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -227,7 +230,10 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
                       '${s.points}',
                       style: t.titleLarge?.copyWith(color: AppColors.brown),
                     ),
-                    Text('points', style: t.bodySmall),
+                    Text(
+                      AppLanguage.text(context, 'points'),
+                      style: t.bodySmall,
+                    ),
                   ],
                 ),
               ],
@@ -383,7 +389,7 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
                 minimumSize: const Size.fromHeight(48),
               ),
               icon: const Icon(Icons.share_rounded),
-              label: const Text('Share invite'),
+              label: Text(AppLanguage.text(context, 'Share invite')),
               onPressed: () => shareText(
                 context,
                 '${r.shareText.split(RegExp(r'\shttps?://')).first}\n\n${Env.appDownloadUrl}',
@@ -410,7 +416,10 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
               const SizedBox(height: AppSpacing.xl),
               const Divider(),
               const SizedBox(height: AppSpacing.md),
-              Text('Have a friend\'s code?', style: t.titleMedium),
+              Text(
+                AppLanguage.text(context, 'Have a friend\'s code?'),
+                style: t.titleMedium,
+              ),
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
@@ -426,7 +435,7 @@ class _ReferralCardState extends ConsumerState<_ReferralCard> {
                     width: 96,
                     child: FilledButton(
                       onPressed: _busy ? null : _apply,
-                      child: const Text('Apply'),
+                      child: Text(AppLanguage.text(context, 'Apply')),
                     ),
                   ),
                 ],
@@ -484,16 +493,16 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Claim reward?'),
+        title: Text(AppLanguage.text(context, 'Claim reward?')),
         content: Text('Use your points to claim $title?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(AppLanguage.text(context, 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Claim'),
+            child: Text(AppLanguage.text(context, 'Claim')),
           ),
         ],
       ),
@@ -537,7 +546,7 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Redeem your Puraskara points and track claim status.',
+              'Redeem your Rewards points and track claim status.',
               style: t.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -546,12 +555,12 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
             if (widget.catalog.hasError)
               TextButton(
                 onPressed: () => ref.invalidate(rewardsCatalogProvider),
-                child: const Text('Retry reward catalog'),
+                child: Text(AppLanguage.text(context, 'Retry reward catalog')),
               ),
             if (widget.redemptions.hasError)
               TextButton(
                 onPressed: () => ref.invalidate(myRedemptionsProvider),
-                child: const Text('Retry claim history'),
+                child: Text(AppLanguage.text(context, 'Retry claim history')),
               ),
             if (widget.catalog.hasValue && items.isEmpty)
               Text(
@@ -586,12 +595,19 @@ class _CashbackClaimCardState extends ConsumerState<_CashbackClaimCard> {
                           reward['id'] as String,
                           reward['title'] as String? ?? 'Reward',
                         ),
-                  child: Text(_busyId == reward['id'] ? '…' : 'Claim'),
+                  child: Text(
+                    _busyId == reward['id']
+                        ? '…'
+                        : AppLanguage.text(context, 'Claim'),
+                  ),
                 ),
               ),
             if (claims.isNotEmpty) ...[
               const Divider(height: 24),
-              Text('Recent Claims', style: t.titleSmall),
+              Text(
+                AppLanguage.text(context, 'Recent Claims'),
+                style: t.titleSmall,
+              ),
               const SizedBox(height: 6),
               for (final claim in claims)
                 ListTile(

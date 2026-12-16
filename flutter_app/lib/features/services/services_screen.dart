@@ -48,6 +48,13 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final today = count == 0 ? 0 : count - 1;
     final tools = [
       (
+        Icons.medical_services_outlined,
+        'Medical & Doctor Consultancy',
+        'Health updates & direct doctor consult',
+        '/medical-consultancy',
+        AppColors.success,
+      ),
+      (
         StitchIcons.quiz,
         'Daily Quiz',
         '100% free daily quiz & leaderboard',
@@ -87,13 +94,6 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         'Village Directory',
         'Find villages across Odisha',
         '/villages',
-        AppColors.brown,
-      ),
-      (
-        Icons.poll_outlined,
-        'Community Poll',
-        'Vote and see the results',
-        '/polls',
         AppColors.brown,
       ),
     ];

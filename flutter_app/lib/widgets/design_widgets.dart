@@ -43,12 +43,14 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.subtitle,
     this.back = true,
+    this.onBack,
     this.titleContent,
   });
   final String title;
   final Widget? titleContent;
   final String? subtitle;
   final bool dark, back;
+  final VoidCallback? onBack;
   final List<Widget> actions;
   @override
   Size get preferredSize => const Size.fromHeight(62);
@@ -121,7 +123,9 @@ class DesignHeader extends StatelessWidget implements PreferredSizeWidget {
                             tooltip: 'Go back',
                             icon: const Icon(StitchIcons.arrow_back, size: 22),
                             onPressed: () {
-                              if (context.canPop()) {
+                              if (onBack != null) {
+                                onBack!();
+                              } else if (context.canPop()) {
                                 context.pop();
                               } else {
                                 context.go('/home');

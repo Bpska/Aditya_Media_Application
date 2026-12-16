@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/auth_controller.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/services/services_screen.dart';
+import '../../features/services/medical_consultancy_screen.dart';
 import '../../features/language/language_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_screen.dart';
@@ -153,6 +154,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (c, s) => const SubscriptionScreen(),
           ),
           GoRoute(path: '/services', builder: (c, s) => const ServicesScreen()),
+          GoRoute(
+            path: '/medical-consultancy',
+            builder: (c, s) => const MedicalConsultancyScreen(),
+          ),
           GoRoute(path: '/polls', builder: (c, s) => const PollScreen()),
           GoRoute(
             path: '/villages',

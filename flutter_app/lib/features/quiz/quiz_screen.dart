@@ -12,6 +12,7 @@ import '../../providers/engagement_provider.dart';
 import '../../providers/rewards_provider.dart';
 import '../../data/models/engagement_model.dart';
 import '../../widgets/design_widgets.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../widgets/async_views.dart';
 
 /// Dainika Quiz — 100% free for all users. Opens on the Leaderboard screen
@@ -71,9 +72,17 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         ? 0
         : ref.watch(streakProvider).asData?.value.points ?? 0;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_started,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _started) {
+          setState(() => _started = false);
+        }
+      },
+      child: Scaffold(
       appBar: DesignHeader(
-        AppLanguage.text(context, 'Dainika Quiz'),
+        AppLanguage.text(context, 'Daily Quiz'),
+        onBack: _started ? () => setState(() => _started = false) : null,
         actions: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -108,85 +117,174 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 children: [
                   // Top Hero + Play / Claim Daily Quiz CTA (100% Free)
                   Container(
-                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(24),
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [AppColors.brownDeep, AppColors.brown],
+                        colors: [
+                          Color(0xFF001F54),
+                          Color(0xFF00449E),
+                          Color(0xFF0077B6),
+                        ],
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.brown.withValues(alpha: 0.20),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
+                          color: const Color(0xFF00449E).withValues(alpha: 0.28),
+                          blurRadius: 22,
+                          offset: const Offset(0, 10),
                         ),
                       ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: -32,
+                            right: -24,
+                            child: Container(
+                              width: 130,
+                              height: 130,
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(
-                                  alpha: 0.22,
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF00BAF2).withValues(
+                                  alpha: 0.20,
                                 ),
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
-                                  color: AppColors.success.withValues(
-                                    alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.success.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: AppColors.success.withValues(
+                                            alpha: 0.7,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        AppLanguage.text(
+                                          context,
+                                          '100% Free for All Users',
+                                        ),
+                                        style: t.labelSmall?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        StitchIcons.emoji_events,
+                                        color: AppColors.gold,
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  AppLanguage.text(context, 'Daily Quiz'),
+                                  style: t.headlineSmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ),
-                              child: Text(
-                                AppLanguage.text(
-                                  context,
-                                  '100% Free for All Users',
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Complete today’s daily quiz task, collect bonus points, and climb the Odisha leaderboard.',
+                                  style: t.bodySmall?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    height: 1.4,
+                                  ),
                                 ),
-                                style: t.labelSmall?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    _heroChip(
+                                      Icons.bolt_rounded,
+                                      'Daily Task',
+                                      const Color(0xFFFBBF24),
+                                    ),
+                                    _heroChip(
+                                      Icons.stars_rounded,
+                                      'Collect Points',
+                                      const Color(0xFF38BDF8),
+                                    ),
+                                    _heroChip(
+                                      Icons.local_fire_department_rounded,
+                                      'Build Streak',
+                                      const Color(0xFF34D399),
+                                    ),
+                                  ],
                                 ),
-                              ),
+                                const SizedBox(height: 18),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () => setState(() => _started = true),
+                                  child: LiquidGlass(
+                                    dark: true,
+                                    blur: false,
+                                    tintOpacity: 0.24,
+                                    borderRadius: BorderRadius.circular(999),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 14,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          AppLanguage.text(
+                                            context,
+                                            'Play / Claim Daily Quiz',
+                                          ),
+                                          style: t.titleSmall?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        const Icon(
+                                          StitchIcons.arrow_forward,
+                                          color: Colors.white,
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const Spacer(),
-                            const Icon(
-                              StitchIcons.emoji_events,
-                              color: AppColors.gold,
-                              size: 26,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          AppLanguage.text(context, 'Dainika Quiz'),
-                          style: t.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Answer today’s free questions, build your daily streak, and climb the Odisha leaderboard.',
-                          style: t.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        DesignButton(
-                          AppLanguage.text(context, 'Play / Claim Daily Quiz'),
-                          icon: StitchIcons.arrow_forward,
-                          height: 48,
-                          onPressed: () => setState(() => _started = true),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -205,7 +303,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                       if (rows.isEmpty) {
                         return const DesignEmpty(
                           'No leaderboard entries yet',
-                          'Play today’s Dainika Quiz to take the #1 spot!',
+                          'Play today’s Daily Quiz to take the #1 spot!',
                           icon: StitchIcons.emoji_events,
                         );
                       }
@@ -345,7 +443,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 if (questions.isEmpty) {
                   return DesignEmpty(
                     'No quiz published today',
-                    'Come back soon for the next Dainika Quiz.',
+                    'Come back soon for the next Daily Quiz.',
                     icon: StitchIcons.quiz,
                     action: DesignButton(
                       AppLanguage.text(context, 'Leaderboard'),
@@ -427,80 +525,174 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                               ),
                             ),
                             const SizedBox(height: 24),
-                            DesignCard(
-                              color: AppColors.brown,
-                              padding: const EdgeInsets.all(24),
+                            Container(
+                              padding: const EdgeInsets.all(22),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(22),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF001F54),
+                                    Color(0xFF00449E),
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(
+                                      0xFF00449E,
+                                    ).withValues(alpha: 0.22),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
                               child: Text(
                                 q.question,
                                 style: t.headlineSmall?.copyWith(
                                   color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.35,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 16),
                             for (int i = 0; i < q.options.length; i++) ...[
-                              DesignCard(
-                                border: true,
-                                color: _result?.correctIndex == i
-                                    ? AppColors.success.withValues(alpha: .12)
-                                    : _selected == i
-                                    ? AppColors.amber.withValues(alpha: .14)
-                                    : AppColors.card,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                onTap: _result != null || _busy
-                                    ? null
-                                    : () {
-                                        setState(() => _selected = i);
-                                        _submit(q);
-                                      },
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        q.options[i],
-                                        style: t.titleMedium,
+                              Builder(
+                                builder: (context) {
+                                  final isCorrectOpt =
+                                      _result?.correctIndex == i;
+                                  final isPicked = _selected == i;
+                                  final isWrongPicked =
+                                      _result != null &&
+                                      isPicked &&
+                                      !isCorrectOpt;
+                                  final letter = String.fromCharCode(65 + i);
+                                  final isDark =
+                                      Theme.of(context).brightness ==
+                                      Brightness.dark;
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(18),
+                                    onTap: _result != null || _busy
+                                        ? null
+                                        : () {
+                                            setState(() => _selected = i);
+                                            _submit(q);
+                                          },
+                                    child: LiquidGlass(
+                                      dark: isDark,
+                                      blur: false,
+                                      tintOpacity: isCorrectOpt
+                                          ? 0.22
+                                          : isWrongPicked
+                                          ? 0.18
+                                          : isPicked
+                                          ? 0.20
+                                          : 0.65,
+                                      borderRadius: BorderRadius.circular(18),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 13,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 30,
+                                            height: 30,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: isCorrectOpt
+                                                  ? AppColors.success
+                                                  : isWrongPicked
+                                                  ? AppColors.crimson
+                                                  : isPicked
+                                                  ? AppColors.amber
+                                                  : AppColors.brown.withValues(
+                                                      alpha: 0.10,
+                                                    ),
+                                            ),
+                                            child: Text(
+                                              letter,
+                                              style: t.labelMedium?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                color:
+                                                    isCorrectOpt ||
+                                                        isWrongPicked ||
+                                                        isPicked
+                                                    ? Colors.white
+                                                    : AppColors.brown,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              q.options[i],
+                                              style: t.titleSmall?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            isCorrectOpt
+                                                ? StitchIcons.check_circle
+                                                : isWrongPicked
+                                                ? Icons.cancel_rounded
+                                                : isPicked
+                                                ? StitchIcons
+                                                      .radio_button_checked
+                                                : StitchIcons
+                                                      .radio_button_unchecked,
+                                            size: 20,
+                                            color: isCorrectOpt
+                                                ? AppColors.success
+                                                : isWrongPicked
+                                                ? AppColors.crimson
+                                                : isPicked
+                                                ? AppColors.amber
+                                                : AppColors.muted,
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      _result?.correctIndex == i
-                                          ? StitchIcons.check_circle
-                                          : _selected == i
-                                          ? StitchIcons.radio_button_checked
-                                          : StitchIcons.radio_button_unchecked,
-                                      size: 20,
-                                      color: _selected == i
-                                          ? AppColors.crimson
-                                          : AppColors.muted,
-                                    ),
-                                  ],
-                                ),
+                                  );
+                                },
                               ),
                               if (i < q.options.length - 1)
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                             ],
                             if (_result != null) ...[
                               const SizedBox(height: 16),
-                              Text(
-                                _result!.isCorrect
-                                    ? 'Correct! +${_result!.earned} points'
-                                    : 'Thanks for playing. The correct answer is highlighted.',
-                                style: t.bodyMedium,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      (_result!.isCorrect
+                                              ? AppColors.success
+                                              : AppColors.amber)
+                                          .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  _result!.isCorrect
+                                      ? 'Correct! +${_result!.earned} points collected'
+                                      : 'Thanks for playing. The correct answer is highlighted.',
+                                  style: t.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ],
                             const Spacer(),
                             const SizedBox(height: 24),
-                            DesignButton(
-                              _busy
-                                  ? 'Submitting…'
-                                  : last && _result != null
-                                  ? 'Finish Quiz'
-                                  : 'Next Question',
-                              icon: StitchIcons.arrow_forward,
-                              onPressed: _busy || _result == null
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: _busy || _result == null
                                   ? null
                                   : () => setState(() {
                                       _earned += _result!.earned;
@@ -513,6 +705,55 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                                         _result = null;
                                       }
                                     }),
+                              child: Opacity(
+                                opacity: _busy || _result == null ? 0.5 : 1.0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF002970),
+                                        Color(0xFF00BAF2),
+                                      ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(
+                                          0xFF00BAF2,
+                                        ).withValues(alpha: 0.30),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        _busy
+                                            ? 'Submitting…'
+                                            : last && _result != null
+                                            ? 'Finish Quiz'
+                                            : 'Next Question',
+                                        style: t.titleSmall?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        StitchIcons.arrow_forward,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             TextButton(
@@ -529,8 +770,32 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 );
               },
             ),
+      ),
     );
   }
+
+  Widget _heroChip(IconData icon, String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _podiumTile(
     TextTheme t, {

@@ -63,12 +63,38 @@ class _VillageListScreenState extends ConsumerState<VillageListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'ଓଡ଼ିଶା ଗ୍ରାମ ନିର୍ଦେଶିକା',
-                    style: t.headlineSmall?.copyWith(
-                      color: AppColors.n0,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 36,
+                          height: 36,
+                        ),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: AppColors.n0,
+                        ),
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/services');
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'ଓଡ଼ିଶା ଗ୍ରାମ ନିର୍ଦେଶିକା',
+                          style: t.headlineSmall?.copyWith(
+                            color: AppColors.n0,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(

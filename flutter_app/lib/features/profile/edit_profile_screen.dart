@@ -68,7 +68,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLanguage.text(context, 'Profile updated'))),
       );
-      context.pop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/profile');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -175,32 +179,59 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ),
           const SizedBox(height: 20),
           DesignCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.phone_android_rounded, color: AppColors.brown),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppLanguage.text(context, 'Mobile Number'),
-                        style: t.labelSmall?.copyWith(color: AppColors.muted),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.phone_android_rounded,
+                      color: AppColors.brown,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLanguage.text(context, 'Mobile Number'),
+                            style: t.labelSmall?.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            user?.phone ?? '',
+                            style: t.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user?.phone ?? '',
-                        style: t.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: _saving ? null : _openPhoneChangeSheet,
-                  child: Text(AppLanguage.text(context, 'Change')),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'One Phone, One Account policy: Only one account is allowed per mobile number. Please call Customer Support for any mobile number or account update requests.',
+                    style: t.bodySmall?.copyWith(
+                      color: AppColors.brown,
+                      height: 1.35,
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/design/
     - assets/rasi/
+    - assets/body_parts/
   fonts:
     - family: Material Symbols Outlined
       fonts:

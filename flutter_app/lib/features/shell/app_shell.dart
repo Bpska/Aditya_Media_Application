@@ -116,7 +116,20 @@ class AppShell extends StatelessWidget {
       },
       child: Scaffold(
         extendBody: false,
-        body: RepaintBoundary(child: child),
+        body: TweenAnimationBuilder<double>(
+          key: ValueKey(index),
+          tween: Tween(begin: reduced ? 1 : 0, end: 1),
+          duration: const Duration(milliseconds: 480),
+          curve: Curves.easeInOutCubic,
+          builder: (context, v, child) => Opacity(
+            opacity: 0.86 + 0.14 * v,
+            child: Transform.translate(
+              offset: Offset(10 * (1 - v), 0),
+              child: child,
+            ),
+          ),
+          child: RepaintBoundary(child: child),
+        ),
         bottomNavigationBar: SafeArea(
           top: false,
           minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -153,7 +166,7 @@ class AppShell extends StatelessWidget {
                       children: [
                         // Sliding full-tab glass bubble (encloses BOTH icon & label)
                         AnimatedAlign(
-                          duration: Duration(milliseconds: reduced ? 0 : 220),
+                          duration: Duration(milliseconds: reduced ? 0 : 480),
                           curve: Curves.easeInOutCubic,
                           alignment: Alignment(alignmentX, 0),
                           child: Container(

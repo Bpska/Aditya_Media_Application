@@ -128,56 +128,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<void> _followedTroupes() async {
-    final troupes = ref.read(userRepositoryProvider).followedTroupes();
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: FutureBuilder(
-            future: troupes,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const SizedBox(
-                  height: 100,
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (snapshot.hasError) {
-                return ListTile(
-                  title: const Text('Could not load followed troupes'),
-                  subtitle: Text(snapshot.error.toString()),
-                );
-              }
-              final items = snapshot.data!;
-              if (items.isEmpty) {
-                return const ListTile(
-                  title: Text('You have not followed any troupes yet.'),
-                );
-              }
-              return ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-                children: [
-                  for (final troupe in items)
-                    ListTile(
-                      title: Text(troupe.name),
-                      subtitle: troupe.district == null
-                          ? null
-                          : Text(troupe.district!),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -394,19 +344,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           icon: Icons.local_fire_department_rounded,
                           accent: AppColors.amber,
                           onTap: () => context.push('/rewards'),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 28,
-                          color: Colors.white.withValues(alpha: 0.16),
-                        ),
-                        _statMetric(
-                          context,
-                          label: AppLanguage.text(context, 'Troupes'),
-                          value: '${user.followedTroupesCount}',
-                          icon: Icons.theater_comedy_rounded,
-                          accent: Colors.white,
-                          onTap: _followedTroupes,
                         ),
                       ],
                     ),
@@ -625,21 +562,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ),
-              ),
-              Divider(height: 1, color: dividerColor),
-              _navRow(
-                context,
-                icon: StitchIcons.theater_comedy,
-                iconBg: AppColors.amber.withValues(alpha: 0.14),
-                iconFg: isDark ? AppColors.amber : AppColors.brown,
-                title: AppLanguage.text(context, 'My Followed Team/Group'),
-                subtitle: 'Jatra & cultural teams you follow',
-                trailingText: user == null
-                    ? null
-                    : '${user.followedTroupesCount}',
-                onTap: user == null
-                    ? () => context.push('/login')
-                    : _followedTroupes,
               ),
               Divider(height: 1, color: dividerColor),
               _toggleRow(

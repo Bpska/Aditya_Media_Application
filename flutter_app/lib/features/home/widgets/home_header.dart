@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../providers/app_providers.dart';
-import '../../../providers/auth_controller.dart';
 import '../../../core/theme/stitch_icons.dart';
 import '../../../widgets/design_widgets.dart';
 import '../../../widgets/liquid_glass.dart';
@@ -23,27 +21,6 @@ class HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
   final int unreadCount;
   final VoidCallback? onBellTap, onProfileTap;
   final String greeting;
-
-  Future<void> _toggleTheme(
-    BuildContext context,
-    WidgetRef ref,
-    bool dark,
-  ) async {
-    try {
-      if (ref.read(authControllerProvider).user == null) {
-        await ref.read(guestThemeProvider.notifier).setDark(dark);
-      } else {
-        await ref
-            .read(authControllerProvider.notifier)
-            .updatePreferences(darkThemeEnabled: dark);
-      }
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
-      }
-    }
-  }
 
   @override
   Size get preferredSize => const Size.fromHeight(70);

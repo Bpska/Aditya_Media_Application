@@ -10,6 +10,7 @@ import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/auth_controller.dart';
@@ -52,10 +53,41 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
   final _name = TextEditingController();
   final _message = TextEditingController(text: _messages[0]);
   int _occasion = 0;
+  int _themeIndex = 0;
   bool _busy = false;
   List<GreetingTemplate>? _published;
   bool _messageEdited = false;
   bool _hasSelection = false;
+
+  static const _cardThemes = [
+    (
+      'Sapphire',
+      [Color(0xFF001F54), Color(0xFF00449E), Color(0xFF0077B6)],
+      Color(0xFFFBBF24),
+    ),
+    (
+      'Saffron',
+      [Color(0xFF5C1009), Color(0xFFA81C1C), Color(0xFFD97706)],
+      Color(0xFFFDE047),
+    ),
+    (
+      'Emerald',
+      [Color(0xFF053B2C), Color(0xFF047857), Color(0xFF0D9488)],
+      Color(0xFFFCD34D),
+    ),
+    (
+      'Royal',
+      [Color(0xFF2E0854), Color(0xFF5B21B6), Color(0xFF7E22CE)],
+      Color(0xFFFDE68A),
+    ),
+  ];
+
+  static const _quickWishes = [
+    'Wishing you joy, prosperity, and divine blessings!',
+    'May Lord Jagannath bless you and your family with peace & happiness!',
+    'ଜୟ ଜଗନ୍ନାଥ! ଆପଣ ଓ ଆପଣଙ୍କ ପରିବାରକୁ ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା ଓ ଅଭିନନ୍ଦନ।',
+    'May every day ahead shine with good health, success, and togetherness!',
+  ];
   static const _occasions = [
     'Rath Yatra Wishes',
     'Raja Festival',
@@ -81,6 +113,7 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
 
   void _reset() => setState(() {
     _occasion = 0;
+    _themeIndex = 0;
     _hasSelection = false;
     _messageEdited = false;
     _message.text = _defaultMessage;
@@ -183,152 +216,469 @@ class _GreetingCardScreenState extends ConsumerState<GreetingCardScreen> {
               _FestivalBannerSlider(images: festivalBanners),
               const SizedBox(height: 16),
             ],
-            Screenshot(
-              controller: _capture,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Stack(
+            Builder(
+              builder: (context) {
+                final palette = _cardThemes[_themeIndex];
+                final goldAccent = palette.$3;
+                final bgUrl = Env.mediaUrl(
+                  _published?.elementAtOrNull(_occasion)?.imageUrl,
+                );
+                final occasionLabels =
+                    _published?.map((tpl) => tpl.label).toList() ?? _occasions;
+                final safeIdx = _occasion.clamp(0, occasionLabels.length - 1);
+                final activeOccasion = occasionLabels[safeIdx];
+                final senderName = _name.text.trim().isEmpty
+                    ? 'Aditya Media'
+                    : _name.text.trim();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_published?.elementAtOrNull(_occasion)?.imageUrl
-                        case final String bgUrl)
-                      Positioned.fill(
-                        child: CachedNetworkImage(
-                          imageUrl: bgUrl,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) =>
-                              const ColoredBox(color: AppColors.brownDeep),
-                        ),
-                      )
-                    else
-                      const Positioned.fill(
-                        child: ColoredBox(color: AppColors.brownDeep),
-                      ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(
-                            alpha:
-                                _published
-                                        ?.elementAtOrNull(_occasion)
-                                        ?.imageUrl !=
-                                    null
-                                ? 0.45
-                                : 0.0,
+                    // Elevated Festive Greeting Card Preview
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: palette.$2[1].withValues(alpha: 0.28),
+                            blurRadius: 24,
+                            offset: const Offset(0, 12),
                           ),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.amber.withValues(alpha: 0.45),
+                        ],
+                      ),
+                      child: Screenshot(
+                        controller: _capture,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Stack(
+                            children: [
+                              // Rich Festive Gradient or Uploaded Poster Background
+                              Positioned.fill(
+                                child: bgUrl != null
+                                    ? CachedNetworkImage(
+                                        imageUrl: bgUrl,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, _, _) => DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: palette.$2,
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: palette.$2,
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                              // Ambient Glowing Festive Orbs (when gradient theme active)
+                              if (bgUrl == null) ...[
+                                Positioned(
+                                  top: -36,
+                                  right: -28,
+                                  child: Container(
+                                    width: 140,
+                                    height: 140,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: goldAccent.withValues(alpha: 0.14),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: -44,
+                                  left: -30,
+                                  child: Container(
+                                    width: 160,
+                                    height: 160,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              // Dark readability scrim when custom image is used
+                              if (bgUrl != null)
+                                Positioned.fill(
+                                  child: ColoredBox(
+                                    color: Colors.black.withValues(alpha: 0.48),
+                                  ),
+                                ),
+                              // Ornate Inner Golden Frame + Card Content
+                              Container(
+                                margin: const EdgeInsets.all(10),
+                                constraints: const BoxConstraints(
+                                  minHeight: 256,
+                                ),
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 22,
+                                  vertical: 24,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: goldAccent.withValues(alpha: 0.55),
+                                    width: 1.3,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    // Glowing Brand Emblem
+                                    Container(
+                                      width: 58,
+                                      height: 58,
+                                      padding: const EdgeInsets.all(2.5),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: goldAccent,
+                                          width: 2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: goldAccent.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                            blurRadius: 12,
+                                          ),
+                                        ],
+                                      ),
+                                      child: const DesignImage(
+                                        'greeting_card_studio',
+                                        0,
+                                        radius: 99,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    // Festive Ribbon Occasion Badge
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: goldAccent.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        activeOccasion.toUpperCase(),
+                                        textAlign: TextAlign.center,
+                                        style: t.labelSmall?.copyWith(
+                                          color: goldAccent,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    // Main Greeting Message
+                                    Text(
+                                      _message.text.trim().isEmpty
+                                          ? 'Wishing you joy, prosperity, and divine blessings!'
+                                          : _renderedMessage,
+                                      textAlign: TextAlign.center,
+                                      style: t.headlineSmall?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.32,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Colors.black38,
+                                            blurRadius: 8,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    // Decorative Golden Divider
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 1,
+                                          color: goldAccent.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          child: Icon(
+                                            Icons.diamond_outlined,
+                                            size: 12,
+                                            color: goldAccent,
+                                          ),
+                                        ),
+                                        Container(
+                                          width: 36,
+                                          height: 1,
+                                          color: goldAccent.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // Sender Pill
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        'Warm wishes from $senderName',
+                                        textAlign: TextAlign.center,
+                                        style: t.labelMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'adityamedia.in',
+                                      style: t.labelSmall?.copyWith(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                        fontSize: 10,
+                                        letterSpacing: 0.6,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
+
+                    const SizedBox(height: 22),
+
+                    // Card Color Theme Swatches
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          AppLanguage.text(context, 'CARD THEME'),
+                          style: t.labelSmall?.copyWith(
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (int i = 0; i < _cardThemes.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(99),
+                                  onTap: () =>
+                                      setState(() => _themeIndex = i),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: LinearGradient(
+                                        colors: _cardThemes[i].$2,
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      border: Border.all(
+                                        color: _themeIndex == i
+                                            ? AppColors.amber
+                                            : Colors.white,
+                                        width: _themeIndex == i ? 2.5 : 1.5,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black12,
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                    child: _themeIndex == i
+                                        ? const Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    // Occasion Horizontal Pills
+                    Text(
+                      AppLanguage.text(context, 'CHOOSE OCCASION'),
+                      style: t.labelSmall?.copyWith(
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.amber,
-                                width: 2,
+                          for (int i = 0; i < occasionLabels.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(occasionLabels[i]),
+                                selected: safeIdx == i,
+                                onSelected: (_) => setState(() {
+                                  _occasion = i;
+                                  _hasSelection = true;
+                                  _messageEdited = false;
+                                  _message.text = _defaultMessage;
+                                }),
                               ),
                             ),
-                            child: const DesignImage(
-                              'greeting_card_studio',
-                              0,
-                              radius: 99,
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    // Personalize Form Card
+                    DesignCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLanguage.text(context, 'Your Name'),
+                            style: t.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _name,
+                            style: t.bodyMedium,
+                            onChanged: (_) => setState(() {}),
+                            maxLength: 80,
+                            decoration: InputDecoration(
+                              hintText: AppLanguage.text(context, 'Your name'),
+                              prefixIcon: const Icon(
+                                Icons.person_outline_rounded,
+                                size: 20,
+                              ),
+                              counterText: '',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                           Text(
-                            (_published?.elementAtOrNull(_occasion)?.label ??
-                                    _occasions[_occasion])
-                                .toUpperCase(),
+                            AppLanguage.text(context, 'Quick Wishes'),
                             style: t.labelSmall?.copyWith(
-                              color: AppColors.amber,
-                              letterSpacing: 1,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _message.text.trim().isEmpty
-                                ? 'Wishing you a wonderful celebration!'
-                                : _renderedMessage,
-                            style: t.headlineSmall?.copyWith(
-                              color: Colors.white,
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (int i = 0; i < _quickWishes.length; i++)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ActionChip(
+                                      avatar: const Icon(
+                                        Icons.format_quote_rounded,
+                                        size: 15,
+                                      ),
+                                      label: Text(
+                                        _quickWishes[i].length > 30
+                                            ? '${_quickWishes[i].substring(0, 30)}…'
+                                            : _quickWishes[i],
+                                        style: t.labelSmall,
+                                      ),
+                                      onPressed: () => setState(() {
+                                        _messageEdited = true;
+                                        _message.text = _quickWishes[i];
+                                      }),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'From ${_name.text.trim().isEmpty ? 'Aditya Media' : _name.text.trim()}',
-                            style: t.bodySmall?.copyWith(
-                              color: Colors.white.withValues(alpha: .85),
+                            AppLanguage.text(context, 'Greeting Message'),
+                            style: t.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _message,
+                            style: t.bodyMedium,
+                            onChanged: (_) =>
+                                setState(() => _messageEdited = true),
+                            minLines: 3,
+                            maxLines: 5,
+                            maxLength: 300,
+                            decoration: const InputDecoration(counterText: ''),
                           ),
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 20),
+                    DesignButton(
+                      _busy
+                          ? 'Preparing Card…'
+                          : AppLanguage.text(context, 'Share Greeting Card'),
+                      icon: StitchIcons.share,
+                      iconFirst: true,
+                      onPressed: _busy ? null : _share,
+                    ),
                   ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                'OCCASION',
-                style: t.labelSmall?.copyWith(color: AppColors.muted),
-              ),
-            ),
-            const SizedBox(height: 8),
-            DesignTabs(
-              labels:
-                  _published?.map((template) => template.label).toList() ??
-                  const ['Rath Yatra', 'Raja', 'Premiere'],
-              gap: 8,
-              selected: _occasion,
-              onSelected: (i) => setState(() {
-                _occasion = i;
-                _hasSelection = true;
-                _messageEdited = false;
-                _message.text = _defaultMessage;
-              }),
-            ),
-            const SizedBox(height: 24),
-            Text('Your Name', style: t.labelSmall),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _name,
-              style: t.bodyMedium,
-              onChanged: (_) => setState(() {}),
-              maxLength: 80,
-              decoration: const InputDecoration(
-                hintText: 'Your name',
-                counterText: '',
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text('Greeting Message', style: t.labelSmall),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _message,
-              style: t.bodyMedium,
-              onChanged: (_) => setState(() => _messageEdited = true),
-              minLines: 3,
-              maxLines: 5,
-              maxLength: 300,
-              decoration: const InputDecoration(counterText: ''),
-            ),
-            const SizedBox(height: 24),
-            DesignButton(
-              _busy ? 'Preparing Card…' : 'Share Greeting Card',
-              icon: StitchIcons.share,
-              iconFirst: true,
-              onPressed: _busy ? null : _share,
+                );
+              },
             ),
           ],
         ),
