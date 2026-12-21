@@ -9,6 +9,7 @@ import 'app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   // Jatra Shorts reel player (media_kit, not video_player — see docs spec).
   MediaKit.ensureInitialized();

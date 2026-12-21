@@ -60,6 +60,19 @@ export class MediaService {
     return image;
   }
 
+  async deleteImage(id: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id, type: MediaType.image },
+      select: { id: true },
+    });
+    if (!asset) throw new NotFoundException('Image not found');
+    await this.prisma.$transaction([
+      this.prisma.article.updateMany({ where: { coverMediaId: id }, data: { coverMediaId: null } }),
+      this.prisma.mediaAsset.delete({ where: { id } }),
+    ]);
+    return { deleted: true, id };
+  }
+
   async videoLink(userId: string, source: string, posterUrl?: string) {
     const url = new URL(source);
     if (url.username || url.password || !/\.(mp4|m3u8|webm)$/i.test(url.pathname)) {

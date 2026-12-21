@@ -74,17 +74,29 @@ export class AstrologyService {
     await Promise.all(RASI_SIGNS.map(async ([rasi, sign]) => {
       if (!signs.has(rasi)) {
         const reading = await this.reading(rasi, sign, date);
-        if (reading) signs.set(rasi, reading);
+        if (reading) {
+          if (preferred !== 'en' && reading.language === 'en') {
+            const translated = await this.translateCached(rasi, date, preferred, reading.prediction);
+            if (translated) {
+              signs.set(rasi, { ...reading, language: preferred, prediction: translated });
+            }
+          } else {
+            signs.set(rasi, reading);
+          }
+        }
       }
     }));
 
-    // Deterministic daily fallback so Rasi Phal always renders even offline or if upstream times out.
+    // Deterministic daily fallback so Rasi Phal always renders in the requested language even offline.
     const daySeed = Number(date.replace(/-/g, '')) || 1;
     const fallbacks: Record<string, string[]> = {
       od: [
-        'ଆଜି ନୂତନ କାମ ଆରମ୍ଭ ପାଇଁ ଶୁଭ ଦିନ। ପରିବାରରେ ଶାନ୍ତି ରହିବ।',
-        'କର୍ମକ୍ଷେତ୍ରରେ ସଫଳତା ଓ ଆର୍ଥିକ ଲାଭର ଯୋଗ ରହିଛି।',
+        'ଆଜି ନୂତନ କାମ ଆରମ୍ଭ ପାଇଁ ଶୁଭ ଦିନ। ପରିବାରରେ ଶାନ୍ତି ଓ ଆନନ୍ଦ ରହିବ।',
+        'କର୍ମକ୍ଷେତ୍ରରେ ସଫଳତା ଓ ଆର୍ଥିକ ଲାଭର ଯୋଗ ରହିଛି। ଧୈର୍ଯ୍ୟ ସହ କାମ କରନ୍ତୁ।',
         'ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରତି ଯତ୍ନଶୀଳ ରୁହନ୍ତୁ ଓ ସକାରାତ୍ମକ ଚିନ୍ତା ରଖନ୍ତୁ।',
+        'ବନ୍ଧୁ ଓ ପରିବାରର ସହଯୋଗ ମିଳିବ। ଅଟକି ରହିଥିବା କାମ ସମ୍ପୂର୍ଣ୍ଣ ହେବ।',
+        'ବ୍ୟବସାୟ ଓ ଚାକିରିରେ ଉନ୍ନତିର ସଙ୍କେତ ଅଛି। ଖର୍ଚ୍ଚ ଉପରେ ନିୟନ୍ତ୍ରଣ ରଖନ୍ତୁ।',
+        'ଶିକ୍ଷା ଓ ସୃଜନଶୀଳ କାମରେ ଭଲ ଫଳ ମିଳିବ। ମନ ପ୍ରସନ୍ନ ରହିବ।',
       ],
       en: [
         'A steady, productive day ahead. Focus on pending family and work tasks.',
@@ -93,8 +105,11 @@ export class AstrologyService {
       ],
       hi: [
         'आज नए कार्य की शुरुआत के लिए शुभ दिन है। परिवार में सुख-शांति रहेगी।',
-        'कार्यक्षेत्र में सफलता और आर्थिक लाभ के योग हैं।',
+        'कार्यक्षेत्र में सफलता और आर्थिक लाभ के योग हैं। धैर्य से काम लें।',
         'स्वास्थ्य का ध्यान रखें और सकारात्मक सोच बनाए रखें।',
+        'मित्रों और परिवार का सहयोग मिलेगा। रुके हुए कार्य पूरे होंगे।',
+        'व्यापार और नौकरी में उन्नति के संकेत हैं। खर्चों पर नियंत्रण रखें।',
+        'शिक्षा और रचनात्मक कार्यों में सफलता मिलेगी। मन प्रसन्न रहेगा।',
       ],
     };
     const pool = fallbacks[preferred] ?? fallbacks.od;
@@ -115,6 +130,29 @@ export class AstrologyService {
     }
 
     return RASI_SIGNS.flatMap(([rasi]) => signs.has(rasi) ? [signs.get(rasi)] : []);
+  }
+
+  private async translateCached(rasi: string, date: string, targetLang: 'od' | 'hi', text: string): Promise<string | null> {
+    const cacheKey = `astrology:tr:${date}:${rasi}:${targetLang}`;
+    const cached = await this.redis.get<string>(cacheKey);
+    if (cached && cached.trim()) return cached;
+    const tl = targetLang === 'od' ? 'or' : 'hi';
+    try {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+      if (!res.ok) return null;
+      const data = (await res.json()) as unknown[];
+      const parts = Array.isArray(data?.[0]) ? (data[0] as unknown[]) : [];
+      const translated = parts
+        .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+        .join('')
+        .trim();
+      if (!translated) return null;
+      await this.redis.set(cacheKey, translated, 86_400);
+      return translated;
+    } catch {
+      return null;
+    }
   }
 
   async liveReadings(): Promise<DailyReading[]> {

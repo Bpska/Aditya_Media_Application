@@ -1,9 +1,10 @@
 import T from '@/components/T';
 import Link from 'next/link';
-import { SITE_LOCALE, tSite } from '@/lib/i18n';
+import { isSiteLang, SITE_LOCALE, tSite } from '@/lib/i18n';
 import { getRequestLanguage } from '@/lib/request-language';
 import AndroidPhoneMockup from '@/components/AndroidPhoneMockup';
 import ShortPoster from '@/components/ShortPoster';
+import BlogCard from '@/components/BlogCard';
 import {
   ArrowRight,
   BadgeCheck,
@@ -12,21 +13,10 @@ import {
   Heart,
   MapPin,
 } from 'lucide-react';
-import { apiGet } from '@/lib/api';
+import { apiGet, mediaUrl } from '@/lib/api';
+import type { WebsiteArticle } from '@/lib/article';
 import { PlayStoreBadge } from '@/components/Footer';
-import HeroSlider from '@/components/HeroSlider';
-
-type Article = {
-  id: string;
-  slug: string;
-  title: string;
-  summary: string | null;
-  language: string;
-  isBreaking: boolean;
-  publishedAt: string | null;
-  viewCount: number;
-  category?: { id: string; nameEn: string; nameOd: string; nameHi: string } | null;
-};
+import HeroSlider, { type HeroSlideInput } from '@/components/HeroSlider';
 
 type EventItem = { id: string; title: string; district: string | null; venue: string | null; startsAt: string };
 type ShortItem = {
@@ -38,6 +28,28 @@ type ShortItem = {
   troupe?: { name: string; isVerified?: boolean } | null;
 };
 
+type HomeSettings = {
+  'website.heroDesktopImages'?: unknown;
+  'website.heroMobileImages'?: unknown;
+};
+
+function extractImageList(raw: unknown): HeroSlideInput[] {
+  if (!Array.isArray(raw)) return [];
+  const out: HeroSlideInput[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) {
+      out.push({ src: mediaUrl(item) ?? item.trim() });
+    } else if (item && typeof item === 'object' && typeof (item as { image?: unknown }).image === 'string') {
+      const image = (item as { image: string }).image.trim();
+      const link = typeof (item as { link?: unknown }).link === 'string' ? (item as { link: string }).link.trim() : undefined;
+      if (image) out.push({ src: mediaUrl(image) ?? image, link: link || undefined });
+    }
+  }
+  return out;
+}
+
+export const dynamic = 'force-dynamic';
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -46,50 +58,54 @@ export default async function HomePage({
   const { lang: queryLang } = await searchParams;
   const uiLang = await getRequestLanguage(queryLang);
   const locale = SITE_LOCALE[uiLang];
+  const localeQuery: Record<string, string> = isSiteLang(queryLang) ? { lang: queryLang } : {};
 
-  const [articlesRes, events, shortsRes] = await Promise.all([
-    apiGet<{ items: Article[] }>(`/articles?language=${uiLang}&limit=6`),
+  const [blogsRes, events, shortsRes, homeSettings] = await Promise.all([
+    apiGet<{ items: WebsiteArticle[] }>('/articles?sort=latest&limit=6'),
     apiGet<EventItem[]>('/engagement/events/upcoming'),
     apiGet<{ items: ShortItem[] }>('/shorts/feed?limit=4'),
+    apiGet<HomeSettings>('/engagement/home'),
   ]);
 
-  const articles = articlesRes?.items ?? [];
+  const blogs = blogsRes?.items ?? [];
   const upcomingEvents = (events ?? []).slice(0, 4);
   const shorts = shortsRes?.items ?? [];
+  const desktopHeroImages = extractImageList(homeSettings?.['website.heroDesktopImages']);
+  const mobileHeroImages = extractImageList(homeSettings?.['website.heroMobileImages']);
 
   return (
-    <div className="w-full">
-      {/* 1. Full-Bleed Edge-to-Edge Sliding Hero Banner */}
+    <div className="w-full overflow-x-hidden">
+      {/* 1. Separate Desktop (Full-Bleed) & Mobile (Dedicated Card) Sliding Hero Banner */}
       <section className="w-full">
-        <HeroSlider />
+        <HeroSlider desktopImages={desktopHeroImages} mobileImages={mobileHeroImages} />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mt-6 flex flex-col justify-between gap-5 border-b border-[#E2EEF8] pb-7 md:flex-row md:items-center">
-          <div className="max-w-2xl">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#002970] sm:text-4xl">
-              {uiLang === 'en' ? (
-                <>
-                  Acting Auditions, <span className="text-[#00BAF2]">Kalyan Bima</span> &amp; Odisha Media
-                </>
-              ) : (
-                tSite(uiLang, 'HeroTitle')
-              )}
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-              {tSite(
-                uiLang,
-                'HeroSubtitle',
-                'Apply for verified film & stage auditions, protect your family with Jatra Kalyan Bima up to ₹10,00,000, and watch official Aditya Entertainment releases.',
-              )}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <PlayStoreBadge />
-            <Link
-              href="/videos"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#002970]/15 bg-white px-5 py-3 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
-            >
-              <T k="Video Gallery" /><ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <div className="mt-5 flex flex-col justify-between gap-4 border-b border-[#E2EEF8] pb-6 sm:mt-6 sm:gap-5 sm:pb-7 md:flex-row md:items-center">
+            <div className="max-w-2xl">
+              <h1 className="text-xl font-extrabold leading-tight tracking-tight text-[#002970] sm:text-3xl lg:text-4xl">
+                {uiLang === 'en' ? (
+                  <>
+                    Acting Auditions, <span className="text-[#00BAF2]">Kalyan Bima</span> &amp; Odisha Media
+                  </>
+                ) : (
+                  tSite(uiLang, 'HeroTitle')
+                )}
+              </h1>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-base">
+                {tSite(
+                  uiLang,
+                  'HeroSubtitle',
+                  'Apply for verified film & stage auditions, protect your family with Jatra Kalyan Bima up to ₹10,00,000, and watch official Aditya Entertainment releases.',
+                )}
+              </p>
+            </div>
+            <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <PlayStoreBadge />
+              <Link
+                href="/videos"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#002970]/15 bg-white px-5 py-3 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
+              >
+                <T k="Video Gallery" /><ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
         </div>
@@ -207,59 +223,65 @@ export default async function HomePage({
         )}
       </section>
 
-      {/* 4. Editorial News & Upcoming Jatra Events */}
-      <section className="mt-12 grid gap-8 border-t border-[#E2EEF8] pt-10 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+      {/* 4. Consistent Blog Section (Same BlogCard design as /blog) */}
+      <section className="mt-12 border-t border-[#E2EEF8] pt-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
+              <T k="Aditya Media Editorial" />
+            </p>
+            <h2 className="mt-0.5 text-xl font-extrabold text-[#002970] sm:text-2xl">
+              <T k="Latest from the Blog" />
+            </h2>
+          </div>
+          <Link
+            href={{ pathname: '/blog', query: localeQuery }}
+            className="inline-flex items-center gap-1 rounded-full border border-[#002970]/15 bg-white px-4 py-2 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
+          >
+            <T k="View All Blogs" /> <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        {blogs.length === 0 ? (
+          <p className="text-sm text-slate-500"><T k="No blog posts published yet." /></p>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {blogs.slice(0, 6).map((a) => (
+              <BlogCard key={a.id} article={a} lang={uiLang} localeQuery={localeQuery} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 4.5 Upcoming Jatra Events (Home Page Only) */}
+      {upcomingEvents.length > 0 && (
+        <section className="mt-12 rounded-2xl border border-[#E2EEF8] bg-white p-5 sm:p-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold text-[#002970]">
               <Calendar className="h-5 w-5 text-[#00BAF2]" /><T k="Upcoming Jatra Events" />
             </h2>
-            <Link href="/events" className="text-xs font-bold text-[#002970] hover:text-[#00BAF2]">
-              <T k="Full Calendar →" />
-            </Link>
           </div>
-          {upcomingEvents.length === 0 ? (
-            <p className="py-4 text-sm text-slate-500"><T k="No upcoming Jatra events scheduled right now." /></p>
-          ) : (
-            <div className="divide-y divide-[#E2EEF8]">
-              {upcomingEvents.map((ev) => {
-                const dt = new Date(ev.startsAt);
-                return (
-                  <div key={ev.id} className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#E8F6FF] text-[#002970]">
-                      <span className="text-[10px] font-bold uppercase">{dt.toLocaleDateString(locale, { month: 'short', timeZone: 'Asia/Kolkata' })}</span>
-                      <span className="text-base font-extrabold leading-none">{dt.toLocaleDateString(locale, { day: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-ink">{ev.title}</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                        <MapPin className="h-3 w-3 text-[#00BAF2]" />
-                        {[ev.venue, ev.district].filter(Boolean).join(', ') || tSite(uiLang, 'Odisha')}
-                      </p>
-                    </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {upcomingEvents.map((ev) => {
+              const dt = new Date(ev.startsAt);
+              return (
+                <div key={ev.id} className="flex items-center gap-4 rounded-xl border border-[#EEF6FF] bg-[#F8FBFF] p-3.5">
+                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#E8F6FF] text-[#002970]">
+                    <span className="text-[10px] font-bold uppercase">{dt.toLocaleDateString(locale, { month: 'short', timeZone: 'Asia/Kolkata' })}</span>
+                    <span className="text-base font-extrabold leading-none">{dt.toLocaleDateString(locale, { day: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-6">
-          <h2 className="mb-4 text-lg font-bold text-[#002970]"><T k="Latest Editorial Stories" /></h2>
-          {articles.length === 0 ? (
-            <p className="text-sm text-slate-500"><T k="Published regional stories will appear here." /></p>
-          ) : (
-            <div className="divide-y divide-[#E2EEF8]">
-              {articles.slice(0, 4).map((a) => (
-                <Link key={a.id} href={`/articles/${a.slug}`} className="block py-3.5 first:pt-0 last:pb-0 hover:text-[#00BAF2]">
-                  <p className="line-clamp-1 text-sm font-bold text-ink">{a.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{a.viewCount}{' '}<T k="views" /></p>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-ink">{ev.title}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                      <MapPin className="h-3 w-3 shrink-0 text-[#00BAF2]" />
+                      <span className="truncate">{[ev.venue, ev.district].filter(Boolean).join(', ') || tSite(uiLang, 'Odisha')}</span>
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 5. Featured YouTube & Studio Releases */}
       <section className="mt-12 rounded-2xl border border-[#CBE9FF] bg-[#E8F6FF] p-6 sm:p-8">

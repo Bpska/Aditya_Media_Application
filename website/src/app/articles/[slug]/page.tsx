@@ -1,11 +1,13 @@
-import T from '@/components/T';
-﻿import Link from 'next/link';
+import Link from 'next/link';
 import { ArrowLeft, Calendar, Eye, MessageSquare } from 'lucide-react';
 import { notFound } from 'next/navigation';
-import { apiGet } from '@/lib/api';
+import T from '@/components/T';
+import { apiGet, mediaUrl } from '@/lib/api';
 import { ARTICLE_LANGUAGE, articleCategory, type WebsiteArticle } from '@/lib/article';
 import { HTML_LANG, isSiteLang, SITE_LOCALE, tSite } from '@/lib/i18n';
 import { getRequestLanguage } from '@/lib/request-language';
+
+export const dynamic = 'force-dynamic';
 
 type Comment = {
   id: string;
@@ -69,9 +71,9 @@ export default async function ArticlePage({ params, searchParams }: {
             {article.summary}
           </p>
         )}
-        {article.coverMedia?.cdnUrl && (
+        {mediaUrl(article.coverMedia?.cdnUrl) && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={article.coverMedia.cdnUrl} alt="" className="mt-6 max-h-[32rem] w-full rounded-xl bg-subtle object-contain" />
+          <img src={mediaUrl(article.coverMedia?.cdnUrl)!} alt={article.title} className="mt-6 max-h-[32rem] w-full rounded-xl bg-subtle object-contain" />
         )}
         {article.audioMedia?.cdnUrl && (
           <audio aria-label={tSite(lang, 'Listen to this article')} className="mt-6 w-full" controls preload="none" src={article.audioMedia.cdnUrl} />

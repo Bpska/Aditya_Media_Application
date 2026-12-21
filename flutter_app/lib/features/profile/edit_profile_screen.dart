@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config/app_language.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../widgets/design_widgets.dart';
 
@@ -82,28 +81,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  Future<void> _openPhoneChangeSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetCtx) => _PhoneChangeSheet(
-        onVerified: () async {
-          await ref.read(authControllerProvider.notifier).refreshProfile();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLanguage.text(context, 'Mobile number updated'),
-                ),
-              ),
-            );
-          }
-        },
-      ),
-    );
   }
 
   @override
@@ -244,149 +221,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           DesignButton(
             _saving ? 'Saving…' : AppLanguage.text(context, 'Save Changes'),
             onPressed: _saving ? null : _save,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhoneChangeSheet extends ConsumerStatefulWidget {
-  const _PhoneChangeSheet({required this.onVerified});
-  final Future<void> Function() onVerified;
-
-  @override
-  ConsumerState<_PhoneChangeSheet> createState() => _PhoneChangeSheetState();
-}
-
-class _PhoneChangeSheetState extends ConsumerState<_PhoneChangeSheet> {
-  final _phone = TextEditingController();
-  final _otp = TextEditingController();
-  bool _otpSent = false;
-  int _otpLength = 6;
-  bool _busy = false;
-  String _formattedPhone = '';
-
-  @override
-  void dispose() {
-    _phone.dispose();
-    _otp.dispose();
-    super.dispose();
-  }
-
-  Future<void> _sendOtp() async {
-    final digits = _phone.text.replaceAll(RegExp(r'[^\d]'), '');
-    if (digits.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid 10-digit mobile number')),
-      );
-      return;
-    }
-    final formatted = '+91$digits';
-    setState(() => _busy = true);
-    try {
-      final data = await ref
-          .read(userRepositoryProvider)
-          .requestPhoneChange(formatted);
-      if (!mounted) return;
-      final len = (data['otpLength'] as int?) ?? 6;
-      setState(() {
-        _formattedPhone = formatted;
-        _otpLength = len.clamp(4, 8);
-        _otpSent = true;
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _verifyOtp() async {
-    final code = _otp.text.trim();
-    if (code.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLanguage.text(context, 'Enter OTP'))),
-      );
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(userRepositoryProvider)
-          .verifyPhoneChange(_formattedPhone, code);
-      await widget.onVerified();
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            AppLanguage.text(context, 'Mobile Number'),
-            style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _phone,
-            enabled: !_otpSent && !_busy,
-            keyboardType: TextInputType.phone,
-            maxLength: 10,
-            decoration: InputDecoration(
-              labelText: AppLanguage.text(context, 'Mobile Number'),
-              prefixText: '+91 ',
-            ),
-          ),
-          if (_otpSent) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _otp,
-              enabled: !_busy,
-              keyboardType: TextInputType.number,
-              maxLength: _otpLength,
-              decoration: InputDecoration(
-                labelText: AppLanguage.text(context, 'Enter OTP'),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (_busy) ...[
-            const LinearProgressIndicator(),
-            const SizedBox(height: 12),
-          ],
-          DesignButton(
-            _busy
-                ? (_otpSent
-                    ? AppLanguage.text(context, 'Verifying…')
-                    : AppLanguage.text(context, 'Sending…'))
-                : (_otpSent
-                    ? AppLanguage.text(context, 'Verify')
-                    : AppLanguage.text(context, 'Send OTP')),
-            onPressed: _busy ? null : (_otpSent ? _verifyOtp : _sendOtp),
           ),
         ],
       ),

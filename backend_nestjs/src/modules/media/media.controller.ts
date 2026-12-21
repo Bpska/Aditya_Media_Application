@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res,
+  BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Res,
   UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -28,6 +28,12 @@ export class MediaController {
   @Post('images')
   uploadImage(@CurrentUser('id') userId: string, @Body() body: UploadImageDto) {
     return this.media.uploadImage(userId, body.filename, body.data);
+  }
+
+  @Roles('admin', 'superadmin')
+  @Delete('images/:id')
+  deleteImage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.media.deleteImage(id);
   }
 
   @Public()

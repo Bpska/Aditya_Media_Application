@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/config/app_language.dart';
 import '../../core/config/env.dart';
@@ -27,6 +28,10 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
   final _scroll = ScrollController();
   final _pending = <(String, bool)>{};
   final Set<String> _viewedIds = {};
+  VideoPlayerController? _inlineController;
+  String? _playingVideoId;
+  bool _inlineMuted = false;
+  bool _inlineLoading = false;
 
   static const ContentFilter _query = (
     categoryId: null,
@@ -42,6 +47,8 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
+      onPause: _stopInlinePreview,
+      onHide: _stopInlinePreview,
       onResume: () {
         if (ModalRoute.isCurrentOf(context) == true) _refresh();
       },
@@ -61,9 +68,63 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
 
   @override
   void dispose() {
+    _stopInlinePreview(notify: false);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _stopInlinePreview({bool notify = true}) {
+    final old = _inlineController;
+    _inlineController = null;
+    _playingVideoId = null;
+    _inlineLoading = false;
+    old?.pause();
+    old?.dispose();
+    if (notify && mounted) setState(() {});
+  }
+
+  Future<void> _toggleInlinePreview(String videoId, String? url) async {
+    if (url == null || url.isEmpty) {
+      _stopInlinePreview();
+      if (mounted) context.push('/shorts/video/$videoId');
+      return;
+    }
+    if (_playingVideoId == videoId && _inlineController != null) {
+      final c = _inlineController!;
+      if (c.value.isInitialized) {
+        c.value.isPlaying ? await c.pause() : await c.play();
+        if (mounted) setState(() {});
+      }
+      return;
+    }
+    _stopInlinePreview(notify: false);
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+    );
+    setState(() {
+      _playingVideoId = videoId;
+      _inlineController = controller;
+      _inlineLoading = true;
+      _viewedIds.add(videoId);
+    });
+    ref.read(dioClientProvider).dio.post('/shorts/$videoId/view').ignore();
+    try {
+      await controller.initialize();
+      if (!mounted || _inlineController != controller) {
+        controller.dispose();
+        return;
+      }
+      await controller.setVolume(_inlineMuted ? 0.0 : 1.0);
+      await controller.setLooping(true);
+      await controller.play();
+      if (mounted) setState(() => _inlineLoading = false);
+    } catch (_) {
+      if (mounted && _inlineController == controller) {
+        _stopInlinePreview();
+      }
+    }
   }
 
   Future<void> _refresh() async {
@@ -195,6 +256,7 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                 likes: video.likeCount,
                 views: video.viewCount,
                 open: () {
+                  _stopInlinePreview();
                   setState(() => _viewedIds.add(video.id));
                   ref
                       .read(dioClientProvider)
@@ -543,48 +605,239 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                   const SizedBox(height: 10),
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(20),
-                                    child: Container(
-                                      color: AppColors.brownDeep,
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          if (item.image case final image?)
-                                            AspectRatio(
-                                              aspectRatio: 16 / 9,
-                                              child: CachedNetworkImage(
-                                                imageUrl: image,
-                                                memCacheWidth: 960,
-                                                fit: BoxFit.cover,
-                                                errorWidget: (_, _, _) =>
-                                                    ColoredBox(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .surfaceContainerHighest,
-                                                    ),
-                                              ),
+                                    child: GestureDetector(
+                                      onTap: item.type == 2
+                                          ? () => _toggleInlinePreview(
+                                              item.id,
+                                              short?.hlsUrl,
                                             )
-                                          else
-                                            const DesignImage(
-                                              'shorts_blogs',
-                                              0,
-                                              height: 170,
-                                              width: double.infinity,
-                                            ),
-                                          if (item.type == 2)
-                                            Container(
-                                              width: 48,
-                                              height: 48,
-                                              decoration: const BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: AppColors.amber,
-                                              ),
-                                              child: const Icon(
-                                                Icons.play_arrow_rounded,
-                                                color: AppColors.brownDeep,
-                                                size: 28,
-                                              ),
-                                            ),
-                                        ],
+                                          : item.open,
+                                      child: Container(
+                                        color: Colors.black,
+                                        child: AspectRatio(
+                                          aspectRatio: 16 / 9,
+                                          child:
+                                              item.type == 2 &&
+                                                  _playingVideoId == item.id &&
+                                                  _inlineController != null
+                                              ? ValueListenableBuilder<
+                                                  VideoPlayerValue
+                                                >(
+                                                  valueListenable:
+                                                      _inlineController!,
+                                                  builder: (context, value, _) {
+                                                    if (!value.isInitialized ||
+                                                        _inlineLoading) {
+                                                      return Stack(
+                                                        fit: StackFit.expand,
+                                                        children: [
+                                                          if (item.image
+                                                              case final img?)
+                                                            CachedNetworkImage(
+                                                              imageUrl: img,
+                                                              fit: BoxFit.cover,
+                                                            ),
+                                                          const Center(
+                                                            child:
+                                                                CircularProgressIndicator(
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      );
+                                                    }
+                                                    final ratio =
+                                                        value.aspectRatio > 0
+                                                        ? value.aspectRatio
+                                                        : (16 / 9);
+                                                    return Stack(
+                                                      fit: StackFit.expand,
+                                                      children: [
+                                                        Center(
+                                                          child: AspectRatio(
+                                                            aspectRatio: ratio,
+                                                            child: VideoPlayer(
+                                                              _inlineController!,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        if (!value.isPlaying)
+                                                          Center(
+                                                            child: Container(
+                                                              width: 52,
+                                                              height: 52,
+                                                              decoration:
+                                                                  const BoxDecoration(
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                    color: Colors
+                                                                        .black54,
+                                                                  ),
+                                                              child: const Icon(
+                                                                Icons
+                                                                    .play_arrow_rounded,
+                                                                color: Colors
+                                                                    .white,
+                                                                size: 32,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        Positioned(
+                                                          right: 8,
+                                                          bottom: 10,
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              GestureDetector(
+                                                                onTap: () async {
+                                                                  final next =
+                                                                      !_inlineMuted;
+                                                                  setState(
+                                                                    () =>
+                                                                        _inlineMuted =
+                                                                            next,
+                                                                  );
+                                                                  await _inlineController
+                                                                      ?.setVolume(
+                                                                        next
+                                                                            ? 0.0
+                                                                            : 1.0,
+                                                                      );
+                                                                },
+                                                                child: Container(
+                                                                  padding:
+                                                                      const EdgeInsets.all(
+                                                                        6,
+                                                                      ),
+                                                                  decoration:
+                                                                      const BoxDecoration(
+                                                                        shape: BoxShape
+                                                                            .circle,
+                                                                        color: Colors
+                                                                            .black54,
+                                                                      ),
+                                                                  child: Icon(
+                                                                    _inlineMuted
+                                                                        ? Icons
+                                                                              .volume_off_rounded
+                                                                        : Icons
+                                                                              .volume_up_rounded,
+                                                                    color: Colors
+                                                                        .white,
+                                                                    size: 18,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 6,
+                                                              ),
+                                                              GestureDetector(
+                                                                onTap:
+                                                                    item.open,
+                                                                child: Container(
+                                                                  padding:
+                                                                      const EdgeInsets.all(
+                                                                        6,
+                                                                      ),
+                                                                  decoration:
+                                                                      const BoxDecoration(
+                                                                        shape: BoxShape
+                                                                            .circle,
+                                                                        color: Colors
+                                                                            .black54,
+                                                                      ),
+                                                                  child: const Icon(
+                                                                    Icons
+                                                                        .open_in_full_rounded,
+                                                                    color: Colors
+                                                                        .white,
+                                                                    size: 18,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        Positioned(
+                                                          left: 0,
+                                                          right: 0,
+                                                          bottom: 0,
+                                                          child: VideoProgressIndicator(
+                                                            _inlineController!,
+                                                            allowScrubbing:
+                                                                true,
+                                                            padding:
+                                                                EdgeInsets.zero,
+                                                            colors:
+                                                                const VideoProgressColors(
+                                                                  playedColor:
+                                                                      Color(
+                                                                        0xFFFF0033,
+                                                                      ),
+                                                                  bufferedColor:
+                                                                      Colors
+                                                                          .white38,
+                                                                  backgroundColor:
+                                                                      Colors
+                                                                          .white12,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    );
+                                                  },
+                                                )
+                                              : Stack(
+                                                  fit: StackFit.expand,
+                                                  alignment: Alignment.center,
+                                                  children: [
+                                                    if (item.image
+                                                        case final image?)
+                                                      CachedNetworkImage(
+                                                        imageUrl: image,
+                                                        memCacheWidth: 960,
+                                                        fit: BoxFit.cover,
+                                                        errorWidget:
+                                                            (_, _, _) => ColoredBox(
+                                                              color: theme
+                                                                  .colorScheme
+                                                                  .surfaceContainerHighest,
+                                                            ),
+                                                      )
+                                                    else
+                                                      const DesignImage(
+                                                        'shorts_blogs',
+                                                        0,
+                                                        height: 170,
+                                                        width: double.infinity,
+                                                      ),
+                                                    if (item.type == 2)
+                                                      Center(
+                                                        child: Container(
+                                                          width: 52,
+                                                          height: 52,
+                                                          decoration:
+                                                              const BoxDecoration(
+                                                                shape: BoxShape
+                                                                    .circle,
+                                                                color: AppColors
+                                                                    .amber,
+                                                              ),
+                                                          child: const Icon(
+                                                            Icons
+                                                                .play_arrow_rounded,
+                                                            color: AppColors
+                                                                .brownDeep,
+                                                            size: 30,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                        ),
                                       ),
                                     ),
                                   ),

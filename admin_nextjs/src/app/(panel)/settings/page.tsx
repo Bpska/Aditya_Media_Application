@@ -57,40 +57,71 @@ function AppConfig() {
   const home = CONFIG.filter((c) => c.key.startsWith('home.'));
   const app = CONFIG.filter((c) => c.key.startsWith('app.'));
 
-  const heroImages = Array.isArray(vals['home.heroImages'])
-    ? (vals['home.heroImages'] as unknown[]).filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
-    : [];
+  type HeroBannerItem = { image: string; link: string };
+  type SliderKey = 'home.heroImages' | 'website.heroDesktopImages' | 'website.heroMobileImages';
 
-  async function saveSlider(nextList = heroImages) {
+  function parseBannerList(raw: unknown): HeroBannerItem[] {
+    if (!Array.isArray(raw)) return [];
+    const out: HeroBannerItem[] = [];
+    for (const item of raw) {
+      if (typeof item === 'string' && item.trim()) {
+        out.push({ image: item.trim(), link: '' });
+      } else if (item && typeof item === 'object' && typeof (item as { image?: unknown }).image === 'string') {
+        const image = (item as { image: string }).image.trim();
+        const link = typeof (item as { link?: unknown }).link === 'string' ? (item as { link: string }).link.trim() : '';
+        if (image) out.push({ image, link });
+      }
+    }
+    return out;
+  }
+
+  const heroImages = parseBannerList(vals['home.heroImages']);
+  const webDesktopHero = parseBannerList(vals['website.heroDesktopImages']);
+  const webMobileHero = parseBannerList(vals['website.heroMobileImages']);
+
+  async function saveImageList(key: SliderKey, nextList: HeroBannerItem[]) {
+    const payload = nextList.map((item) =>
+      item.link.trim() ? { image: item.image, link: item.link.trim() } : item.image,
+    );
     try {
-      await api('admin/settings/home.heroImages', { method: 'PUT', body: JSON.stringify({ value: nextList }) });
-      setMsg((m) => ({ ...m, 'home.heroImages': { k: 'ok', t: `Saved ${nextList.length} slider image${nextList.length === 1 ? '' : 's'}` } }));
+      await api(`admin/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value: payload }) });
+      setMsg((m) => ({ ...m, [key]: { k: 'ok', t: `Saved ${nextList.length} banner${nextList.length === 1 ? '' : 's'}` } }));
     } catch (e) {
-      setMsg((m) => ({ ...m, 'home.heroImages': { k: 'error', t: (e as Error).message } }));
+      setMsg((m) => ({ ...m, [key]: { k: 'error', t: (e as Error).message } }));
     }
   }
 
-  function addSliderImage(url: string) {
-    if (!url || heroImages.includes(url)) return;
-    const next = [...heroImages, url];
-    setVals((v) => ({ ...v, 'home.heroImages': next }));
-    void saveSlider(next);
+  function addToList(key: SliderKey, current: HeroBannerItem[], url: string) {
+    if (!url || current.some((x) => x.image === url)) return;
+    const next = [...current, { image: url, link: '' }];
+    setVals((v) => ({ ...v, [key]: next }));
+    void saveImageList(key, next);
   }
 
-  function moveSliderImage(idx: number, dir: -1 | 1) {
+  function updateLinkInList(key: SliderKey, current: HeroBannerItem[], idx: number, link: string) {
+    const next = current.map((item, i) => (i === idx ? { ...item, link } : item));
+    setVals((v) => ({ ...v, [key]: next }));
+  }
+
+  function moveInList(key: SliderKey, current: HeroBannerItem[], idx: number, dir: -1 | 1) {
     const target = idx + dir;
-    if (target < 0 || target >= heroImages.length) return;
-    const next = [...heroImages];
+    if (target < 0 || target >= current.length) return;
+    const next = [...current];
     [next[idx], next[target]] = [next[target], next[idx]];
-    setVals((v) => ({ ...v, 'home.heroImages': next }));
-    void saveSlider(next);
+    setVals((v) => ({ ...v, [key]: next }));
+    void saveImageList(key, next);
   }
 
-  function removeSliderImage(idx: number) {
-    const next = heroImages.filter((_, i) => i !== idx);
-    setVals((v) => ({ ...v, 'home.heroImages': next }));
-    void saveSlider(next);
+  function removeFromList(key: SliderKey, current: HeroBannerItem[], idx: number) {
+    const next = current.filter((_, i) => i !== idx);
+    setVals((v) => ({ ...v, [key]: next }));
+    void saveImageList(key, next);
   }
+
+  const saveSlider = (nextList = heroImages) => saveImageList('home.heroImages', nextList);
+  const addSliderImage = (url: string) => addToList('home.heroImages', heroImages, url);
+  const moveSliderImage = (idx: number, dir: -1 | 1) => moveInList('home.heroImages', heroImages, idx, dir);
+  const removeSliderImage = (idx: number) => removeFromList('home.heroImages', heroImages, idx);
 
   const row = (c: (typeof CONFIG)[number]) => (
     <div key={c.key} className="flex items-end gap-4 py-4 first:pt-0 last:pb-0 max-[700px]:flex-col max-[700px]:items-stretch">
@@ -130,25 +161,120 @@ function AppConfig() {
           </div>
           {msg['home.heroImages'] && <div className="mt-2"><Notice kind={msg['home.heroImages'].k}>{msg['home.heroImages'].t}</Notice></div>}
           {heroImages.length > 0 && (
-            <div className="mt-3 grid grid-cols-2 gap-3 max-[600px]:grid-cols-1">
-              {heroImages.map((src, i) => (
-                <div key={`${src}-${i}`} className="flex items-center gap-2 rounded-lg border border-line bg-subtle p-2">
-                  <img src={imagePreviewUrl(src)} alt={`Slide ${i + 1}`} className="h-12 w-16 rounded object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-ink">Slide {i + 1}</div>
-                    <div className="truncate text-[11px] text-muted">{src}</div>
+            <div className="mt-3 grid grid-cols-1 gap-3">
+              {heroImages.map((item, i) => (
+                <div key={`${item.image}-${i}`} className="space-y-2 rounded-lg border border-line bg-subtle p-2.5">
+                  <div className="flex items-center gap-2">
+                    <img src={imagePreviewUrl(item.image)} alt={`Slide ${i + 1}`} className="h-12 w-16 shrink-0 rounded object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-ink">Slide {i + 1}</div>
+                      <div className="truncate text-[11px] text-muted">{item.image}</div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => moveSliderImage(i, -1)} disabled={i === 0} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move left">↑</button>
+                      <button type="button" onClick={() => moveSliderImage(i, 1)} disabled={i === heroImages.length - 1} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move right">↓</button>
+                      <button type="button" onClick={() => removeSliderImage(i)} className="rounded border border-red-200 px-1.5 py-0.5 text-xs text-red-600" title="Remove">×</button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => moveSliderImage(i, -1)} disabled={i === 0} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move left">↑</button>
-                    <button type="button" onClick={() => moveSliderImage(i, 1)} disabled={i === heroImages.length - 1} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move right">↓</button>
-                    <button type="button" onClick={() => removeSliderImage(i)} className="rounded border border-red-200 px-1.5 py-0.5 text-xs text-red-600" title="Remove">×</button>
-                  </div>
+                  <input
+                    type="text"
+                    className={`${inputCls} py-1.5 text-xs`}
+                    value={item.link}
+                    onChange={(e) => updateLinkInList('home.heroImages', heroImages, i, e.target.value)}
+                    onBlur={() => saveSlider()}
+                    placeholder="Custom link for Slide (optional, e.g. https://… or /opportunities)"
+                  />
                 </div>
               ))}
             </div>
           )}
           <div className="mt-3">
             <ImagePicker value={null} onChoose={(image) => addSliderImage(image.cdnUrl)} onClear={() => {}} />
+          </div>
+        </div>
+      </SettingsSection>
+      <SettingsSection title="Website Hero Section (Desktop & Mobile)" description="Upload separate hero banner images for Desktop (16:9 widescreen) and Mobile (portrait/square) views on adityamedia.in.">
+        <div className="py-4 first:pt-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-ink">Desktop Hero Images ({webDesktopHero.length} active)</p>
+              <p className="text-xs text-muted">Shown on desktop &amp; tablet screens (16:9 widescreen recommended). Leave empty to use default slides.</p>
+            </div>
+            <button type="button" className={btnPrimary} onClick={() => saveImageList('website.heroDesktopImages', webDesktopHero)}>Save desktop</button>
+          </div>
+          {msg['website.heroDesktopImages'] && <div className="mt-2"><Notice kind={msg['website.heroDesktopImages'].k}>{msg['website.heroDesktopImages'].t}</Notice></div>}
+          {webDesktopHero.length > 0 && (
+            <div className="mt-3 grid grid-cols-1 gap-3">
+              {webDesktopHero.map((item, i) => (
+                <div key={`${item.image}-${i}`} className="space-y-2 rounded-lg border border-line bg-subtle p-2.5">
+                  <div className="flex items-center gap-2">
+                    <img src={imagePreviewUrl(item.image)} alt={`Desktop Slide ${i + 1}`} className="h-12 w-20 shrink-0 rounded object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-ink">Desktop #{i + 1}</div>
+                      <div className="truncate text-[11px] text-muted">{item.image}</div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => moveInList('website.heroDesktopImages', webDesktopHero, i, -1)} disabled={i === 0} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move left">↑</button>
+                      <button type="button" onClick={() => moveInList('website.heroDesktopImages', webDesktopHero, i, 1)} disabled={i === webDesktopHero.length - 1} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move right">↓</button>
+                      <button type="button" onClick={() => removeFromList('website.heroDesktopImages', webDesktopHero, i)} className="rounded border border-red-200 px-1.5 py-0.5 text-xs text-red-600" title="Remove">×</button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    className={`${inputCls} py-1.5 text-xs`}
+                    value={item.link}
+                    onChange={(e) => updateLinkInList('website.heroDesktopImages', webDesktopHero, i, e.target.value)}
+                    onBlur={() => saveImageList('website.heroDesktopImages', webDesktopHero)}
+                    placeholder="Custom link for Desktop banner (optional, e.g. https://… or /services)"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-3">
+            <ImagePicker value={null} onChoose={(image) => addToList('website.heroDesktopImages', webDesktopHero, image.cdnUrl)} onClear={() => {}} />
+          </div>
+        </div>
+
+        <div className="py-4 last:pb-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-ink">Mobile View Hero Images ({webMobileHero.length} active)</p>
+              <p className="text-xs text-muted">Completely separate banners shown ONLY on mobile phones (&lt; 768px). Portrait (4:5) or square (1:1) images look best.</p>
+            </div>
+            <button type="button" className={btnPrimary} onClick={() => saveImageList('website.heroMobileImages', webMobileHero)}>Save mobile</button>
+          </div>
+          {msg['website.heroMobileImages'] && <div className="mt-2"><Notice kind={msg['website.heroMobileImages'].k}>{msg['website.heroMobileImages'].t}</Notice></div>}
+          {webMobileHero.length > 0 && (
+            <div className="mt-3 grid grid-cols-1 gap-3">
+              {webMobileHero.map((item, i) => (
+                <div key={`${item.image}-${i}`} className="space-y-2 rounded-lg border border-line bg-subtle p-2.5">
+                  <div className="flex items-center gap-2">
+                    <img src={imagePreviewUrl(item.image)} alt={`Mobile Slide ${i + 1}`} className="h-14 w-12 shrink-0 rounded object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-ink">Mobile #{i + 1}</div>
+                      <div className="truncate text-[11px] text-muted">{item.image}</div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => moveInList('website.heroMobileImages', webMobileHero, i, -1)} disabled={i === 0} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move left">↑</button>
+                      <button type="button" onClick={() => moveInList('website.heroMobileImages', webMobileHero, i, 1)} disabled={i === webMobileHero.length - 1} className="rounded border border-line px-1.5 py-0.5 text-xs disabled:opacity-40" title="Move right">↓</button>
+                      <button type="button" onClick={() => removeFromList('website.heroMobileImages', webMobileHero, i)} className="rounded border border-red-200 px-1.5 py-0.5 text-xs text-red-600" title="Remove">×</button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    className={`${inputCls} py-1.5 text-xs`}
+                    value={item.link}
+                    onChange={(e) => updateLinkInList('website.heroMobileImages', webMobileHero, i, e.target.value)}
+                    onBlur={() => saveImageList('website.heroMobileImages', webMobileHero)}
+                    placeholder="Custom link for Mobile banner (optional, e.g. https://… or /services)"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-3">
+            <ImagePicker value={null} onChoose={(image) => addToList('website.heroMobileImages', webMobileHero, image.cdnUrl)} onClear={() => {}} />
           </div>
         </div>
       </SettingsSection>

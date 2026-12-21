@@ -136,7 +136,9 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
     final isoDate = DateFormat('yyyy-MM-dd').format(readingDate);
     final locationText = calendar?.location?.trim().isNotEmpty == true
         ? calendar!.location!.trim()
-        : 'Bhubaneswar, Odisha';
+        : AppLanguage.text(context, 'Bhubaneswar, Odisha');
+    final isSavedRasi =
+        savedKey != null && RasiCatalog.find(savedKey) == entry;
 
     return Scaffold(
       backgroundColor: Theme.of(context).brightness == Brightness.dark
@@ -289,7 +291,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'YOUR SIGN',
+                                AppLanguage.text(context, 'YOUR SIGN'),
                                 style: t.labelSmall?.copyWith(
                                   color: const Color(0xFF38BDF8),
                                   fontWeight: FontWeight.w800,
@@ -370,7 +372,12 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                       ),
                     ] else ...[
                       Text(
-                        predictions.hasError ? 'Could not load the horoscope.' : 'Today’s forecast has not been published for this sign.',
+                        AppLanguage.text(
+                          context,
+                          predictions.hasError
+                              ? 'Could not load the horoscope.'
+                              : 'Today’s forecast has not been published for this sign.',
+                        ),
                         style: t.bodyMedium?.copyWith(color: Colors.white70),
                       ),
                       const SizedBox(height: 6),
@@ -379,7 +386,9 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                         style: TextButton.styleFrom(
                           foregroundColor: const Color(0xFF38BDF8),
                         ),
-                        child: const Text('Retry horoscope'),
+                        child: Text(
+                          AppLanguage.text(context, 'Retry horoscope'),
+                        ),
                       ),
                     ],
                     if (luckyDetails.isNotEmpty) ...[
@@ -400,7 +409,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                                   vertical: 6,
                                 ),
                                 child: Text(
-                                  '$label · $value',
+                                  '${AppLanguage.text(context, label)} · $value',
                                   style: t.labelMedium?.copyWith(
                                     color: Colors.white,
                                   ),
@@ -410,25 +419,73 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                         ],
                       ),
                     ],
-                    if (_selected != null &&
-                        RasiCatalog.find(savedKey ?? '') != entry) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _saving ? null : () => _save(entry),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white54),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.notifications_active_outlined,
-                          size: 17,
-                        ),
-                        label: Text(_saving ? 'Saving…' : 'Set as My Rasi'),
-                      ),
-                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: isSavedRasi
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      AppLanguage.text(
+                                        context,
+                                        'My Rasi · Daily Alerts On',
+                                      ),
+                                      style: t.labelLarge?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : FilledButton.icon(
+                              onPressed: _saving ? null : () => _save(entry),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF0A3285),
+                                disabledBackgroundColor: Colors.white70,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.notifications_active_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppLanguage.text(
+                                  context,
+                                  _saving ? 'Saving…' : 'Set as My Rasi',
+                                ),
+                                style: t.labelLarge?.copyWith(
+                                  color: const Color(0xFF0A3285),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                    ),
                   ],
                 ),
               ),
@@ -468,13 +525,18 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                       const LinearProgressIndicator()
                     else if (calendarDetails.isEmpty) ...[
                       Text(
-                        panchang.hasError
-                            ? 'Could not load Panchang.'
-                            : 'Panchang is unavailable today.',
+                        AppLanguage.text(
+                          context,
+                          panchang.hasError
+                              ? 'Could not load Panchang.'
+                              : 'Panchang is unavailable today.',
+                        ),
                       ),
                       TextButton(
                         onPressed: () => ref.invalidate(panchangTodayProvider),
-                        child: const Text('Retry Panchang'),
+                        child: Text(
+                          AppLanguage.text(context, 'Retry Panchang'),
+                        ),
                       ),
                     ] else ...[
                       if (calendar?.yoga?.trim().isNotEmpty == true)

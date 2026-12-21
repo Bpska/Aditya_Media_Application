@@ -24,7 +24,7 @@ export class EngagementService {
     return this.redis.getOrSet('home:settings', 60, async () => {
     const [rows, rawOpenAuditions] = await Promise.all([
       this.prisma.appSetting.findMany({
-        where: { key: { in: ['home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'auditions.open'] } },
+        where: { key: { in: ['home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'website.heroDesktopImages', 'website.heroMobileImages', 'auditions.open'] } },
         select: { key: true, value: true },
       }),
       this.prisma.castingOpportunity.count({

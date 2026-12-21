@@ -32,9 +32,6 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
   double _playbackSpeed = 1.0;
   bool _controlsVisible = true;
   bool _fullscreen = false;
-  String? _autoLandscapedId;
-  VideoPlayerController? _observedController;
-  VoidCallback? _observedListener;
   int _index = 0;
   bool _opening = false;
   String? _openError;
@@ -156,38 +153,6 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
 
   Future<void> _toggleFullscreen() => _setFullscreen(!_fullscreen);
 
-  void _attachOrientationListener(
-    String shortId,
-    VideoPlayerController? controller,
-  ) {
-    if (_observedController == controller && _autoLandscapedId == shortId) {
-      return;
-    }
-    if (_observedController != null && _observedListener != null) {
-      _observedController!.removeListener(_observedListener!);
-    }
-    _observedController = controller;
-    _observedListener = null;
-    if (controller == null) return;
-
-    void check() {
-      if (!mounted) return;
-      final v = controller.value;
-      if (!v.isInitialized) return;
-      if (_autoLandscapedId == shortId) return;
-      _autoLandscapedId = shortId;
-      if (v.aspectRatio > 1.05 && !_fullscreen) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _setFullscreen(true);
-        });
-      }
-    }
-
-    _observedListener = check;
-    controller.addListener(check);
-    check();
-  }
-
   Future<void> _interact(
     Future<void> Function(ShortsFeedController) action,
   ) async {
@@ -207,9 +172,6 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
 
   @override
   void dispose() {
-    if (_observedController != null && _observedListener != null) {
-      _observedController!.removeListener(_observedListener!);
-    }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _scroll.dispose();
@@ -246,9 +208,6 @@ class _ShortsScreenState extends ConsumerState<ShortsScreen> {
             autoPlay: !_paused,
             muted: _muted,
           );
-    if (short != null) {
-      _attachOrientationListener(short.id, controller);
-    }
 
     final theme = Theme.of(context);
     final t = theme.textTheme;

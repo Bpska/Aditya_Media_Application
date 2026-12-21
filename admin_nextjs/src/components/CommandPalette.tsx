@@ -31,7 +31,6 @@ const NAV_COMMANDS: NavCommand[] = [
   { id: 'users', label: 'Users', href: '/users', area: 'users', shortcut: 'G U', keywords: 'accounts members' },
   { id: 'subscriptions', label: 'Subscriptions', href: '/subscriptions', area: 'subscriptions', shortcut: 'G B', keywords: 'plans billing' },
   { id: 'finance', label: 'Finance & Ledger', href: '/finance', area: 'finance', shortcut: 'G Y', keywords: 'revenue payouts' },
-  { id: 'insurance', label: 'Insurance & KYC', href: '/insurance', area: 'insurance', shortcut: 'G I', keywords: 'bima policy kyc aadhaar' },
   { id: 'legal', label: 'Legal Pages', href: '/legal', area: 'legal', shortcut: 'G L', keywords: 'privacy terms' },
   { id: 'settings', label: 'Settings', href: '/settings', area: 'settings', shortcut: 'G ,', keywords: 'config audit' },
 ];
@@ -56,7 +55,6 @@ const CHORD_MAP: Record<string, { href: string; area: Area }> = {
   u: { href: '/users', area: 'users' },
   b: { href: '/subscriptions', area: 'subscriptions' },
   y: { href: '/finance', area: 'finance' },
-  i: { href: '/insurance', area: 'insurance' },
   l: { href: '/legal', area: 'legal' },
   f: { href: '/staff', area: 'staff' },
   ',': { href: '/settings', area: 'settings' },
@@ -318,7 +316,6 @@ export default function CommandPalette({
                 ['G then S', 'Go to Shorts'],
                 ['G then B', 'Go to Subscriptions'],
                 ['G then Y', 'Go to Finance'],
-                ['G then I', 'Go to Insurance'],
                 ['G then R', 'Go to Application Streaks'],
                 ['G then U', 'Go to Users'],
                 ['G then F', 'Go to Staff Management'],

@@ -7,8 +7,8 @@ const CONTENT: Area[] = ['overview', 'images', 'articles', 'quizzes', 'astrology
 const MAP: Record<Role, Area[]> = {
   user: [],
   editor: CONTENT,
-  admin: [...CONTENT, 'users', 'streaks', 'insurance', 'subscriptions', 'finance', 'legal', 'moderation', 'rewards', 'notifications'],
-  superadmin: [...CONTENT, 'users', 'streaks', 'staff', 'insurance', 'subscriptions', 'finance', 'legal', 'moderation', 'rewards', 'notifications', 'settings'],
+  admin: [...CONTENT, 'users', 'streaks', 'subscriptions', 'finance', 'legal', 'moderation', 'rewards', 'notifications'],
+  superadmin: [...CONTENT, 'users', 'streaks', 'staff', 'subscriptions', 'finance', 'legal', 'moderation', 'rewards', 'notifications', 'settings'],
 };
 const ALL = MAP.superadmin;
 

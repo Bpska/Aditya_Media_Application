@@ -11,7 +11,7 @@ import {
   PromoteDto, RewardDto, SaveAstrologyDto, TroupeDto, VillageDto,
 } from './dto/content.dto';
 
-const ALLOWED_SETTINGS = ['points.checkin', 'points.referrer', 'points.newUser', 'streak.enabled', 'app.minVersion', 'app.maintenance', 'app.announcement', 'home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'support.whatsapp', 'support.email', 'auditions.open'];
+const ALLOWED_SETTINGS = ['points.checkin', 'points.referrer', 'points.newUser', 'streak.enabled', 'app.minVersion', 'app.maintenance', 'app.announcement', 'home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'website.heroDesktopImages', 'website.heroMobileImages', 'support.whatsapp', 'support.email', 'auditions.open'];
 
 @Injectable()
 export class AdminContentService implements OnModuleInit, OnModuleDestroy {
@@ -339,14 +339,34 @@ export class AdminContentService implements OnModuleInit, OnModuleDestroy {
     if (key === 'auditions.open' && typeof value !== 'boolean') {
       throw new BadRequestException('Auditions open setting must be true or false');
     }
-    if (key === 'home.heroImages') {
-      if (!Array.isArray(value) || value.length > 10 || value.some((item) => typeof item !== 'string')) {
-        throw new BadRequestException('Hero slider accepts up to 10 image URLs');
+    if (key === 'home.heroImages' || key === 'website.heroDesktopImages' || key === 'website.heroMobileImages') {
+      if (!Array.isArray(value) || value.length > 10) {
+        throw new BadRequestException('Hero slider accepts up to 10 banners');
       }
-      const cleaned = value.map((item) => item.trim()).filter(Boolean);
-      for (const src of cleaned) {
-        if (src.length > 2048 || !(await this.isValidImageSource(src))) {
+      const cleaned: (string | { image: string; link: string })[] = [];
+      for (const item of value) {
+        let image = '';
+        let link = '';
+        if (typeof item === 'string') {
+          image = item.trim();
+        } else if (item && typeof item === 'object' && typeof (item as { image?: unknown }).image === 'string') {
+          image = ((item as { image: string }).image).trim();
+          const rawLink = (item as { link?: unknown }).link;
+          if (typeof rawLink === 'string') link = rawLink.trim();
+        } else {
+          throw new BadRequestException('Each hero banner must be an image URL or { image, link }');
+        }
+        if (!image) continue;
+        if (image.length > 2048 || !(await this.isValidImageSource(image))) {
           throw new BadRequestException('Choose library images or public HTTPS image URLs');
+        }
+        if (link) {
+          if (link.length > 2048 || !/^(\/|https?:\/\/)/i.test(link)) {
+            throw new BadRequestException('Custom banner links must start with /, https://, or http://');
+          }
+          cleaned.push({ image, link });
+        } else {
+          cleaned.push(image);
         }
       }
       value = cleaned;

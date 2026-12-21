@@ -23,6 +23,7 @@ import '../../providers/auth_controller.dart';
 import '../../providers/feed_provider.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/design_widgets.dart';
 
@@ -83,13 +84,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               .clamp(115.0, 272.0);
     final heroImageUrl = Env.mediaUrl(settings['home.heroImageUrl'] as String?);
     final rawSlider = settings['home.heroImages'];
-    final heroImages = <String>[
+    final heroBanners = <({String image, String? link})>[
       if (rawSlider is List)
         for (final item in rawSlider)
-          if (item is String && Env.mediaUrl(item) != null) Env.mediaUrl(item)!,
+          if (item is String && Env.mediaUrl(item) != null)
+            (image: Env.mediaUrl(item)!, link: null)
+          else if (item is Map &&
+              item['image'] is String &&
+              Env.mediaUrl(item['image'] as String) != null)
+            (
+              image: Env.mediaUrl(item['image'] as String)!,
+              link: (item['link'] as String?)?.trim().isNotEmpty == true
+                  ? (item['link'] as String).trim()
+                  : null,
+            ),
     ];
-    if (heroImages.isEmpty && heroImageUrl != null) {
-      heroImages.add(heroImageUrl);
+    if (heroBanners.isEmpty && heroImageUrl != null) {
+      heroBanners.add((image: heroImageUrl, link: null));
     }
     final plans = ref.watch(insurancePlansProvider).value;
     final maxCover =
@@ -147,19 +158,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: () => context.push('/opportunities'),
-                  child: SizedBox(
-                    height: heroHeight + extraTextHeight * 3,
-                    width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        RepaintBoundary(
-                          child: _HeroImageSlider(images: heroImages),
+                child: SizedBox(
+                  height: heroHeight + extraTextHeight * 3,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RepaintBoundary(
+                        child: _HeroImageSlider(
+                          banners: heroBanners,
+                          onBannerTap: (link) async {
+                            if (link != null && link.isNotEmpty) {
+                              if (link.startsWith('http://') ||
+                                  link.startsWith('https://')) {
+                                await launchUrl(
+                                  Uri.parse(link),
+                                  mode: LaunchMode.externalApplication,
+                                );
+                                return;
+                              }
+                              if (link.startsWith('/') && context.mounted) {
+                                context.push(link);
+                                return;
+                              }
+                            }
+                            if (context.mounted) context.push('/opportunities');
+                          },
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -797,8 +824,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 class _HeroImageSlider extends StatefulWidget {
-  const _HeroImageSlider({required this.images});
-  final List<String> images;
+  const _HeroImageSlider({required this.banners, required this.onBannerTap});
+  final List<({String image, String? link})> banners;
+  final Future<void> Function(String? link) onBannerTap;
 
   @override
   State<_HeroImageSlider> createState() => _HeroImageSliderState();
@@ -818,7 +846,7 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
   @override
   void didUpdateWidget(covariant _HeroImageSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.images.length != widget.images.length) {
+    if (oldWidget.banners.length != widget.banners.length) {
       _index = 0;
       _syncTimer();
     }
@@ -826,9 +854,9 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
 
   void _syncTimer() {
     _timer?.cancel();
-    if (widget.images.length < 2) return;
+    if (widget.banners.length < 2) return;
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
-      if (!mounted || !_controller.hasClients || widget.images.isEmpty) return;
+      if (!mounted || !_controller.hasClients || widget.banners.isEmpty) return;
       if (MediaQuery.disableAnimationsOf(context) ||
           !TickerMode.valuesOf(context).enabled ||
           _controller.position.isScrollingNotifier.value ||
@@ -836,7 +864,7 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         return;
       }
-      final next = (_index + 1) % widget.images.length;
+      final next = (_index + 1) % widget.banners.length;
       _controller.animateToPage(
         next,
         duration: const Duration(milliseconds: 450),
@@ -854,16 +882,23 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.images.isEmpty) {
-      return const DesignImage('home_modern_bento', 1, radius: 0);
+    if (widget.banners.isEmpty) {
+      return GestureDetector(
+        onTap: () => widget.onBannerTap(null),
+        child: const DesignImage('home_modern_bento', 1, radius: 0),
+      );
     }
-    if (widget.images.length == 1) {
-      return CachedNetworkImage(
-        imageUrl: widget.images.first,
-        fit: BoxFit.cover,
-        memCacheWidth: 1080,
-        errorWidget: (_, _, _) =>
-            const DesignImage('home_modern_bento', 1, radius: 0),
+    if (widget.banners.length == 1) {
+      final b = widget.banners.first;
+      return GestureDetector(
+        onTap: () => widget.onBannerTap(b.link),
+        child: CachedNetworkImage(
+          imageUrl: b.image,
+          fit: BoxFit.cover,
+          memCacheWidth: 1080,
+          errorWidget: (_, _, _) =>
+              const DesignImage('home_modern_bento', 1, radius: 0),
+        ),
       );
     }
     return Stack(
@@ -871,15 +906,21 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
       children: [
         PageView.builder(
           controller: _controller,
-          itemCount: widget.images.length,
+          itemCount: widget.banners.length,
           onPageChanged: (i) => setState(() => _index = i),
-          itemBuilder: (_, i) => CachedNetworkImage(
-            imageUrl: widget.images[i],
-            fit: BoxFit.cover,
-            memCacheWidth: 1080,
-            errorWidget: (_, _, _) =>
-                const DesignImage('home_modern_bento', 1, radius: 0),
-          ),
+          itemBuilder: (_, i) {
+            final b = widget.banners[i];
+            return GestureDetector(
+              onTap: () => widget.onBannerTap(b.link),
+              child: CachedNetworkImage(
+                imageUrl: b.image,
+                fit: BoxFit.cover,
+                memCacheWidth: 1080,
+                errorWidget: (_, _, _) =>
+                    const DesignImage('home_modern_bento', 1, radius: 0),
+              ),
+            );
+          },
         ),
         Positioned(
           left: 0,
@@ -895,7 +936,7 @@ class _HeroImageSliderState extends State<_HeroImageSlider> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (int i = 0; i < widget.images.length; i++)
+                  for (int i = 0; i < widget.banners.length; i++)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       margin: const EdgeInsets.symmetric(horizontal: 2.5),

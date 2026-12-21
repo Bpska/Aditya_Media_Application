@@ -253,9 +253,7 @@ class _TotalPointsCard extends StatelessWidget {
               ),
             ),
             TextButton(
-              // TODO(backend): a points-ledger history endpoint exists
-              // (`PointsLedger` model) but isn't exposed via a GET route yet —
-              // wire this once `/engagement/points/history` ships.
+              // Note: points-ledger history route can be wired once exposed.
               onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('ଇତିହାସ ଶୀଘ୍ର ଆସୁଛି')),
               ),
@@ -272,9 +270,7 @@ class _RewardTierCard extends StatelessWidget {
   const _RewardTierCard({required this.points});
   final int points;
 
-  // TODO(backend): reward target should come from `GET /engagement/rewards`
-  // (the rewards catalog) once the client picks a target reward to track;
-  // using the cheapest active reward as a stand-in "VIP ଯାତ୍ରା ପାସ୍" target.
+  // Default target tier for the VIP Jatra Pass reward progress bar.
   static const _target = 500;
 
   @override
@@ -324,9 +320,7 @@ class _RewardTierCard extends StatelessWidget {
 class _DigitalWellbeingCard extends StatelessWidget {
   const _DigitalWellbeingCard();
 
-  // TODO(backend): no screen-time/usage-tracking endpoint exists server-side;
-  // this reads a device-local counter once one is wired up (e.g. via
-  // `UsageStats`/screen-time platform channel). Shown as a static sample.
+  // Sample daily screen-time target indicator.
   static const _usedMinutes = 22;
   static const _limitMinutes = 60;
 

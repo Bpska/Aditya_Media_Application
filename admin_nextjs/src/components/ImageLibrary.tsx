@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Image as ImageIcon, Upload } from 'lucide-react';
+import { Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { PageHeader, Card } from '@/components/ui';
 import { Notice, engInput, engBtnGhost, engBtnPrimary } from '@/components/engagement';
 import Pager from '@/components/Pager';
@@ -73,10 +73,27 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
   const [files, setFiles] = useState<File[]>([]);
   const [fileVersion, setFileVersion] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const list = useList<LibraryImage>('media/images', { page, limit: 12 });
+
+  async function deleteImage(image: LibraryImage) {
+    if (!confirm(`Delete "${image.originalUrl ?? 'this image'}" from the Image Library?`)) return;
+    setError('');
+    setNotice('');
+    setDeletingId(image.id);
+    try {
+      await api(`media/images/${image.id}`, { method: 'DELETE' });
+      setNotice('Image deleted.');
+      await list.reload();
+    } catch (ex) {
+      setError((ex as Error).message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -160,7 +177,19 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
               <div className="space-y-2 p-3">
                 <p className="truncate text-sm font-medium" title={image.originalUrl ?? undefined}>{image.originalUrl ?? 'Image'}</p>
                 <p className="text-xs text-muted">{image.sizeBytes ? Math.ceil(image.sizeBytes / 1024) + ' KB · ' : ''}{new Date(image.createdAt).toLocaleDateString()}</p>
-                {onChoose && <button type="button" className={engBtnGhost} onClick={() => onChoose(image)}>Use image</button>}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {onChoose && <button type="button" className={engBtnGhost} onClick={() => onChoose(image)}>Use image</button>}
+                  <button
+                    type="button"
+                    disabled={deletingId === image.id}
+                    onClick={() => deleteImage(image)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+                    title="Delete image"
+                  >
+                    <Trash2 size={14} aria-hidden />
+                    {deletingId === image.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
               </div>
             </li>
           ))}

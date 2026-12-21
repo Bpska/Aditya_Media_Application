@@ -57,7 +57,6 @@ const GROUPS: NavGroup[] = [
       { area: 'users', href: '/users', label: 'Users', icon: Users },
       { area: 'subscriptions', href: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
       { area: 'finance', href: '/finance', label: 'Finance', icon: Wallet },
-      { area: 'insurance', href: '/insurance', label: 'Insurance', icon: Shield },
       { area: 'legal', href: '/legal', label: 'Legal Pages', icon: Scale },
       { area: 'settings', href: '/settings', label: 'Settings', icon: Settings },
     ],

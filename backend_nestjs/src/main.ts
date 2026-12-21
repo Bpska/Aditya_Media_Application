@@ -43,7 +43,7 @@ async function bootstrap() {
   const isProd = (process.env.NODE_ENV ?? 'development') === 'production';
   const prefix = process.env.API_PREFIX ?? 'api/v1';
   app.setGlobalPrefix(prefix);
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use((req: { id?: string; headers: Record<string, string | undefined> }, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
     req.id = req.headers['x-request-id'] ?? randomUUID();
     res.setHeader('X-Request-Id', req.id);

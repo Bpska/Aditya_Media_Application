@@ -6,11 +6,8 @@ import '../core/config/rasi_catalog.dart';
 import '../data/models/rasi_model.dart';
 
 /// Splits a free-text prediction into up to [count] sentence-ish chunks for the
-/// career/finance/love/relationship rows. The backend (`AstrologyRasi`) only
-/// stores one `prediction` string per rasi — it has no per-category fields —
-/// so this is a best-effort split rather than four independent predictions.
-/// TODO(backend): add dedicated career/finance/love/relationship fields to
-/// `AstrologyRasi` so each row can show its own text instead of a shared split.
+/// career/finance/love/relationship rows when only a single prediction string
+/// is returned per rasi.
 List<String> splitPredictionIntoRows(String prediction, int count) {
   final parts = prediction
       .split(RegExp(r'(?<=[.!?।])\s+'))
