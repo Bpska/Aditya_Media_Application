@@ -79,7 +79,7 @@ export default function ServicesPage() {
           <T k="All Platform Services" />
         </h1>
         <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-          Every feature of the Aditya Media Android application in one place — from artist auditions and Kalyan Bima protection to daily quizzes, Rasi Phal, and community rewards.
+          <T k="Every feature of the Aditya Media Android application in one place — from artist auditions and Kalyan Bima protection to daily quizzes, Rasi Phal, and community rewards." />
         </p>
       </div>
 
@@ -93,9 +93,9 @@ export default function ServicesPage() {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E8F6FF] text-[#002970]">
                 <Icon className="h-5 w-5" />
               </div>
-              <h2 className="mt-4 text-base font-bold text-[#002970]">{title}</h2>
-              <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
-                {desc}
+              <h2 className="mt-4 text-base font-bold text-[#002970]"><T k={title} /></h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                <T k={desc} />
               </p>
             </div>
             <Link

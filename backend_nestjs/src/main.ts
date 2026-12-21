@@ -65,7 +65,7 @@ async function bootstrap() {
     corsOrigins.push('http://localhost:3100');
   }
   app.enableCors({ origin: corsOrigins, credentials: true });
-  app.use(json({ limit: '1mb' }));
+  app.use(json({ limit: '30mb' }));
   app.set('trust proxy', 1); // behind Nginx/Caddy/load balancer: trust X-Forwarded-* for correct req.ip
 
   app.useGlobalPipes(

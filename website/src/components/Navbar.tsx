@@ -5,7 +5,13 @@ import { useEffect, useState } from 'react';
 import { Menu, Smartphone, X } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useSiteLang } from './LanguageProvider';
-import type { SiteLang } from '@/lib/i18n';
+import { SITE_LOCALE, type SiteLang } from '@/lib/i18n';
+
+const LANGUAGES: [SiteLang, string][] = [
+  ['od', 'ଓଡ଼ିଆ'],
+  ['en', 'English'],
+  ['hi', 'हिन्दी'],
+];
 
 const LINKS = [
   { href: '/', label: 'Home' },
@@ -24,14 +30,15 @@ export default function Navbar() {
 
   useEffect(() => {
     setTodayLabel(
-      new Date().toLocaleDateString('en-IN', {
+      new Date().toLocaleDateString(SITE_LOCALE[lang], {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
+        timeZone: 'Asia/Kolkata',
       }),
     );
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     setOpen(false);
@@ -41,27 +48,22 @@ export default function Navbar() {
     <header className="sticky top-0 z-40">
       {/* Top Paytm Light Sky Utility Bar */}
       <div className="border-b border-[#D2EBFF] bg-[#E8F6FF] text-[11px] text-[#002970]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-y-1 px-4 py-1.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="hidden font-bold text-[#002970] sm:inline">{t('Bhubaneswar, Odisha')}</span>
-            <span className="hidden text-[#002970]/40 sm:inline">•</span>
-            <span className="hidden text-slate-600 sm:inline">{todayLabel}</span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-y-1 px-4 sm:justify-between sm:px-6 sm:py-1.5">
+          <div className="hidden items-center gap-3 sm:flex">
+            <span className="font-bold text-[#002970]">{t('Bhubaneswar, Odisha')}</span>
+            <span className="text-[#002970]/40">•</span>
+            <span className="text-slate-600">{todayLabel}</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-              {(
-                [
-                  ['od', 'ଓଡ଼ିଆ'],
-                  ['en', 'English'],
-                  ['hi', 'हिन्दी'],
-                ] as [SiteLang, string][]
-              ).map(([code, label], idx) => (
+              {LANGUAGES.map(([code, label], idx) => (
                 <span key={code} className="inline-flex items-center gap-1.5">
                   {idx > 0 && <span>·</span>}
                   <button
                     type="button"
                     onClick={() => setLang(code)}
-                    className={`transition-colors hover:text-[#00BAF2] ${
+                    aria-pressed={lang === code}
+                    className={`min-h-9 px-2 transition-colors hover:text-[#00BAF2] sm:min-h-0 sm:px-0 ${
                       lang === code ? 'font-bold text-[#002970] underline underline-offset-4' : ''
                     }`}
                   >
@@ -85,13 +87,14 @@ export default function Navbar() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <BrandLogo />
 
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label={t("Main navigation")}>
             {LINKS.map(({ href, label }) => {
               const active = href === '/' ? path === '/' : path.startsWith(href);
               return (
                 <Link
                   key={href}
                   href={href}
+                  aria-current={active ? 'page' : undefined}
                   className={`relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
                     active
                       ? 'bg-[#00BAF2] text-white shadow-xs'
@@ -114,8 +117,10 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="grid h-9 w-9 place-items-center rounded-full border border-[#D2EBFF] bg-white text-[#002970] lg:hidden"
-              aria-label="Toggle menu"
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-[#D2EBFF] bg-white text-[#002970] lg:hidden"
+              aria-label={t("Toggle menu")}
+              aria-expanded={open}
+              aria-controls="mobile-navigation"
             >
               {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -124,8 +129,9 @@ export default function Navbar() {
 
         {open && (
           <nav
-            className="max-h-[calc(100vh-110px)] overflow-y-auto border-t border-[#D2EBFF] bg-white px-4 py-3 lg:hidden"
-            aria-label="Mobile navigation"
+            id="mobile-navigation"
+            className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-[#D2EBFF] bg-white px-4 py-3 lg:hidden"
+            aria-label={t("Mobile navigation")}
           >
             <div className="grid gap-1">
               {LINKS.map(({ href, label }) => {
@@ -134,6 +140,7 @@ export default function Navbar() {
                   <Link
                     key={href}
                     href={href}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setOpen(false)}
                     className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
                       active ? 'bg-[#002E9E] text-white' : 'text-[#002970] hover:bg-[#E8F6FF]'
@@ -144,24 +151,19 @@ export default function Navbar() {
                 );
               })}
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-[#E8F6FF] pt-3 text-xs font-semibold text-[#002970]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8F6FF] pt-3 text-xs font-semibold text-[#002970]">
               <span>{t('Language:')}</span>
               <div className="flex items-center gap-2">
-                {(
-                  [
-                    ['od', 'ଓଡ଼ିଆ'],
-                    ['en', 'English'],
-                    ['hi', 'हिन्दी'],
-                  ] as [SiteLang, string][]
-                ).map(([code, label]) => (
+                {LANGUAGES.map(([code, label]) => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={lang === code}
                     onClick={() => {
                       setLang(code);
                       setOpen(false);
                     }}
-                    className={`rounded-full px-2.5 py-1 transition-colors ${
+                    className={`min-h-10 rounded-full px-2.5 py-1 transition-colors ${
                       lang === code
                         ? 'bg-[#00BAF2] text-white'
                         : 'bg-[#E8F6FF] text-[#002970] hover:bg-[#00BAF2] hover:text-white'

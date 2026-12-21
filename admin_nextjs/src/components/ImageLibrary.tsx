@@ -22,7 +22,7 @@ export function imagePreviewUrl(url: string) {
 }
 
 async function compressImage(file: File): Promise<{ blob: Blob; filename: string; compressed: boolean }> {
-  if (file.size <= 550 * 1024) {
+  if (file.size <= 1200 * 1024) {
     return { blob: file, filename: file.name, compressed: false };
   }
   const url = URL.createObjectURL(file);
@@ -33,7 +33,7 @@ async function compressImage(file: File): Promise<{ blob: Blob; filename: string
       el.onerror = () => reject(new Error('Could not decode image for compression'));
       el.src = url;
     });
-    const maxDim = 1600;
+    const maxDim = 1920;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -47,9 +47,9 @@ async function compressImage(file: File): Promise<{ blob: Blob; filename: string
     const outType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
     const ext = outType === 'image/webp' ? '.webp' : '.jpg';
     const baseName = file.name.replace(/\.[^.]+$/, '');
-    for (const quality of [0.85, 0.72, 0.58, 0.44]) {
+    for (const quality of [0.88, 0.78, 0.65, 0.50]) {
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, outType, quality));
-      if (blob && (blob.size <= 580 * 1024 || quality === 0.44)) {
+      if (blob && (blob.size <= 1500 * 1024 || quality === 0.50)) {
         return { blob, filename: `${baseName}${ext}`, compressed: true };
       }
     }
@@ -70,48 +70,56 @@ function asBase64(file: Blob): Promise<string> {
 
 export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) => void }) {
   const [page, setPage] = useState(1);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fileVersion, setFileVersion] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const list = useList<LibraryImage>('media/images', { page, limit: 12 });
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file) return;
+    if (!files.length) return;
     setError('');
     setNotice('');
-    if (file.size > 25 * 1024 * 1024) {
-      setError('Choose a PNG, JPEG, or WebP file up to 25 MB.');
-      return;
+    for (const f of files) {
+      if (f.size > 25 * 1024 * 1024) {
+        setError(`"${f.name}" exceeds 25 MB. Choose PNG, JPEG, or WebP files up to 25 MB.`);
+        return;
+      }
     }
     setBusy(true);
     try {
-      const originalKb = Math.round(file.size / 1024);
-      const { blob, filename, compressed } = await compressImage(file);
-      if (blob.size > 650 * 1024) {
-        setError('Image is still over 650 KB after compression. Try a smaller image.');
-        return;
+      let lastItem: LibraryImage | null = null;
+      let uploadedCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const current = files[i];
+        setProgress(files.length > 1 ? `Uploading ${i + 1}/${files.length}…` : 'Uploading…');
+        const { blob, filename } = await compressImage(current);
+        if (blob.size > 20 * 1024 * 1024) {
+          throw new Error(`"${current.name}" is still over 20 MB after compression.`);
+        }
+        lastItem = await api<LibraryImage>('media/images', {
+          method: 'POST',
+          body: JSON.stringify({ filename: filename.slice(0, 140), data: await asBase64(blob) }),
+        });
+        uploadedCount++;
       }
-      const item = await api<LibraryImage>('media/images', {
-        method: 'POST',
-        body: JSON.stringify({ filename: filename.slice(0, 140), data: await asBase64(blob) }),
-      });
-      setFile(null);
+      setFiles([]);
       setFileVersion((version) => version + 1);
-      const finalKb = Math.round(blob.size / 1024);
       setNotice(
-        compressed
-          ? `Image auto-compressed (${originalKb} KB → ${finalKb} KB) and uploaded.`
-          : 'Image uploaded.',
+        uploadedCount === 1
+          ? 'Image uploaded.'
+          : `${uploadedCount} images uploaded successfully.`,
       );
-      if (onChoose) onChoose(item);
+      if (onChoose && lastItem) onChoose(lastItem);
       else if (page === 1) await list.reload();
       else setPage(1);
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
+      setProgress('');
       setBusy(false);
     }
   }
@@ -120,13 +128,22 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
     <div className="space-y-4">
       <form onSubmit={upload} className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-subtle p-4">
         <label className="min-w-0 flex-1 text-sm font-medium">
-          Upload an image
-          <input key={fileVersion} type="file" name="image" accept="image/jpeg,image/png,image/webp" className={`mt-1 ${engInput}`}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-          <span className="mt-1 block text-xs text-muted">PNG, JPEG, or WebP · Auto-compresses large images before upload</span>
+          Upload image(s)
+          <input
+            key={fileVersion}
+            type="file"
+            name="image"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            className={`mt-1 ${engInput}`}
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+          />
+          <span className="mt-1 block text-xs text-muted">
+            PNG, JPEG, or WebP · Select one or multiple images · Auto-compresses before upload
+          </span>
         </label>
-        <button type="submit" className={engBtnPrimary} disabled={!file || busy}>
-          <Upload size={16} aria-hidden /> {busy ? 'Uploading…' : 'Upload image'}
+        <button type="submit" className={engBtnPrimary} disabled={!files.length || busy}>
+          <Upload size={16} aria-hidden /> {busy ? (progress || 'Uploading…') : files.length > 1 ? `Upload ${files.length} images` : 'Upload image'}
         </button>
       </form>
       {error && <Notice kind="error">{error}</Notice>}

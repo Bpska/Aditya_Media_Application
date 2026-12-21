@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, FileText, MessageSquareWarning, Gift, Bell, Settings, LogOut,
-  BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock, HeartPulse,
+  BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock, HeartPulse, Trash2,
   Calendar, Tv, Flame, ShieldCheck, Shield, Sparkle, Scale, Image as ImageIcon,
   CreditCard, Wallet, ChevronDown,
 } from 'lucide-react';
@@ -20,6 +20,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { area: 'opportunities', href: '/opportunities', label: 'Auditions', icon: Clapperboard },
       { area: 'articles', href: '/articles', label: 'Community & Blogs', icon: FileText },
+      { area: 'articles', href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
       { area: 'moderation', href: '/moderation', label: 'Moderation', icon: MessageSquareWarning },
     ],
   },
@@ -31,7 +32,6 @@ const GROUPS: NavGroup[] = [
       { area: 'greetings', href: '/greetings', label: 'Greetings', icon: Sparkle },
       { area: 'astrology', href: '/astrology', label: 'Rasi & Panchang', icon: Sun },
       { area: 'settings', href: '/health', label: 'Ama Sarira (Health)', icon: HeartPulse },
-      { area: 'polls', href: '/polls', label: 'Polls', icon: BarChart3 },
       { area: 'quizzes', href: '/quizzes', label: 'Quizzes', icon: HelpCircle },
       { area: 'rewards', href: '/rewards', label: 'Rewards', icon: Gift },
     ],
@@ -41,7 +41,6 @@ const GROUPS: NavGroup[] = [
     items: [
       { area: 'images', href: '/images', label: 'Image Library', icon: ImageIcon },
       { area: 'shorts', href: '/shorts', label: 'Community Videos', icon: Clapperboard },
-      { area: 'troupes', href: '/troupes', label: 'Troupes', icon: Tv },
       { area: 'notifications', href: '/notifications', label: 'Notifications', icon: Bell },
     ],
   },
@@ -139,7 +138,7 @@ export default function Sidebar({ role }: { role: string }) {
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
-            src="/brand-logo.jpeg"
+            src="/brand-logo.png"
             alt="Aditya Media"
             className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm transition-transform duration-200 hover:scale-105"
           />

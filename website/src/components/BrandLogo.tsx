@@ -1,3 +1,4 @@
+import T from '@/components/T';
 import Link from 'next/link';
 
 export default function BrandLogo({
@@ -16,10 +17,10 @@ export default function BrandLogo({
         : 'text-lg font-bold';
 
   return (
-    <Link href="/" className="group inline-flex items-center gap-3">
+    <Link href="/" className="group inline-flex min-w-0 items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/aditya-logo.svg"
+        src="/brand-logo.jpeg"
         alt="Aditya Media"
         width={iconSize}
         height={iconSize}
@@ -28,11 +29,11 @@ export default function BrandLogo({
       />
       <div className="leading-tight">
         <span className={`block font-display tracking-tight ${titleCls}`}>
-          <span className={light ? 'text-white' : 'text-brown'}>Aditya </span>
-          <span className="text-amber">Media</span>
+          <span className={light ? 'text-white' : 'text-brown'}><T k="Aditya" /></span>{' '}
+          <span className="text-amber"><T k="Media" /></span>
         </span>
         <span className={`block text-[11px] font-medium ${light ? 'text-sky-200' : 'text-muted'}`}>
-          ଓଡ଼ିଶା · ଜାତ୍ରା · ଖବର
+          <T k="Odisha · Jatra · News" />
         </span>
       </div>
     </Link>

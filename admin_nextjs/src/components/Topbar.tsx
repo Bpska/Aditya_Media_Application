@@ -58,7 +58,7 @@ export default function Topbar({ role }: { role: string }) {
     e.preventDefault();
     const term = q.trim();
     const seg = path.split('/').filter(Boolean)[0] ?? 'articles';
-    const searchable = ['articles', 'villages', 'users', 'troupes', 'streaks'].includes(seg) ? seg : 'articles';
+    const searchable = ['articles', 'villages', 'users', 'streaks'].includes(seg) ? seg : 'articles';
     const target = term ? `/${searchable}?search=${encodeURIComponent(term)}` : `/${searchable}`;
     router.push(target);
     dispatchSearch(term);

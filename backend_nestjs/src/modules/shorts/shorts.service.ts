@@ -66,6 +66,13 @@ export class ShortsService {
   async create(dto: CreateShortDto) {
     const asset = await this.prisma.mediaAsset.findFirst({ where: { id: dto.videoMediaId, type: 'video', status: 'ready' } });
     if (!asset || (!asset.hlsUrl && !asset.cdnUrl)) throw new BadRequestException('The video must finish processing before publication. You can also use a hosted playback link.');
-    return this.prisma.jatraShort.create({ data: { ...dto, publishedAt: new Date() } });
+    const { posterUrl, ...shortData } = dto;
+    if (posterUrl?.trim()) {
+      await this.prisma.mediaAsset.update({
+        where: { id: asset.id },
+        data: { posterUrl: posterUrl.trim() },
+      });
+    }
+    return this.prisma.jatraShort.create({ data: { ...shortData, publishedAt: new Date() } });
   }
 }

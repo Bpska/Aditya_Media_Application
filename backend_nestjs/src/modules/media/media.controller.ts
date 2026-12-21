@@ -51,7 +51,9 @@ export class MediaController {
       dest: 'uploads/tmp',
       limits: { fileSize: 1024 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
-        if (!/^video\//i.test(file.mimetype)) {
+        const isVideoMime = /^video\//i.test(file.mimetype);
+        const isVideoExt = /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(file.originalname || '');
+        if (!isVideoMime && !isVideoExt) {
           return cb(new BadRequestException('Only video files are allowed'), false);
         }
         cb(null, true);

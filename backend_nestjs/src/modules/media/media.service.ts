@@ -34,8 +34,8 @@ export class MediaService {
 
   uploadImage(userId: string, filename: string, data: string) {
     const bytes = Buffer.from(data, 'base64');
-    if (bytes.length < 16 || bytes.length > 650 * 1024) {
-      throw new BadRequestException('Choose an image up to 650 KB');
+    if (bytes.length < 16 || bytes.length > 20 * 1024 * 1024) {
+      throw new BadRequestException('Choose an image up to 20 MB');
     }
     const contentType =
       bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'image/png'
@@ -82,36 +82,67 @@ export class MediaService {
       throw new BadRequestException('Video exceeds 1 GB limit');
     }
 
-    const scaleMap: Record<string, string> = {
-      '720p': "scale='min(1280,iw)':-2",
-      '1080p': "scale='min(1920,iw)':-2",
-      '2k': "scale='min(2560,iw)':-2",
-      '4k': "scale='min(3840,iw)':-2",
+    const scaleMap: Record<string, { filter: string; maxWidth: number }> = {
+      '720p': { filter: "scale='min(1280,iw)':-2", maxWidth: 1280 },
+      '1080p': { filter: "scale='min(1920,iw)':-2", maxWidth: 1920 },
+      '2k': { filter: "scale='min(2560,iw)':-2", maxWidth: 2560 },
+      '4k': { filter: "scale='min(3840,iw)':-2", maxWidth: 3840 },
     };
-    const scaleFilter = scaleMap[(quality ?? '').toLowerCase()] ?? "scale='min(1920,iw)':-2";
+    const target = scaleMap[(quality ?? '').toLowerCase()] ?? scaleMap['1080p'];
 
     await fs.mkdir(VIDEOS_DIR, { recursive: true });
     const id = randomUUID();
     const outPath = join(VIDEOS_DIR, `${id}.mp4`);
     let compressed = false;
+    let durationSec: number | null = null;
 
     try {
-      await execFileAsync(
-        'ffmpeg',
-        [
-          '-y',
-          '-i', file.path,
-          '-vcodec', 'libx264',
-          '-crf', '28',
-          '-preset', 'veryfast',
-          '-vf', scaleFilter,
-          '-acodec', 'aac',
-          '-b:a', '96k',
-          '-movflags', '+faststart',
-          outPath,
-        ],
-        { timeout: 180_000 },
-      );
+      let canFastCopy = false;
+      try {
+        const { stdout } = await execFileAsync(
+          'ffprobe',
+          [
+            '-v', 'error',
+            '-show_entries', 'stream=codec_type,codec_name,width:format=duration',
+            '-of', 'json',
+            file.path,
+          ],
+          { timeout: 10_000 },
+        );
+        const info = JSON.parse(stdout || '{}') as {
+          streams?: { codec_type?: string; codec_name?: string; width?: number }[];
+          format?: { duration?: string };
+        };
+        const v = info.streams?.find((s) => s.codec_type === 'video');
+        const a = info.streams?.find((s) => s.codec_type === 'audio');
+        const dur = Number(info.format?.duration);
+        if (Number.isFinite(dur) && dur > 0) durationSec = Math.round(dur);
+        canFastCopy =
+          v?.codec_name === 'h264' &&
+          (v.width ?? 0) <= target.maxWidth &&
+          (!a || a.codec_name === 'aac') &&
+          file.size <= 25 * 1024 * 1024;
+      } catch {
+        // Proceed to standard transcode if ffprobe fails.
+      }
+
+      const args = canFastCopy
+        ? ['-y', '-i', file.path, '-c', 'copy', '-movflags', '+faststart', outPath]
+        : [
+            '-y',
+            '-i', file.path,
+            '-vcodec', 'libx264',
+            '-crf', '28',
+            '-preset', 'ultrafast',
+            '-threads', '0',
+            '-vf', target.filter,
+            '-acodec', 'aac',
+            '-b:a', '96k',
+            '-movflags', '+faststart',
+            outPath,
+          ];
+
+      await execFileAsync('ffmpeg', args, { timeout: 180_000 });
       await fs.unlink(file.path).catch(() => undefined);
       compressed = true;
     } catch (err) {
@@ -133,6 +164,7 @@ export class MediaService {
         originalUrl: finalPath,
         cdnUrl: playbackUrl,
         hlsUrl: playbackUrl,
+        durationSec,
         sizeBytes: stat.size,
       },
     });

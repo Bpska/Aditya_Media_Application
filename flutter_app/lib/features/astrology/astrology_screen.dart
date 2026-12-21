@@ -12,7 +12,6 @@ import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/design_widgets.dart';
-import '../../widgets/liquid_glass.dart';
 import '../../widgets/share_text.dart';
 
 class AstrologyScreen extends ConsumerStatefulWidget {
@@ -97,7 +96,6 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final calendar = panchang.value;
-    final signName = lang == 'od' ? entry.odia : entry.key;
     final luckyDetails = <(String, String?)>[
       ('Lucky number', reading?.luckyNumber),
       ('Lucky color', reading?.luckyColor),
@@ -134,79 +132,258 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
             Env.appDownloadUrl,
           ].join('\n');
 
+    final shortDate = DateFormat('MMM d, yyyy').format(readingDate);
+    final isoDate = DateFormat('yyyy-MM-dd').format(readingDate);
+    final locationText = calendar?.location?.trim().isNotEmpty == true
+        ? calendar!.location!.trim()
+        : 'Bhubaneswar, Odisha';
+
     return Scaffold(
-      appBar: const DesignHeader('Daily Horoscope', back: false),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          try {
-            await Future.wait([
-              ref.refresh(rasiTodayProvider.future),
-              ref.refresh(panchangTodayProvider.future),
-            ]);
-          } catch (_) {
-            // Each section exposes its own retry.
-          }
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF173765),
-                    Color(0xFF40345E),
-                    Color(0xFF101D3A),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? null
+          : const Color(0xFFF2F7FB),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            try {
+              await Future.wait([
+                ref.refresh(rasiTodayProvider.future),
+                ref.refresh(panchangTodayProvider.future),
+              ]);
+            } catch (_) {
+              // Each section exposes its own retry.
+            }
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .05),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLanguage.text(context, 'Daily Horoscope'),
+                            style: t.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 19,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            '$shortDate • ${AppLanguage.text(context, 'Panchang')}',
+                            style: t.bodySmall?.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Builder(
+                    builder: (btnCtx) => Material(
+                      color: const Color(0xFF17A56E),
+                      borderRadius: BorderRadius.circular(28),
+                      elevation: 2,
+                      shadowColor: const Color(0xFF17A56E)
+                          .withValues(alpha: .35),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(28),
+                        onTap: message == null
+                            ? null
+                            : () => shareText(
+                                btnCtx,
+                                message,
+                                title: '${entry.english} Rasi Phal',
+                              ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 13,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.share_outlined,
+                                size: 18,
+                                color: Color(0xFF042F1E),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                AppLanguage.text(context, 'Share'),
+                                style: t.labelLarge?.copyWith(
+                                  color: const Color(0xFF042F1E),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF2B5AC2),
+                      Color(0xFF1447A6),
+                      Color(0xFF0A3285),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0A3285).withValues(alpha: .28),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
                   ],
                 ),
-              ),
-              child: LiquidGlass(
-                dark: true,
-                blur: false,
-                tintOpacity: .28,
-                borderRadius: BorderRadius.circular(28),
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF38BDF8),
+                              width: 2,
+                            ),
+                          ),
+                          child: _signImage(entry, 52),
+                        ),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                date,
-                                style: t.labelMedium?.copyWith(
-                                  color: Colors.white70,
+                                'YOUR SIGN',
+                                style: t.labelSmall?.copyWith(
+                                  color: const Color(0xFF38BDF8),
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.9,
+                                  fontSize: 11,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 2),
                               Text(
-                                signName,
-                                style: t.headlineMedium?.copyWith(
+                                lang == 'od'
+                                    ? '${entry.odia} (${entry.english})'
+                                    : '${entry.key} (${entry.english})',
+                                style: t.titleLarge?.copyWith(
                                   color: Colors.white,
-                                ),
-                              ),
-                              Text(
-                                entry.english,
-                                style: t.titleMedium?.copyWith(
-                                  color: AppColors.amber,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 19,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        _signImage(entry, 76),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF082259),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 15,
+                                color: Color(0xFF38BDF8),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                AppLanguage.text(context, 'Daily'),
+                                style: t.labelMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 18),
+                    Text(
+                      isoDate,
+                      style: t.labelMedium?.copyWith(
+                        color: const Color(0xFF60A5FA),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (reading != null) ...[
+                      SelectableText(
+                        reading.prediction,
+                        style: t.bodyMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: .95),
+                          height: 1.55,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ] else if (predictions.isLoading) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: LinearProgressIndicator(
+                          color: Color(0xFF38BDF8),
+                          backgroundColor: Colors.white24,
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        predictions.hasError ? 'Could not load the horoscope.' : 'Today’s forecast has not been published for this sign.',
+                        style: t.bodyMedium?.copyWith(color: Colors.white70),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: () => ref.invalidate(rasiTodayProvider),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF38BDF8),
+                        ),
+                        child: const Text('Retry horoscope'),
+                      ),
+                    ],
                     if (luckyDetails.isNotEmpty) ...[
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -214,13 +391,13 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                           for (final (label, value) in luckyDetails)
                             DecoratedBox(
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: .12),
+                                color: Colors.white.withValues(alpha: .14),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
-                                  vertical: 7,
+                                  vertical: 6,
                                 ),
                                 child: Text(
                                   '$label · $value',
@@ -233,165 +410,231 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
                         ],
                       ),
                     ],
+                    if (_selected != null &&
+                        RasiCatalog.find(savedKey ?? '') != entry) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _saving ? null : () => _save(entry),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.notifications_active_outlined,
+                          size: 17,
+                        ),
+                        label: Text(_saving ? 'Saving…' : 'Set as My Rasi'),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            SectionHeading(AppLanguage.text(context, 'All 12 Signs')),
-            const SizedBox(height: 8),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 0.95,
-              ),
-              itemCount: RasiCatalog.all.length,
-              itemBuilder: (context, i) {
-                final sign = RasiCatalog.all[i];
-                final selected = entry == sign;
-                return Semantics(
-                  selected: selected,
-                  button: true,
-                  child: DesignCard(
-                    color: selected
-                        ? scheme.primary.withValues(alpha: .14)
-                        : null,
-                    border: selected,
-                    onTap: () => setState(() => _selected = sign.key),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _signImage(sign, 42),
-                        const SizedBox(height: 6),
-                        Text(
-                          lang == 'od' ? sign.odia : sign.english,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (lang != 'od')
-                          Text(
-                            sign.odia,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.labelSmall?.copyWith(
-                              color: AppColors.muted,
-                              fontSize: 10,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            DesignCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Daily forecast', style: t.titleLarge),
-                  const SizedBox(height: 8),
-                  if (reading != null) ...[
-                    SelectableText(
-                      reading.prediction,
-                      style: t.bodyMedium?.copyWith(height: 1.6),
-                    ),
-                    if (reading.language != null && reading.language != lang)
-                      Text(
-                        'Reading language · ${reading.language!.toUpperCase()}',
-                        style: t.bodySmall,
-                      ),
-                    const SizedBox(height: 12),
-                    Builder(
-                      builder: (context) => FilledButton.icon(
-                        onPressed: () => shareText(
-                          context,
-                          message!,
-                          title: '${entry.english} Rasi Phal',
-                        ),
-                        icon: const Icon(Icons.ios_share_rounded),
-                        label: Text(AppLanguage.text(context, 'Share')),
-                      ),
-                    ),
-                  ] else if (predictions.isLoading)
-                    const LinearProgressIndicator()
-                  else ...[
-                    Text(
-                      predictions.hasError ? 'Could not load the horoscope.' : 'Today’s forecast has not been published for this sign.',
-                    ),
-                    TextButton(
-                      onPressed: () => ref.invalidate(rasiTodayProvider),
-                      child: const Text('Retry horoscope'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .04),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
                     ),
                   ],
-                  if (_selected != null &&
-                      RasiCatalog.find(savedKey ?? '') != entry)
-                    TextButton(
-                      onPressed: _saving ? null : () => _save(entry),
-                      child: Text(_saving ? 'Saving…' : 'Set as My Rasi'),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            DesignCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Panchang', style: t.titleLarge),
-                  const SizedBox(height: 8),
-                  if (panchang.isLoading) const LinearProgressIndicator(),
-                  if (calendarDetails.isEmpty && !panchang.isLoading)
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      panchang.hasError
-                          ? 'Could not load Panchang.'
-                          : 'Panchang is unavailable today.',
+                      AppLanguage.text(context, 'Panchang'),
+                      style: t.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  for (final (label, value) in calendarDetails)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                    const SizedBox(height: 2),
+                    Text(
+                      locationText,
+                      style: t.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (panchang.isLoading)
+                      const LinearProgressIndicator()
+                    else if (calendarDetails.isEmpty) ...[
+                      Text(
+                        panchang.hasError
+                            ? 'Could not load Panchang.'
+                            : 'Panchang is unavailable today.',
+                      ),
+                      TextButton(
+                        onPressed: () => ref.invalidate(panchangTodayProvider),
+                        child: const Text('Retry Panchang'),
+                      ),
+                    ] else ...[
+                      if (calendar?.yoga?.trim().isNotEmpty == true)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${AppLanguage.text(context, 'Yoga')}: ${calendar!.yoga!.trim()}',
+                            style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                          ),
+                        ),
+                      if (calendar?.karana?.trim().isNotEmpty == true)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            '${AppLanguage.text(context, 'Karana')}: ${calendar!.karana!.trim()}',
+                            style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                          ),
+                        ),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 8,
                         children: [
-                          if (label == 'Sunrise') ...[
-                            const _CelestialIcon(isSun: true),
-                            const SizedBox(width: 8),
-                          ] else if (label == 'Sunset') ...[
-                            const _CelestialIcon(isSun: false),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: Text(
-                              AppLanguage.text(context, label),
-                              style: t.labelLarge,
+                          if (calendar?.tithi?.trim().isNotEmpty == true)
+                            Text(
+                              '${AppLanguage.text(context, 'Tithi')}: ${calendar!.tithi!.trim()}',
+                              style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                            ),
+                          if (calendar?.nakshatra?.trim().isNotEmpty == true)
+                            Text(
+                              '${AppLanguage.text(context, 'Nakshatra')}: ${calendar!.nakshatra!.trim()}',
+                              style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 20,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (calendar?.sunrise?.trim().isNotEmpty == true)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE0F2FE),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Center(
+                                    child: _CelestialIcon(isSun: true),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${AppLanguage.text(context, 'Sunrise')}: ${calendar!.sunrise!.trim()}',
+                                  style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                                ),
+                              ],
+                            ),
+                          if (calendar?.sunset?.trim().isNotEmpty == true)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE0E7FF),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Center(
+                                    child: _CelestialIcon(isSun: false),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${AppLanguage.text(context, 'Sunset')}: ${calendar!.sunset!.trim()}',
+                                  style: t.bodyMedium?.copyWith(fontSize: 14.5),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      if (calendar?.festival?.trim().isNotEmpty == true) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          '${AppLanguage.text(context, 'Festival')}: ${calendar!.festival!.trim()}',
+                          style: t.bodyMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              SectionHeading(AppLanguage.text(context, 'All 12 Signs')),
+              const SizedBox(height: 8),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.95,
+                ),
+                itemCount: RasiCatalog.all.length,
+                itemBuilder: (context, i) {
+                  final sign = RasiCatalog.all[i];
+                  final selected = entry == sign;
+                  return Semantics(
+                    selected: selected,
+                    button: true,
+                    child: DesignCard(
+                      color: selected
+                          ? scheme.primary.withValues(alpha: .14)
+                          : null,
+                      border: selected,
+                      onTap: () => setState(() => _selected = sign.key),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _signImage(sign, 42),
+                          const SizedBox(height: 6),
+                          Text(
+                            lang == 'od' ? sign.odia : sign.english,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          Expanded(
-                            child: Text(value!, textAlign: TextAlign.end),
-                          ),
+                          if (lang != 'od')
+                            Text(
+                              sign.odia,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.labelSmall?.copyWith(
+                                color: AppColors.muted,
+                                fontSize: 10,
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                  if (calendarDetails.isEmpty && !panchang.isLoading)
-                    TextButton(
-                      onPressed: () => ref.invalidate(panchangTodayProvider),
-                      child: const Text('Retry Panchang'),
-                    ),
-                ],
+                  );
+                },
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,8 +1,9 @@
 'use client';
+import T from '@/components/T';
 import Link from 'next/link';
 import { Mail, MapPin, Phone, ShieldCheck, Smartphone } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import { PUBLIC_API } from '@/lib/api';
+import LegalLink from './LegalLink';
 import { useSiteLang } from './LanguageProvider';
 
 const PLAY_STORE_URL =
@@ -41,7 +42,7 @@ export function PlayStoreBadge({ className = '' }: { className?: string }) {
       </svg>
       <span className="leading-tight">
         <span className="block text-[10px] font-semibold uppercase tracking-wider text-sky-200">
-          GET IT ON
+          <T k="GET IT ON" />
         </span>
         <span className="block text-sm font-bold tracking-tight text-white">
           Google Play
@@ -67,7 +68,7 @@ export default function Footer() {
                 {t('Download the Aditya Media Android App')}
               </p>
               <p className="text-xs text-slate-600">
-                Live auditions, Odia audio news, daily Rasi Phal, Kalyan Bima &amp; Puraskara rewards.
+                <T k="Live auditions, Odia audio news, daily Rasi Phal, Kalyan Bima & Puraskara rewards." />
               </p>
             </div>
           </div>
@@ -77,7 +78,7 @@ export default function Footer() {
               href="/about#download"
               className="inline-flex items-center rounded-xl border border-[#002970]/15 bg-white px-4 py-2.5 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
             >
-              App Features →
+              <T k="App Features →" />
             </Link>
           </div>
         </div>
@@ -88,7 +89,7 @@ export default function Footer() {
         <div className="md:col-span-4">
           <BrandLogo size="lg" />
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            Odisha&apos;s digital media, Jatra &amp; cultural entertainment ecosystem — delivering verified regional journalism, acting opportunities, daily Vedic Panchang, and artist welfare in Odia, English, and Hindi.
+            <T k="Odisha's digital media, Jatra & cultural entertainment ecosystem — delivering verified regional journalism, acting opportunities, daily Vedic Panchang, and artist welfare in Odia, English, and Hindi." />
           </p>
           <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D2EBFF] bg-[#E8F6FF] px-3 py-1.5 text-xs font-semibold text-[#002970]">
             <ShieldCheck className="h-4 w-4 text-[#00BAF2]" />
@@ -114,12 +115,12 @@ export default function Footer() {
             {t('App Services & Legal')}
           </h3>
           <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
-            <li><Link href="/about" className="transition-colors hover:text-[#00BAF2]">About Aditya Food &amp; Media</Link></li>
-            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]">Acting Auditions &amp; Calls</Link></li>
-            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]">Jatra Kalyan Bima Welfare</Link></li>
-            <li><Link href="/privacy" className="transition-colors hover:text-[#00BAF2]">Privacy Policy (DPDP)</Link></li>
-            <li><Link href="/terms" className="transition-colors hover:text-[#00BAF2]">Terms &amp; Conditions</Link></li>
-            <li><a href={`${PUBLIC_API}/legal/delete-account`} target="_blank" rel="noreferrer" className="transition-colors hover:text-[#00BAF2]">Account &amp; Data Deletion</a></li>
+            <li><Link href="/about" className="transition-colors hover:text-[#00BAF2]"><T k="About Aditya Food & Media" /></Link></li>
+            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]"><T k="Acting Auditions & Calls" /></Link></li>
+            <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]"><T k="Jatra Kalyan Bima Welfare" /></Link></li>
+            <li><Link href="/privacy" className="transition-colors hover:text-[#00BAF2]"><T k="Privacy Policy (DPDP)" /></Link></li>
+            <li><Link href="/terms" className="transition-colors hover:text-[#00BAF2]"><T k="Terms & Conditions" /></Link></li>
+            <li><LegalLink page="delete-account" className="transition-colors hover:text-[#00BAF2]"><T k="Account & Data Deletion" /></LegalLink></li>
           </ul>
         </div>
 
@@ -130,7 +131,7 @@ export default function Footer() {
           <ul className="mt-3.5 space-y-3 text-sm text-slate-600">
             <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#00BAF2]" />
-              <span>Aditya Food &amp; Media, Bhubaneswar, Khordha, Odisha — 751001</span>
+              <span><T k="Aditya Food & Media, Bhubaneswar, Khordha, Odisha — 751001" /></span>
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="h-4 w-4 shrink-0 text-[#00BAF2]" />
@@ -140,7 +141,7 @@ export default function Footer() {
             </li>
             <li className="flex items-center gap-2.5">
               <Phone className="h-4 w-4 shrink-0 text-[#00BAF2]" />
-              <span className="font-semibold text-[#002970]">24/7 Support · WhatsApp &amp; Email Desk</span>
+              <span className="font-semibold text-[#002970]"><T k="24/7 Support · WhatsApp & Email Desk" /></span>
             </li>
           </ul>
           {/* Original Social Media SVG Icons */}
@@ -197,9 +198,9 @@ export default function Footer() {
       <div className="bg-[#002970] text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs text-sky-100/90 sm:px-6">
           <span>
-            © {new Date().getFullYear()} Aditya Food &amp; Media. All rights reserved. · ଓଡ଼ିଆ · English · हिन्दी
+            © {new Date().getFullYear()}{' '}<T k="Aditya Food & Media. All rights reserved. · ଓଡ଼ିଆ · English · हिन्दी" />
           </span>
-          <span>Engineered by Logisaar Technology Pvt Ltd</span>
+          <span><T k="Engineered by Logisaar Technology Pvt Ltd" /></span>
         </div>
         <div className="h-1.5 w-full bg-[#00BAF2]" />
       </div>

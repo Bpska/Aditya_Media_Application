@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { canonicalRasi } from '../astrology/horoscope-source';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -14,12 +14,25 @@ import {
 const ALLOWED_SETTINGS = ['points.checkin', 'points.referrer', 'points.newUser', 'streak.enabled', 'app.minVersion', 'app.maintenance', 'app.announcement', 'home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'support.whatsapp', 'support.email', 'auditions.open'];
 
 @Injectable()
-export class AdminContentService {
+export class AdminContentService implements OnModuleInit, OnModuleDestroy {
+  private sweepTimer?: ReturnType<typeof setInterval>;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly redis: RedisService,
   ) {}
+
+  onModuleInit() {
+    void this.syncRecycleBin().catch(() => {});
+    this.sweepTimer = setInterval(() => {
+      void this.syncRecycleBin().catch(() => {});
+    }, 6 * 60 * 60 * 1000);
+  }
+
+  onModuleDestroy() {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+  }
 
   private audit(actorId: string, action: string, entity: string, entityId?: string, meta?: Prisma.InputJsonValue) {
     return this.prisma.auditLog.create({ data: { actorId, action, entity, entityId, meta } });
@@ -179,7 +192,7 @@ export class AdminContentService {
   async shorts(q: AdminListDto) {
     const where: Prisma.JatraShortWhereInput = { deletedAt: null, ...(q.status ? { status: q.status as 'draft' | 'published' | 'archived' | 'scheduled' } : {}) };
     const [items, total] = await Promise.all([
-      this.prisma.jatraShort.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit, select: { id: true, caption: true, language: true, status: true, likeCount: true, viewCount: true, createdAt: true } }),
+      this.prisma.jatraShort.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit, select: { id: true, caption: true, language: true, troupeId: true, status: true, likeCount: true, viewCount: true, createdAt: true, videoMedia: { select: { durationSec: true, posterUrl: true } } } }),
       this.prisma.jatraShort.count({ where }),
     ]);
     const enriched = await Promise.all(
@@ -200,6 +213,60 @@ export class AdminContentService {
     await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
     await this.audit(actor, `short.${status}`, 'short', id);
     return { id, status };
+  }
+
+  async setShortThumbnail(actor: string, id: string, posterUrl: string) {
+    const current = await this.prisma.jatraShort.findUnique({
+      where: { id },
+      select: { videoMediaId: true },
+    });
+    if (!current) throw new NotFoundException();
+    const trimmed = posterUrl?.trim();
+    if (!trimmed) throw new BadRequestException('posterUrl is required');
+    const media = await this.prisma.mediaAsset.update({
+      where: { id: current.videoMediaId },
+      data: { posterUrl: trimmed },
+      select: { id: true, posterUrl: true },
+    });
+    await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
+    await this.audit(actor, 'short.thumbnail', 'short', id);
+    return media;
+  }
+
+  async updateShort(
+    actor: string,
+    id: string,
+    d: { caption?: string; language?: 'od' | 'en' | 'hi'; troupeId?: string | null },
+  ) {
+    const current = await this.prisma.jatraShort.findUnique({ where: { id }, select: { id: true } });
+    if (!current) throw new NotFoundException();
+    const row = await this.prisma.jatraShort.update({
+      where: { id },
+      data: {
+        ...(d.caption !== undefined ? { caption: d.caption.trim() || null } : {}),
+        ...(d.language ? { language: d.language } : {}),
+        ...(d.troupeId !== undefined ? { troupeId: d.troupeId || null } : {}),
+      },
+      select: { id: true, caption: true, language: true, troupeId: true, status: true },
+    });
+    await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
+    await this.audit(actor, 'short.update', 'short', id);
+    return row;
+  }
+
+  async deleteShort(actor: string, id: string) {
+    const current = await this.prisma.jatraShort.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!current) throw new NotFoundException();
+    await this.prisma.jatraShort.update({
+      where: { id },
+      data: { deletedAt: new Date(), status: 'archived' },
+    });
+    await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
+    await this.audit(actor, 'short.delete', 'short', id);
+    return { deleted: true, id };
   }
 
   // ---------- rewards ----------
@@ -526,5 +593,79 @@ export class AdminContentService {
     });
     await this.audit(actor, 'legal.update', 'legal_page', page.id, { slug, language: dto.language });
     return page;
+  }
+
+  // ---------- recycle bin (30 days -> bin, 7 days in bin -> permanent delete) ----------
+  async syncRecycleBin() {
+    const now = Date.now();
+    const archiveCutoff = new Date(now - 30 * 86400_000);
+    const purgeCutoff = new Date(now - 7 * 86400_000);
+
+    await this.prisma.article.updateMany({
+      where: {
+        deletedAt: null,
+        createdAt: { lte: archiveCutoff },
+      },
+      data: { deletedAt: new Date(), status: 'archived' },
+    });
+
+    await this.prisma.article.deleteMany({
+      where: {
+        deletedAt: { lte: purgeCutoff },
+      },
+    });
+  }
+
+  async recycleBin(q: AdminListDto) {
+    await this.syncRecycleBin();
+    const where: Prisma.ArticleWhereInput = { deletedAt: { not: null } };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.article.findMany({
+        where,
+        orderBy: { deletedAt: 'desc' },
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
+        select: {
+          id: true,
+          title: true,
+          kind: true,
+          language: true,
+          deletedAt: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.article.count({ where }),
+    ]);
+
+    const now = Date.now();
+    const items = rows.map((r) => {
+      const deletedMs = r.deletedAt ? r.deletedAt.getTime() : now;
+      const daysInBin = Math.floor((now - deletedMs) / 86400_000);
+      return {
+        ...r,
+        daysLeft: Math.max(0, 7 - daysInBin),
+      };
+    });
+
+    return this.page(items, total, q);
+  }
+
+  async restoreFromRecycleBin(actor: string, id: string) {
+    const found = await this.prisma.article.findFirst({ where: { id, deletedAt: { not: null } } });
+    if (!found) throw new NotFoundException('Item not found in Recycle Bin');
+    const restored = await this.prisma.article.update({
+      where: { id },
+      data: { deletedAt: null, status: 'draft' },
+    });
+    await this.audit(actor, 'article.restore', 'article', id);
+    return restored;
+  }
+
+  async purgeFromRecycleBin(actor: string, id: string) {
+    const found = await this.prisma.article.findFirst({ where: { id, deletedAt: { not: null } } });
+    if (!found) throw new NotFoundException('Item not found in Recycle Bin');
+    await this.prisma.article.delete({ where: { id } });
+    await this.audit(actor, 'article.purge', 'article', id);
+    return { id };
   }
 }

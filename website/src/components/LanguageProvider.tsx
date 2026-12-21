@@ -1,8 +1,8 @@
 'use client';
 
 import { Suspense, createContext, useContext, useEffect, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { normalizeLang, SiteLang, tSite } from '@/lib/i18n';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { HTML_LANG, isSiteLang, type SiteLang, SITE_LANG_COOKIE, tSite } from '@/lib/i18n';
 
 type LangCtx = {
   lang: SiteLang;
@@ -16,47 +16,52 @@ const LanguageContext = createContext<LangCtx>({
   t: (k, fb) => fb ?? k,
 });
 
-function LanguageSync({
-  onLang,
-}: {
-  onLang: (lang: SiteLang) => void;
-}) {
+function rememberLanguage(lang: SiteLang) {
+  document.cookie = `${SITE_LANG_COOKIE}=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+  try {
+    localStorage.setItem('aditya_site_lang', lang);
+  } catch {}
+}
+
+function LanguageSync({ onLang }: { onLang: (lang: SiteLang) => void }) {
   const searchParams = useSearchParams();
   const urlLang = searchParams.get('lang');
+  const router = useRouter();
 
   useEffect(() => {
-    if (urlLang === 'od' || urlLang === 'hi' || urlLang === 'en') {
+    if (isSiteLang(urlLang)) {
       onLang(urlLang);
+      rememberLanguage(urlLang);
+    } else if (!document.cookie.split('; ').some((cookie) => cookie.startsWith(`${SITE_LANG_COOKIE}=`))) {
+      let saved: string | null = null;
       try {
-        localStorage.setItem('aditya_site_lang', urlLang);
+        saved = localStorage.getItem('aditya_site_lang');
       } catch {}
-    } else {
-      try {
-        const saved = localStorage.getItem('aditya_site_lang');
-        if (saved === 'od' || saved === 'hi' || saved === 'en') {
-          onLang(saved);
-        }
-      } catch {}
+      if (isSiteLang(saved)) {
+        onLang(saved);
+        rememberLanguage(saved);
+        router.refresh();
+      }
     }
-  }, [urlLang, onLang]);
+  }, [urlLang, onLang, router]);
 
   return null;
 }
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<SiteLang>('en');
+export function LanguageProvider({ children, initialLang }: { children: React.ReactNode; initialLang: SiteLang }) {
+  const [lang, setLangState] = useState(initialLang);
   const router = useRouter();
-  const pathname = usePathname();
+
+  useEffect(() => {
+    document.documentElement.lang = HTML_LANG[lang];
+  }, [lang]);
 
   function setLang(next: SiteLang) {
-    const normalized = normalizeLang(next);
-    setLangState(normalized);
-    try {
-      localStorage.setItem('aditya_site_lang', normalized);
-      document.cookie = `aditya_lang=${normalized}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
-    router.replace(`${pathname}?lang=${normalized}`, { scroll: false });
-    router.refresh();
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', next);
+    setLangState(next);
+    rememberLanguage(next);
+    router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
   }
 
   return (

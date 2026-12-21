@@ -4,6 +4,8 @@ import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { LanguageProvider } from '@/components/LanguageProvider';
+import { HTML_LANG } from '@/lib/i18n';
+import { getRequestLanguage } from '@/lib/request-language';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const notoOriya = Noto_Sans_Oriya({ subsets: ['oriya'], variable: '--font-noto-oriya' });
@@ -65,13 +67,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getRequestLanguage();
+
   return (
-    <html lang="en" className={`${inter.variable} ${notoOriya.variable} ${jakarta.variable}`}>
-      <body className="flex min-h-screen flex-col overflow-x-hidden bg-page text-ink antialiased selection:bg-[#00BAF2]/25 selection:text-[#002E9E]">
-        <LanguageProvider>
+    <html lang={HTML_LANG[lang]} className={`${inter.variable} ${notoOriya.variable} ${jakarta.variable}`}>
+      <body className="flex min-h-screen flex-col bg-page text-ink antialiased selection:bg-[#00BAF2]/25 selection:text-[#002E9E]">
+        <LanguageProvider initialLang={lang}>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main className="min-w-0 flex-1">{children}</main>
           <Footer />
         </LanguageProvider>
       </body>

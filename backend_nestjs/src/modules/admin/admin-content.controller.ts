@@ -43,7 +43,10 @@ export class AdminContentController {
   @Roles('admin', 'superadmin') @Delete('villages/:id') delVillage(@CurrentUser('id') a: string, @Param('id', uuid) id: string) { return this.s.deleteVillage(a, id); }
 
   @Roles('editor', 'admin', 'superadmin') @Get('shorts') shorts(@Query() q: AdminListDto) { return this.s.shorts(q); }
+  @Roles('editor', 'admin', 'superadmin') @Patch('shorts/:id') updateShort(@CurrentUser('id') a: string, @Param('id', uuid) id: string, @Body() d: { caption?: string; language?: 'od' | 'en' | 'hi'; troupeId?: string | null }) { return this.s.updateShort(a, id, d); }
   @Roles('admin', 'superadmin') @Patch('shorts/:id/status') shortStatus(@CurrentUser('id') a: string, @Param('id', uuid) id: string, @Body() d: ShortStatusDto) { return this.s.setShortStatus(a, id, d.status); }
+  @Roles('editor', 'admin', 'superadmin') @Patch('shorts/:id/thumbnail') shortThumbnail(@CurrentUser('id') a: string, @Param('id', uuid) id: string, @Body() d: { posterUrl: string }) { return this.s.setShortThumbnail(a, id, d.posterUrl); }
+  @Roles('admin', 'superadmin') @Delete('shorts/:id') delShort(@CurrentUser('id') a: string, @Param('id', uuid) id: string) { return this.s.deleteShort(a, id); }
 
   @Roles('admin', 'superadmin') @Get('rewards/summary') rewards() { return this.s.rewardsSummary(); }
   @Roles('admin', 'superadmin') @Get('rewards/ledger') ledger(@Query() q: AdminListDto) { return this.s.ledger(q); }
@@ -86,4 +89,8 @@ export class AdminContentController {
 
   @Roles('admin', 'superadmin') @Get('legal') legalPages() { return this.s.legalPages(); }
   @Roles('admin', 'superadmin') @Put('legal/:slug') saveLegal(@CurrentUser('id') a: string, @Param('slug') slug: string, @Body() d: LegalPageDto) { return this.s.saveLegalPage(a, slug, d); }
+
+  @Roles('editor', 'admin', 'superadmin') @Get('recycle-bin') recycleBin(@Query() q: AdminListDto) { return this.s.recycleBin(q); }
+  @Roles('editor', 'admin', 'superadmin') @Post('recycle-bin/:id/restore') restoreFromBin(@CurrentUser('id') a: string, @Param('id', uuid) id: string) { return this.s.restoreFromRecycleBin(a, id); }
+  @Roles('admin', 'superadmin') @Delete('recycle-bin/:id') purgeFromBin(@CurrentUser('id') a: string, @Param('id', uuid) id: string) { return this.s.purgeFromRecycleBin(a, id); }
 }

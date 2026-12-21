@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/app_language.dart';
+import '../../core/config/env.dart';
 import '../../core/network/dio_client.dart';
 import '../../providers/recent_activity_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -13,6 +13,7 @@ import '../../providers/auth_controller.dart';
 import '../../providers/content_feed_provider.dart';
 import '../../providers/shorts_provider.dart';
 import '../../widgets/design_widgets.dart';
+import '../../widgets/share_text.dart';
 
 class MediaFeedScreen extends ConsumerStatefulWidget {
   const MediaFeedScreen({super.key});
@@ -659,47 +660,40 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                         ),
                                       ],
                                     ),
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(99),
-                                      onTap: () async {
-                                        ref
-                                            .read(dioClientProvider)
-                                            .dio
-                                            .post(
-                                              '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/share',
-                                            )
-                                            .ignore();
-                                        try {
-                                          await SharePlus.instance.share(
-                                            ShareParams(
-                                              text:
-                                                  '${item.title}\n${item.text ?? ''}\nRead more on Aditya Media: https://adityamedia.in',
-                                            ),
+                                    Builder(
+                                      builder: (btnCtx) => InkWell(
+                                        borderRadius: BorderRadius.circular(99),
+                                        onTap: () {
+                                          ref
+                                              .read(dioClientProvider)
+                                              .dio
+                                              .post(
+                                                '/${item.type == 2 ? 'shorts' : 'articles'}/${item.id}/share',
+                                              )
+                                              .ignore();
+                                          final videoLink =
+                                              '${Env.websiteBaseUrl}/videos?v=${item.id}';
+                                          final text = item.type == 2
+                                              ? '${item.title}\n\nWatch Video: $videoLink${short?.hlsUrl != null ? '\nDirect Link: ${short!.hlsUrl}' : ''}\nDownload Aditya Media App: ${Env.appDownloadUrl}'
+                                              : '${item.title}\n${item.text ?? ''}\nRead more on Aditya Media: ${Env.websiteBaseUrl}\nDownload App: ${Env.appDownloadUrl}';
+                                          shareText(
+                                            btnCtx,
+                                            text.trim(),
+                                            title: item.title,
                                           );
-                                        } catch (e) {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      'Could not share: $e',
-                                                    ),
-                                                  ),
-                                                );
-                                          }
-                                        }
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 4,
-                                        ),
-                                        child: Icon(
-                                          Icons.send_rounded,
-                                          size: 19,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 4,
+                                          ),
+                                          child: Icon(
+                                            Icons.send_rounded,
+                                            size: 19,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
                                     ),

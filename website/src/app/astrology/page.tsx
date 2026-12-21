@@ -1,6 +1,9 @@
+import T from '@/components/T';
 import Link from 'next/link';
 import { Sun } from 'lucide-react';
 import { apiGet } from '@/lib/api';
+import { getRequestLanguage } from '@/lib/request-language';
+import { tSite } from '@/lib/i18n';
 
 type Panchang = { tithi?: string; nakshatra?: string; sunrise?: string; sunset?: string; festival?: string };
 type RasiRow = { rasi: string; prediction: string; luckyNumber?: string; luckyColor?: string; luckyStar?: string };
@@ -33,8 +36,8 @@ export default async function AstrologyPage({
 }: {
   searchParams: Promise<{ lang?: string }>;
 }) {
-  const sp = await searchParams;
-  const lang = sp.lang === 'en' || sp.lang === 'hi' ? sp.lang : 'od';
+  const { lang: queryLang } = await searchParams;
+  const lang = await getRequestLanguage(queryLang);
 
   const [panchang, rasis] = await Promise.all([
     apiGet<Panchang>('/astrology/panchang/today'),
@@ -48,8 +51,8 @@ export default async function AstrologyPage({
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">Daily Panchang &amp; 12 Rasi Phal</h1>
-          <p className="mt-1 text-sm text-muted">Authentic Vedic Rasi medallions, daily predictions, and Panchang timings.</p>
+          <h1 className="text-2xl font-bold text-ink sm:text-3xl"><T k="Daily Panchang & 12 Rasi Phal" /></h1>
+          <p className="mt-1 text-sm text-muted"><T k="Authentic Vedic Rasi medallions, daily predictions, and Panchang timings." /></p>
         </div>
         <div className="inline-flex rounded-lg border border-line bg-white p-1 text-xs shadow-2xs">
           {[
@@ -74,17 +77,17 @@ export default async function AstrologyPage({
 
       <section className="mb-8 rounded-2xl border border-[#00BAF2]/25 bg-gradient-to-br from-[#001B5E] to-[#002E9E] p-6 text-white shadow-sm">
         <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#00BAF2]">
-          <Sun className="h-4 w-4" /> Today&apos;s Panchang
+          <Sun className="h-4 w-4" /><T k="Today's Panchang" />
         </h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75">Tithi</p><p className="mt-1 font-semibold">{panchang?.tithi ?? '—'}</p></div>
-          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75">Nakshatra</p><p className="mt-1 font-semibold">{panchang?.nakshatra ?? '—'}</p></div>
-          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75">Sunrise</p><p className="mt-1 font-semibold">{panchang?.sunrise ?? '—'}</p></div>
-          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75">Sunset</p><p className="mt-1 font-semibold">{panchang?.sunset ?? '—'}</p></div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75"><T k="Tithi" /></p><p className="mt-1 font-semibold">{panchang?.tithi ?? '—'}</p></div>
+          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75"><T k="Nakshatra" /></p><p className="mt-1 font-semibold">{panchang?.nakshatra ?? '—'}</p></div>
+          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75"><T k="Sunrise" /></p><p className="mt-1 font-semibold">{panchang?.sunrise ?? '—'}</p></div>
+          <div className="rounded-xl bg-white/10 p-3.5"><p className="text-xs text-sky-200/75"><T k="Sunset" /></p><p className="mt-1 font-semibold">{panchang?.sunset ?? '—'}</p></div>
         </div>
         {panchang?.festival && (
           <p className="mt-4 rounded-xl bg-[#00BAF2]/20 px-3.5 py-2 text-xs font-medium text-sky-100">
-            Festival: {panchang.festival}
+            <T k="Festival:" />{' '}{panchang.festival}
           </p>
         )}
       </section>
@@ -98,24 +101,23 @@ export default async function AstrologyPage({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/rasi/rasi_${sign.idx}.png`}
-                  alt={`${sign.key} (${sign.english})`}
+                  alt=""
                   width={52}
                   height={52}
                   className="h-13 w-13 shrink-0 rounded-full border border-line object-cover shadow-xs"
                 />
                 <div>
                   <h3 className="text-base font-bold text-brown">
-                    {lang === 'od' ? `${sign.odia} (${sign.key})` : `${sign.key} (${sign.english})`}
+                    {lang === 'od' ? sign.odia : tSite(lang, sign.english)}
                   </h3>
-                  <p className="text-xs text-muted">{sign.odia} · {sign.english}</p>
                 </div>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-ink">
-                {row?.prediction ?? 'Check the Aditya Media Android app or refresh shortly for today’s updated Vedic prediction.'}
+                {row?.prediction ?? tSite(lang, 'Check the Aditya Media Android app or refresh shortly for today’s updated Vedic prediction.')}
               </p>
               {(row?.luckyNumber || row?.luckyColor || row?.luckyStar) && (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3 text-xs text-muted">
-                  {row.luckyNumber && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-text">Lucky No: {row.luckyNumber}</span>}
+                  {row.luckyNumber && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-text"><T k="Lucky No:" />{' '}{row.luckyNumber}</span>}
                   {row.luckyColor && <span className="rounded-full bg-subtle px-2.5 py-0.5">{row.luckyColor}</span>}
                   {row.luckyStar && <span className="rounded-full bg-subtle px-2.5 py-0.5">{row.luckyStar}</span>}
                 </div>

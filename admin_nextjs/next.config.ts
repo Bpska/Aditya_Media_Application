@@ -29,6 +29,9 @@ const securityHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    proxyClientMaxBodySize: '1024mb',
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

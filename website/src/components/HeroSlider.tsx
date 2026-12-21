@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useSiteLang } from './LanguageProvider';
 
 const SLIDES = [
   {
@@ -19,6 +20,7 @@ const SLIDES = [
 
 export default function HeroSlider() {
   const [index, setIndex] = useState(0);
+  const { t } = useSiteLang();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -38,8 +40,8 @@ export default function HeroSlider() {
           <img
             key={slide.src}
             src={slide.src}
-            alt={slide.alt}
-            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500 ${
+            alt={i === index ? t(slide.alt) : ''}
+            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 sm:object-cover ${
               i === index ? 'opacity-100' : 'pointer-events-none opacity-0'
             }`}
           />
@@ -49,16 +51,16 @@ export default function HeroSlider() {
       <button
         type="button"
         onClick={prev}
-        aria-label="Previous slide"
-        className="absolute left-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:left-3 sm:h-9 sm:w-9"
+        aria-label={t("Previous slide")}
+        className="absolute left-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:left-3"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={next}
-        aria-label="Next slide"
-        className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:right-3 sm:h-9 sm:w-9"
+        aria-label={t("Next slide")}
+        className="absolute right-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#002970] shadow-sm backdrop-blur-xs transition-colors hover:bg-white sm:right-3"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -69,7 +71,8 @@ export default function HeroSlider() {
             key={i}
             type="button"
             onClick={() => setIndex(i)}
-            aria-label={`Go to slide ${i + 1}`}
+            aria-label={`${t('Slide')} ${i + 1}`}
+            aria-pressed={i === index}
             className={`h-2 rounded-full transition-all ${
               i === index ? 'w-5 bg-[#00BAF2]' : 'w-2 bg-white/75'
             }`}

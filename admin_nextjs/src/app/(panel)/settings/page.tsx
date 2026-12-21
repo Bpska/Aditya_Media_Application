@@ -71,7 +71,7 @@ function AppConfig() {
   }
 
   function addSliderImage(url: string) {
-    if (!url || heroImages.includes(url) || heroImages.length >= 10) return;
+    if (!url || heroImages.includes(url)) return;
     const next = [...heroImages, url];
     setVals((v) => ({ ...v, 'home.heroImages': next }));
     void saveSlider(next);
@@ -123,7 +123,7 @@ function AppConfig() {
         <div className="py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-medium text-ink">Hero Slider Images (5–6 Sliding Banners · {heroImages.length}/10 active)</p>
+              <p className="text-sm font-medium text-ink">Hero Slider Images ({heroImages.length} active)</p>
               <p className="text-xs text-muted">Upload 5 to 6 campaign banners (up to 10 supported). Adding, reordering, or removing auto-saves immediately and slides one by one on the app Home screen.</p>
             </div>
             <button type="button" className={btnPrimary} onClick={() => saveSlider()}>Save slider</button>

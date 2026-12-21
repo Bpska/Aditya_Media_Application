@@ -21,4 +21,9 @@ export class CreateShortDto {
   @IsOptional()
   @IsEnum(Language)
   language?: Language;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  posterUrl?: string;
 }

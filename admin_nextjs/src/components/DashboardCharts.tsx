@@ -122,3 +122,59 @@ export function StatusBarChart({ data }: { data: { status: string; count: number
     </div>
   );
 }
+
+const ENGAGEMENT_COLORS = ['#002970', '#00BAF2', '#059669', '#F59E0B', '#6366F1'];
+
+export function EngagementBarChart({
+  metrics,
+}: {
+  metrics: { label: string; count: number }[];
+}) {
+  return (
+    <div className="h-56" role="img" aria-label="Platform engagement overview">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={metrics} margin={{ left: -12, right: 8, top: 8 }}>
+          <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
+          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
+          <Tooltip contentStyle={{ borderRadius: 8, borderColor: '#E2E8F0', fontSize: 12 }} />
+          <Bar dataKey="count" name="Total" radius={[6, 6, 0, 0]} maxBarSize={42}>
+            {metrics.map((m, idx) => (
+              <Cell key={m.label} fill={ENGAGEMENT_COLORS[idx % ENGAGEMENT_COLORS.length]} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function TopStreaksChart({
+  data,
+}: {
+  data: { id: string; name: string | null; phone: string; streakCount: number; points: number }[];
+}) {
+  if (data.length === 0) {
+    return <p className="py-12 text-center text-sm text-muted">No active user streaks yet.</p>;
+  }
+
+  const chartData = data.slice(0, 6).map((u) => ({
+    user: (u.name ?? u.phone).slice(0, 14),
+    points: u.points,
+    streak: u.streakCount,
+  }));
+
+  return (
+    <div className="h-56" role="img" aria-label="Top user points and streaks">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={chartData} margin={{ left: -12, right: 8, top: 8 }}>
+          <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="user" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
+          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
+          <Tooltip contentStyle={{ borderRadius: 8, borderColor: '#E2E8F0', fontSize: 12 }} />
+          <Bar dataKey="points" name="Points" fill="#00BAF2" radius={[6, 6, 0, 0]} maxBarSize={32} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

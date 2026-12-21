@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { AlertCircle, Flame } from 'lucide-react';
 import { PageHeader, Stat, Card, th, td, Empty } from '@/components/ui';
 import SignupsChart from '@/components/SignupsChart';
-import { LanguagePieChart, StatusBarChart, TopArticlesBarChart } from '@/components/DashboardCharts';
+import { EngagementBarChart, LanguagePieChart, StatusBarChart, TopArticlesBarChart, TopStreaksChart } from '@/components/DashboardCharts';
 import RecentActivity from '@/components/RecentActivity';
 import { serverGet } from '@/lib/session';
 
@@ -49,7 +49,7 @@ export default async function Overview() {
         <Stat
           label="Signups, 30 days"
           value={signupsTotal}
-          hint={`${s.todayPollVotes ?? 0} poll votes · ${s.todayQuizAttempts ?? 0} quiz answers today`}
+          hint={`${s.todayQuizAttempts ?? 0} quiz answers today`}
         />
       </div>
 
@@ -84,6 +84,24 @@ export default async function Overview() {
         <Card className="p-5">
           <h2 className="mb-3 text-sm font-semibold text-ink">Content status</h2>
           <StatusBarChart data={articlesByStatus} />
+        </Card>
+      </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-4 max-[1100px]:grid-cols-1">
+        <Card className="p-5">
+          <h2 className="mb-3 text-sm font-semibold text-ink">Platform engagement breakdown</h2>
+          <EngagementBarChart
+            metrics={[
+              { label: 'Users', count: s.users },
+              { label: 'Published', count: s.published },
+              { label: 'Short Views', count: s.totalShortViews ?? 0 },
+              { label: 'Quiz Today', count: s.todayQuizAttempts ?? 0 },
+            ]}
+          />
+        </Card>
+        <Card className="p-5">
+          <h2 className="mb-3 text-sm font-semibold text-ink">Top user points</h2>
+          <TopStreaksChart data={topStreaks} />
         </Card>
       </div>
 

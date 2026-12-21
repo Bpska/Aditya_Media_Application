@@ -1,9 +1,9 @@
 export type Role = 'user' | 'editor' | 'admin' | 'superadmin';
 export type Area =
-  | 'overview' | 'images' | 'articles' | 'polls' | 'quizzes' | 'astrology' | 'villages' | 'events' | 'greetings' | 'troupes' | 'shorts' | 'opportunities'
+  | 'overview' | 'images' | 'articles' | 'quizzes' | 'astrology' | 'villages' | 'events' | 'greetings' | 'shorts' | 'opportunities'
   | 'users' | 'streaks' | 'staff' | 'insurance' | 'subscriptions' | 'finance' | 'legal' | 'moderation' | 'rewards' | 'notifications' | 'settings';
 
-const CONTENT: Area[] = ['overview', 'images', 'articles', 'polls', 'quizzes', 'astrology', 'villages', 'events', 'greetings', 'troupes', 'shorts', 'opportunities'];
+const CONTENT: Area[] = ['overview', 'images', 'articles', 'quizzes', 'astrology', 'villages', 'events', 'greetings', 'shorts', 'opportunities'];
 const MAP: Record<Role, Area[]> = {
   user: [],
   editor: CONTENT,

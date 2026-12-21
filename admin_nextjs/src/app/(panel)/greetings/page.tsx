@@ -63,7 +63,7 @@ export default function GreetingsPage() {
   }
 
   function addBannerImage(url: string) {
-    if (!url || bannerImages.includes(url) || bannerImages.length >= 10) return;
+    if (!url || bannerImages.includes(url)) return;
     const next = [...bannerImages, url];
     setBannerImages(next);
     void saveBanners(next);

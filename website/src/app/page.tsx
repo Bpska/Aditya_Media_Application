@@ -1,12 +1,13 @@
+import T from '@/components/T';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
-import { tSite, normalizeLang } from '@/lib/i18n';
+import { SITE_LOCALE, tSite } from '@/lib/i18n';
+import { getRequestLanguage } from '@/lib/request-language';
 import AndroidPhoneMockup from '@/components/AndroidPhoneMockup';
+import ShortPoster from '@/components/ShortPoster';
 import {
   ArrowRight,
   BadgeCheck,
   Calendar,
-  Clapperboard,
   Eye,
   Heart,
   MapPin,
@@ -42,15 +43,12 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ lang?: string }>;
 }) {
-  const sp = await searchParams;
-  const cookieStore = await cookies();
-  const cookieLang = cookieStore.get('aditya_lang')?.value;
-  const effectiveLang = sp.lang ?? cookieLang;
-  const lang = effectiveLang === 'en' || effectiveLang === 'hi' ? effectiveLang : 'od';
-  const uiLang = normalizeLang(effectiveLang);
+  const { lang: queryLang } = await searchParams;
+  const uiLang = await getRequestLanguage(queryLang);
+  const locale = SITE_LOCALE[uiLang];
 
   const [articlesRes, events, shortsRes] = await Promise.all([
-    apiGet<{ items: Article[] }>(`/articles?language=${lang}&limit=6`),
+    apiGet<{ items: Article[] }>(`/articles?language=${uiLang}&limit=6`),
     apiGet<EventItem[]>('/engagement/events/upcoming'),
     apiGet<{ items: ShortItem[] }>('/shorts/feed?limit=4'),
   ]);
@@ -90,7 +88,7 @@ export default async function HomePage({
               href="/videos"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#002970]/15 bg-white px-5 py-3 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
             >
-              Video Gallery <ArrowRight className="h-3.5 w-3.5" />
+              <T k="Video Gallery" /><ArrowRight className="h-3.5 w-3.5" />
             </Link>
             </div>
           </div>
@@ -102,48 +100,48 @@ export default async function HomePage({
       <section className="mt-10 grid gap-8 lg:grid-cols-12">
         <div className="rounded-2xl border border-[#E2EEF8] border-l-4 border-l-[#00BAF2] bg-white p-6 sm:p-8 lg:col-span-7">
           <p className="text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
-            Artist Welfare
+            <T k="Artist Welfare" />
           </p>
           <h2 className="mt-1 text-2xl font-extrabold text-[#002970]">
-            Jatra Kalyan Bima Insurance
+            <T k="Jatra Kalyan Bima Insurance" />
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Dedicated accident and family protection for Jatra actors, musicians, costume staff, and stage crew — with instant digital policy cards inside the Android app.
+            <T k="Dedicated accident and family protection for Jatra actors, musicians, costume staff, and stage crew — with instant digital policy cards inside the Android app." />
           </p>
           <div className="mt-5 flex flex-wrap gap-3 text-xs font-bold text-[#002970]">
-            <span className="rounded-lg bg-[#F5F9FE] px-3 py-2">Silver · ₹365/yr</span>
-            <span className="rounded-lg bg-[#E8F6FF] px-3 py-2">Gold · ₹750/yr</span>
-            <span className="rounded-lg bg-[#F5F9FE] px-3 py-2">Platinum · ₹1,200/yr</span>
+            <span className="rounded-lg bg-[#F5F9FE] px-3 py-2"><T k="Silver · ₹365/yr" /></span>
+            <span className="rounded-lg bg-[#E8F6FF] px-3 py-2"><T k="Gold · ₹750/yr" /></span>
+            <span className="rounded-lg bg-[#F5F9FE] px-3 py-2"><T k="Platinum · ₹1,200/yr" /></span>
           </div>
           <div className="mt-6">
             <Link
               href="/about#download"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#002970] hover:text-[#00BAF2]"
             >
-              Apply for Kalyan Bima in App <ArrowRight className="h-3.5 w-3.5" />
+              <T k="Apply for Kalyan Bima in App" /><ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
         <div className="rounded-2xl border border-[#CBE9FF] bg-[#E8F6FF] p-6 sm:p-8 lg:col-span-5">
           <p className="text-xs font-bold uppercase tracking-wider text-[#002970]">
-            Casting &amp; Talent
+            <T k="Casting & Talent" />
           </p>
           <h2 className="mt-1 text-2xl font-extrabold text-[#002970]">
-            Acting Audition Form
+            <T k="Acting Audition Form" />
           </h2>
           <ol className="mt-4 space-y-3 text-sm text-slate-700">
             <li className="flex items-start gap-2.5">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#002970] text-xs font-bold text-white">1</span>
-              <span>Choose your preferred role category &amp; district</span>
+              <span><T k="Choose your preferred role category & district" /></span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#002970] text-xs font-bold text-white">2</span>
-              <span>Submit stage experience &amp; audition link</span>
+              <span><T k="Submit stage experience & audition link" /></span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#00BAF2] text-xs font-bold text-white">3</span>
-              <span>Track live casting review status in the app</span>
+              <span><T k="Track live casting review status in the app" /></span>
             </li>
           </ol>
           <div className="mt-6">
@@ -151,7 +149,7 @@ export default async function HomePage({
               href="/about#download"
               className="inline-flex items-center gap-1.5 rounded-full bg-[#002970] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00BAF2]"
             >
-              Open Audition Form <ArrowRight className="h-3.5 w-3.5" />
+              <T k="Open Audition Form" /><ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -162,7 +160,7 @@ export default async function HomePage({
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
-              Aditya Entertainment
+              <T k="Aditya Entertainment" />
             </p>
             <h2 className="mt-0.5 text-xl font-bold text-[#002970] sm:text-2xl">
               {tSite(uiLang, 'Video Gallery & Jatra Shorts')}
@@ -177,7 +175,7 @@ export default async function HomePage({
         </div>
         {shorts.length === 0 ? (
           <p className="text-sm text-slate-600">
-            Watch Sambalpuri songs, Odia comedy sketches, and Aditya Entertainment releases in our Video Gallery.
+            <T k="Watch Sambalpuri songs, Odia comedy sketches, and Aditya Entertainment releases in our Video Gallery." />
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -187,18 +185,7 @@ export default async function HomePage({
                 href="/videos"
                 className="group overflow-hidden rounded-xl border border-[#DCEEFF] bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#00BAF2] hover:shadow-md"
               >
-                <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br from-[#E6F4FF] to-[#CCE7FF]">
-                  {s.videoMedia?.posterUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={s.videoMedia.posterUrl}
-                      alt={s.caption ?? 'Video'}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Clapperboard className="h-8 w-8 text-[#002970]" />
-                  )}
-                </div>
+                <ShortPoster posterUrl={s.videoMedia?.posterUrl} />
                 <div className="p-3.5">
                   {s.troupe && (
                     <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0082B8]">
@@ -207,7 +194,7 @@ export default async function HomePage({
                     </p>
                   )}
                   <p className="mt-1 line-clamp-1 text-sm font-semibold text-[#002970]">
-                    {s.caption ?? 'Community Highlight'}
+                    {s.caption ?? tSite(uiLang, 'Community Highlight')}
                   </p>
                   <div className="mt-2 flex items-center gap-3 text-[11px] text-slate-500">
                     <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" /> {s.viewCount}</span>
@@ -223,16 +210,16 @@ export default async function HomePage({
       {/* 4. Editorial News & Upcoming Jatra Events */}
       <section className="mt-12 grid gap-8 border-t border-[#E2EEF8] pt-10 lg:grid-cols-12">
         <div className="lg:col-span-6">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold text-[#002970]">
-              <Calendar className="h-5 w-5 text-[#00BAF2]" /> Upcoming Jatra Events
+              <Calendar className="h-5 w-5 text-[#00BAF2]" /><T k="Upcoming Jatra Events" />
             </h2>
             <Link href="/events" className="text-xs font-bold text-[#002970] hover:text-[#00BAF2]">
-              Full Calendar →
+              <T k="Full Calendar →" />
             </Link>
           </div>
           {upcomingEvents.length === 0 ? (
-            <p className="py-4 text-sm text-slate-500">No upcoming Jatra events scheduled right now.</p>
+            <p className="py-4 text-sm text-slate-500"><T k="No upcoming Jatra events scheduled right now." /></p>
           ) : (
             <div className="divide-y divide-[#E2EEF8]">
               {upcomingEvents.map((ev) => {
@@ -240,14 +227,14 @@ export default async function HomePage({
                 return (
                   <div key={ev.id} className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
                     <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#E8F6FF] text-[#002970]">
-                      <span className="text-[10px] font-bold uppercase">{dt.toLocaleDateString('en-IN', { month: 'short' })}</span>
-                      <span className="text-base font-extrabold leading-none">{dt.getDate()}</span>
+                      <span className="text-[10px] font-bold uppercase">{dt.toLocaleDateString(locale, { month: 'short', timeZone: 'Asia/Kolkata' })}</span>
+                      <span className="text-base font-extrabold leading-none">{dt.toLocaleDateString(locale, { day: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-ink">{ev.title}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                         <MapPin className="h-3 w-3 text-[#00BAF2]" />
-                        {[ev.venue, ev.district].filter(Boolean).join(', ') || 'Odisha'}
+                        {[ev.venue, ev.district].filter(Boolean).join(', ') || tSite(uiLang, 'Odisha')}
                       </p>
                     </div>
                   </div>
@@ -258,15 +245,15 @@ export default async function HomePage({
         </div>
 
         <div className="lg:col-span-6">
-          <h2 className="mb-4 text-lg font-bold text-[#002970]">Latest Editorial Stories</h2>
+          <h2 className="mb-4 text-lg font-bold text-[#002970]"><T k="Latest Editorial Stories" /></h2>
           {articles.length === 0 ? (
-            <p className="text-sm text-slate-500">Published regional stories will appear here.</p>
+            <p className="text-sm text-slate-500"><T k="Published regional stories will appear here." /></p>
           ) : (
             <div className="divide-y divide-[#E2EEF8]">
               {articles.slice(0, 4).map((a) => (
                 <Link key={a.id} href={`/articles/${a.slug}`} className="block py-3.5 first:pt-0 last:pb-0 hover:text-[#00BAF2]">
                   <p className="line-clamp-1 text-sm font-bold text-ink">{a.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{a.viewCount} views</p>
+                  <p className="mt-0.5 text-xs text-slate-500">{a.viewCount}{' '}<T k="views" /></p>
                 </Link>
               ))}
             </div>
@@ -279,17 +266,17 @@ export default async function HomePage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#002970]">
-              Official Studio Showcase
+              <T k="Official Studio Showcase" />
             </p>
             <h2 className="mt-1 text-xl font-extrabold text-[#002970] sm:text-2xl">
-              Popular on Aditya Entertainment
+              <T k="Popular on Aditya Entertainment" />
             </h2>
           </div>
           <Link
             href="/videos"
             className="inline-flex items-center gap-1.5 rounded-full bg-[#002970] px-4 py-2 text-xs font-bold text-white hover:bg-[#00BAF2]"
           >
-            All Videos <ArrowRight className="h-3.5 w-3.5" />
+            <T k="All Videos" /><ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
@@ -317,8 +304,8 @@ export default async function HomePage({
               rel="noreferrer"
               className="rounded-xl border border-[#D2EBFF] bg-white p-4 transition-colors hover:border-[#00BAF2]"
             >
-              <p className="text-sm font-bold text-[#002970]">{vid.title}</p>
-              <p className="mt-1.5 text-xs text-slate-500">{vid.meta}</p>
+              <p className="text-sm font-bold text-[#002970]"><T k={vid.title} /></p>
+              <p className="mt-1.5 text-xs text-slate-500"><T k={vid.meta} /></p>
             </a>
           ))}
         </div>
@@ -330,23 +317,25 @@ export default async function HomePage({
           <div className="lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#CBE9FF] bg-white px-3 py-1 text-xs font-bold text-[#002970] shadow-sm">
               <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              Aditya Media · Kalyan Bima
+              <T k="Aditya Media · Kalyan Bima" />
             </div>
             <h2 className="mt-4 text-2xl font-extrabold leading-tight text-[#002970] sm:text-3xl">
-              Insurance ka <span className="text-[#00BAF2]">Super Market</span>
+              {uiLang === 'en'
+                ? <>Insurance ka <span className="text-[#00BAF2]">Super Market</span></>
+                : <T k="Insurance ka Super Market" />}
             </h2>
             <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-600">
-              A Smart, Simple &amp; Transparent Platform to Explore &amp; Claim Kalyan Bima Coverage up to ₹10 Lakh for Artists, Performers &amp; Families.
+              <T k="A Smart, Simple & Transparent Platform to Explore & Claim Kalyan Bima Coverage up to ₹10 Lakh for Artists, Performers & Families." />
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Link
                 href="/contact"
                 className="inline-flex items-center gap-2 rounded-full border border-[#002970] bg-white px-5 py-2.5 text-xs font-bold text-[#002970] shadow-sm transition-all hover:bg-[#002970] hover:text-white"
               >
-                Get It Now <ArrowRight className="h-3.5 w-3.5" />
+                <T k="Get It Now" /><ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <span className="text-xs font-semibold text-emerald-600">
-                ✓ Instant Digital Policy Card
+                <T k="✓ Instant Digital Policy Card" />
               </span>
             </div>
           </div>
@@ -378,11 +367,11 @@ export default async function HomePage({
                     <BadgeCheck className="h-4 w-4" />
                   </span>
                   <span className="rounded-full bg-[#E6F4FF] px-2 py-0.5 text-[10px] font-bold text-[#0082B8]">
-                    {item.badge}
+                    <T k={item.badge} />
                   </span>
                 </div>
-                <p className="mt-3 text-sm font-bold text-[#002970]">{item.title}</p>
-                <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
+                <p className="mt-3 text-sm font-bold text-[#002970]"><T k={item.title} /></p>
+                <p className="mt-1 text-xs text-slate-500"><T k={item.desc} /></p>
               </div>
             ))}
           </div>
@@ -394,26 +383,26 @@ export default async function HomePage({
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <p className="text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
-              Official Android App
+              <T k="Official Android App" />
             </p>
             <h2 className="mt-1.5 text-2xl font-extrabold leading-tight text-[#002970] sm:text-3xl">
               {tSite(uiLang, 'Aditya Media in Your Pocket')}
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Apply for Acting Auditions, watch Jatra Shorts, play the free Dainika Quiz, and manage your Kalyan Bima policy card — all in one fast, smooth app.
+              <T k="Apply for Acting Auditions, watch Jatra Shorts, play the free Dainika Quiz, and manage your Kalyan Bima policy card — all in one fast, smooth app." />
             </p>
             <ul className="mt-4 space-y-2 text-xs font-semibold text-[#002970]">
               <li className="flex items-center gap-2">
                 <BadgeCheck className="h-4 w-4 text-[#00BAF2]" />
-                Direct Audition Application &amp; Status Tracking
+                <T k="Direct Audition Application & Status Tracking" />
               </li>
               <li className="flex items-center gap-2">
                 <BadgeCheck className="h-4 w-4 text-[#00BAF2]" />
-                Daily Streak Rewards &amp; Free Dainika Quiz
+                <T k="Daily Streak Rewards & Free Dainika Quiz" />
               </li>
               <li className="flex items-center gap-2">
                 <BadgeCheck className="h-4 w-4 text-[#00BAF2]" />
-                100% Odia &amp; English Bilingual Experience
+                <T k="100% Odia & English Bilingual Experience" />
               </li>
             </ul>
             <div className="mt-6">
@@ -421,7 +410,7 @@ export default async function HomePage({
                 href="/contact"
                 className="inline-flex items-center gap-2 rounded-full bg-[#002970] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#00BAF2]"
               >
-                Download Android App <ArrowRight className="h-3.5 w-3.5" />
+                <T k="Download Android App" /><ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
@@ -435,7 +424,7 @@ export default async function HomePage({
       {/* 6. Frequently Asked Questions (SEO + User Clarity) */}
       <section className="mt-12 border-t border-[#E2EEF8] pt-10">
         <h2 className="text-xl font-extrabold text-[#002970] sm:text-2xl">
-          Frequently Asked Questions
+          <T k="Frequently Asked Questions" />
         </h2>
         <div className="mt-5 divide-y divide-[#E2EEF8] rounded-2xl border border-[#E2EEF8] bg-white px-6">
           {[
@@ -458,9 +447,9 @@ export default async function HomePage({
           ].map((faq) => (
             <details key={faq.q} className="group py-4">
               <summary className="cursor-pointer list-none text-sm font-bold text-[#002970] group-open:text-[#00BAF2]">
-                {faq.q}
+                <T k={faq.q} />
               </summary>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{faq.a}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600"><T k={faq.a} /></p>
             </details>
           ))}
         </div>
