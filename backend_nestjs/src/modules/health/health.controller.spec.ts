@@ -5,7 +5,11 @@ jest.mock('@nestjs/common', () => ({
   Res: () => () => undefined,
   Injectable: () => () => undefined,
   SetMetadata: () => () => undefined,
-  Logger: class { warn() {} log() {} error() {} },
+  Logger: class {
+    warn() {}
+    log() {}
+    error() {}
+  },
   HttpStatus: { SERVICE_UNAVAILABLE: 503, OK: 200 },
 }));
 jest.mock('@nestjs/swagger', () => ({

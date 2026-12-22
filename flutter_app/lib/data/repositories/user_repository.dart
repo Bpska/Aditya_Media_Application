@@ -39,7 +39,6 @@ class UserRepository {
     String? name,
     String? gender,
     String? email,
-    String? password,
     String? language,
     bool? nightModeEnabled,
     bool? darkThemeEnabled,
@@ -49,7 +48,6 @@ class UserRepository {
       'name': ?name,
       'gender': ?gender,
       'email': ?email,
-      'password': ?password,
       'languagePref': ?language,
       'nightModeEnabled': ?nightModeEnabled,
       'darkThemeEnabled': ?darkThemeEnabled,
@@ -58,6 +56,17 @@ class UserRepository {
     try {
       final res = await _client.dio.patch('/users/me', data: data);
       return UserModel.fromJson(DioClient.unwrap(res) as Map<String, dynamic>);
+    } catch (e) {
+      throw DioClient.toApiException(e);
+    }
+  }
+
+  Future<void> setInitialPassword(String password) async {
+    try {
+      await _client.dio.post(
+        '/users/me/password/setup',
+        data: {'newPassword': password},
+      );
     } catch (e) {
       throw DioClient.toApiException(e);
     }

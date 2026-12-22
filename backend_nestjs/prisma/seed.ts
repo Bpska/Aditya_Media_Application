@@ -1,13 +1,12 @@
 import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, Language } from '@prisma/client';
+import { PrismaClient, Language, Prisma } from '@prisma/client';
 
-const adapter = new PrismaPg({
-  connectionString:
-    process.env.DATABASE_URL ??
-    'postgresql://aditya:aditya@localhost:5432/aditya_media?schema=public',
-});
+const connectionString = process.env.DATABASE_URL?.trim();
+if (!connectionString) throw new Error('DATABASE_URL is required to seed the database');
+
+const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 function startOfToday(): Date {
@@ -17,6 +16,39 @@ function startOfToday(): Date {
 }
 
 async function main() {
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword?.trim()) {
+    throw new Error('SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.user.findFirst({
+      where: { role: 'superadmin' },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    const phone = process.env.SEED_ADMIN_PHONE?.trim();
+    if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) {
+      throw new Error('SEED_ADMIN_PHONE must be a valid international phone number');
+    }
+    if (Buffer.byteLength(adminPassword, 'utf8') > 72) {
+      throw new Error('SEED_ADMIN_PASSWORD exceeds the bcrypt 72-byte limit');
+    }
+
+    await tx.user.create({
+      data: {
+        phone,
+        email: adminEmail,
+        passwordHash: await bcrypt.hash(adminPassword, 12),
+        name: 'Aditya Admin',
+        role: 'superadmin',
+        languagePref: 'od',
+      },
+    });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
   // Categories
   const categories = [
     { slug: 'jatra', nameOd: 'ଯାତ୍ରା', nameEn: 'Jatra', nameHi: 'जात्रा', sortOrder: 1 },
@@ -27,24 +59,6 @@ async function main() {
   for (const c of categories) {
     await prisma.category.upsert({ where: { slug: c.slug }, update: c, create: c });
   }
-
-  // Admin user (supports both phone OTP and email/password login)
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@adityamedia.app';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456';
-  const passwordHash = await bcrypt.hash(adminPassword, 10);
-
-  await prisma.user.upsert({
-    where: { phone: '+910000000000' },
-    update: { role: 'superadmin', email: adminEmail, passwordHash },
-    create: {
-      phone: '+910000000000',
-      email: adminEmail,
-      passwordHash,
-      name: 'Aditya Admin',
-      role: 'superadmin',
-      languagePref: 'od',
-    },
-  });
 
   // A troupe + village
   await prisma.troupe

@@ -133,9 +133,12 @@ function AppConfig() {
         </Field>
         {c.key === 'home.heroImageUrl' && (
           <div className="mt-3">
-            <ImagePicker value={typeof vals[c.key] === 'string' ? vals[c.key] as string : null}
+            <ImagePicker
+              value={typeof vals[c.key] === 'string' ? vals[c.key] as string : null}
+              ratioHint="Recommended ratio: 16:9 landscape (1280×720 px)"
               onChoose={(image) => setVals((values) => ({ ...values, [c.key]: image.cdnUrl }))}
-              onClear={() => setVals((values) => ({ ...values, [c.key]: '' }))} />
+              onClear={() => setVals((values) => ({ ...values, [c.key]: '' }))}
+            />
           </div>
         )}
       </div>
@@ -189,16 +192,21 @@ function AppConfig() {
             </div>
           )}
           <div className="mt-3">
-            <ImagePicker value={null} onChoose={(image) => addSliderImage(image.cdnUrl)} onClear={() => {}} />
+            <ImagePicker
+              value={null}
+              ratioHint="Recommended ratio: 16:9 landscape (1280×720 px)"
+              onChoose={(image) => addSliderImage(image.cdnUrl)}
+              onClear={() => {}}
+            />
           </div>
         </div>
       </SettingsSection>
-      <SettingsSection title="Website Hero Section (Desktop & Mobile)" description="Upload separate hero banner images for Desktop (16:9 widescreen) and Mobile (portrait/square) views on adityamedia.in.">
+      <SettingsSection title="Website Hero Section (Desktop & Mobile)" description="Upload separate hero banner images with exact ratios so posters fit cleanly without cropping on adityamedia.in.">
         <div className="py-4 first:pt-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-medium text-ink">Desktop Hero Images ({webDesktopHero.length} active)</p>
-              <p className="text-xs text-muted">Shown on desktop &amp; tablet screens (16:9 widescreen recommended). Leave empty to use default slides.</p>
+              <p className="text-sm font-medium text-ink">Desktop Hero Images ({webDesktopHero.length} active) · <span className="text-blue-700">8:3 (1920×720 px)</span></p>
+              <p className="text-xs text-muted">Shown on desktop &amp; tablet screens. Use exact 8:3 widescreen ratio (1920×720 px) so text &amp; posters never crop.</p>
             </div>
             <button type="button" className={btnPrimary} onClick={() => saveImageList('website.heroDesktopImages', webDesktopHero)}>Save desktop</button>
           </div>
@@ -232,15 +240,20 @@ function AppConfig() {
             </div>
           )}
           <div className="mt-3">
-            <ImagePicker value={null} onChoose={(image) => addToList('website.heroDesktopImages', webDesktopHero, image.cdnUrl)} onClear={() => {}} />
+            <ImagePicker
+              value={null}
+              ratioHint="Exact Desktop Hero ratio: 8:3 widescreen (1920×720 px)"
+              onChoose={(image) => addToList('website.heroDesktopImages', webDesktopHero, image.cdnUrl)}
+              onClear={() => {}}
+            />
           </div>
         </div>
 
         <div className="py-4 last:pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-medium text-ink">Mobile View Hero Images ({webMobileHero.length} active)</p>
-              <p className="text-xs text-muted">Completely separate banners shown ONLY on mobile phones (&lt; 768px). Portrait (4:5) or square (1:1) images look best.</p>
+              <p className="text-sm font-medium text-ink">Mobile View Hero Images ({webMobileHero.length} active) · <span className="text-blue-700">4:3 (1200×900 px)</span></p>
+              <p className="text-xs text-muted">Shown ONLY on mobile phones (&lt; 768px). Use exact 4:3 ratio (1200×900 px) for clean mobile framing.</p>
             </div>
             <button type="button" className={btnPrimary} onClick={() => saveImageList('website.heroMobileImages', webMobileHero)}>Save mobile</button>
           </div>
@@ -274,7 +287,12 @@ function AppConfig() {
             </div>
           )}
           <div className="mt-3">
-            <ImagePicker value={null} onChoose={(image) => addToList('website.heroMobileImages', webMobileHero, image.cdnUrl)} onClear={() => {}} />
+            <ImagePicker
+              value={null}
+              ratioHint="Exact Mobile Hero ratio: 4:3 mobile banner (1200×900 px)"
+              onChoose={(image) => addToList('website.heroMobileImages', webMobileHero, image.cdnUrl)}
+              onClear={() => {}}
+            />
           </div>
         </div>
       </SettingsSection>

@@ -6,18 +6,21 @@ export default () => ({
   redis: {
     host: process.env.REDIS_HOST ?? 'localhost',
     port: Number(process.env.REDIS_PORT ?? 6379),
+    username: process.env.REDIS_USERNAME || undefined,
     password: process.env.REDIS_PASSWORD || undefined,
   },
   jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET ?? 'dev_access',
+    accessSecret: process.env.JWT_ACCESS_SECRET,
     accessTtl: process.env.JWT_ACCESS_TTL ?? '900s',
-    refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'dev_refresh',
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
     refreshTtl: process.env.JWT_REFRESH_TTL ?? '30d',
   },
   otp: {
     ttlSeconds: Number(process.env.OTP_TTL_SECONDS ?? 300),
     length: Number(process.env.OTP_LENGTH ?? 6),
     smsProvider: process.env.SMS_PROVIDER ?? 'mock',
+    whatsappProvider: process.env.WHATSAPP_PROVIDER?.trim(),
+    renflairApiKey: process.env.RENFLAIR_WHATSAPP_API_KEY?.trim(),
     appHash: process.env.SMS_APP_HASH ?? '',
   },
   sms: {
@@ -35,6 +38,7 @@ export default () => ({
   storage: {
     provider: process.env.STORAGE_PROVIDER ?? 'supabase', // supabase | s3 | r2
     bucket: process.env.STORAGE_BUCKET ?? 'aditya-media',
+    stagingBucket: process.env.STORAGE_STAGING_BUCKET,
     publicUrl: process.env.STORAGE_PUBLIC_URL ?? '',
     region: process.env.STORAGE_REGION ?? 'auto',
     endpoint: process.env.STORAGE_ENDPOINT ?? '', // set for Cloudflare R2

@@ -1,16 +1,26 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Res,
-  UploadedFile, UseInterceptors,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MediaService } from './media.service';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator';
 import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { CreateUploadUrlDto, UploadImageDto, VideoLinkDto } from './dto/media.dto';
+import { MEDIA_SIZE_LIMITS } from './media-signatures';
 
 @ApiTags('media')
 @ApiBearerAuth()
@@ -55,21 +65,13 @@ export class MediaController {
   @UseInterceptors(
     FileInterceptor('file', {
       dest: 'uploads/tmp',
-      limits: { fileSize: 1024 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        const isVideoMime = /^video\//i.test(file.mimetype);
-        const isVideoExt = /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(file.originalname || '');
-        if (!isVideoMime && !isVideoExt) {
-          return cb(new BadRequestException('Only video files are allowed'), false);
-        }
-        cb(null, true);
-      },
+      limits: { fileSize: MEDIA_SIZE_LIMITS.video, files: 1, fields: 1, fieldSize: 32 },
     }),
   )
   @ApiOperation({ summary: 'Direct video upload (up to 1 GB) with automatic ffmpeg compression' })
   uploadDirectVideo(
     @CurrentUser('id') userId: string,
-    @UploadedFile() file: { originalname: string; mimetype: string; size: number; path: string },
+    @UploadedFile() file: { path: string } | undefined,
     @Body('quality') quality?: string,
   ) {
     return this.media.uploadDirectVideo(userId, file, quality);
@@ -87,14 +89,20 @@ export class MediaController {
   @Post('upload-url')
   @ApiOperation({ summary: 'Get a signed upload URL and create a pending media asset' })
   createUploadUrl(@CurrentUser('id') userId: string, @Body() dto: CreateUploadUrlDto) {
-    return this.media.createUploadUrl(userId, dto.type, dto.filename);
+    return this.media.createUploadUrl(userId, dto.type);
   }
 
   @Roles('editor', 'admin', 'superadmin')
   @Post(':id/complete')
   @ApiOperation({ summary: 'Mark upload complete; triggers CDN/transcode (HLS for video)' })
-  complete(@Param('id', ParseUUIDPipe) id: string) {
-    return this.media.completeUpload(id);
+  complete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthUser) {
+    return this.media.completeUpload(id, actor);
+  }
+
+  @Roles('editor', 'admin', 'superadmin')
+  @Get(':id/upload-status')
+  uploadStatus(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthUser) {
+    return this.media.uploadStatus(id, actor);
   }
 
   @Get(':id')

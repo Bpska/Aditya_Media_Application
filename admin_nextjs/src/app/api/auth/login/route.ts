@@ -3,37 +3,41 @@ import { API, setSession } from '@/lib/session';
 import { isStaff } from '@/lib/rbac';
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as {
-    email?: string;
-    password?: string;
-    phone?: string;
-    code?: string;
-  };
+  if (req.headers.get('content-type')?.split(';', 1)[0].trim() !== 'application/json') {
+    return NextResponse.json({ message: 'Expected JSON' }, { status: 415 });
+  }
+  const body = await req.json().catch(() => null);
+  const isChallenge = typeof body?.challengeId === 'string' && typeof body?.code === 'string';
+  const isLogin = typeof body?.email === 'string' && typeof body?.password === 'string';
+  if (!isChallenge && !isLogin) {
+    return NextResponse.json({ message: 'Enter staff credentials or a verification code' }, { status: 400 });
+  }
 
-  const isPasswordLogin = typeof body.email === 'string' && typeof body.password === 'string';
-  const upstreamUrl = isPasswordLogin ? `${API}/auth/login` : `${API}/auth/otp/verify`;
-  const payload = isPasswordLogin
-    ? { email: body.email, password: body.password }
-    : { phone: body.phone, code: body.code };
-
-  const res = await fetch(upstreamUrl, {
+  const path = isChallenge ? 'auth/login/verify' : 'auth/login';
+  const payload = isChallenge
+    ? { challengeId: body.challengeId, code: body.code }
+    : { email: body.email, password: body.password, staffOnly: true };
+  const res = await fetch(`${API}/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!res) return NextResponse.json({ message: 'Sign-in service unavailable' }, { status: 503 });
+
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg =
-      json?.error?.message ??
-      json?.message ??
-      (isPasswordLogin ? 'Invalid email or password' : 'Invalid code');
-    return NextResponse.json({ message: Array.isArray(msg) ? msg.join(', ') : msg }, { status: 401 });
+    const message = json?.error?.message ?? json?.message ?? 'Sign-in failed';
+    const retryAfter = res.headers.get('retry-after');
+    return NextResponse.json({ message: Array.isArray(message) ? message.join(', ') : message }, {
+      status: res.status,
+      headers: retryAfter ? { 'Retry-After': retryAfter } : undefined,
+    });
   }
-  const d = json.data ?? json;
-  // Only staff roles may enter the panel; normal app users are refused.
-  if (!isStaff(d.user?.role)) {
+  const data = json.data ?? json;
+  if (!isStaff(data.user?.role) || !data.accessToken || !data.refreshToken || !data.sessionExpiresAt) {
     return NextResponse.json({ message: 'This account has no admin access' }, { status: 403 });
   }
-  await setSession({ accessToken: d.accessToken, refreshToken: d.refreshToken }, d.user);
-  return NextResponse.json({ ok: true, role: d.user.role });
+  await setSession(data, data.user);
+  return NextResponse.json({ ok: true });
 }

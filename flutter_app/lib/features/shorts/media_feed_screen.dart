@@ -14,6 +14,7 @@ import '../../providers/auth_controller.dart';
 import '../../providers/content_feed_provider.dart';
 import '../../providers/shorts_provider.dart';
 import '../../widgets/design_widgets.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../widgets/share_text.dart';
 
 class MediaFeedScreen extends ConsumerStatefulWidget {
@@ -285,43 +286,76 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(57),
+        preferredSize: const Size.fromHeight(68),
         child: Material(
-          color: theme.brightness == Brightness.dark
-              ? AppColors.darkSkyNav
-              : AppColors.lightSkyNav,
+          color: isDark ? AppColors.darkSkyNav : AppColors.lightSkyNav,
           child: SafeArea(
             bottom: false,
-            child: Container(
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: outlineColor)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SizedBox(width: 48),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.brown,
-                      border: Border.all(color: AppColors.amber, width: 2),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+              child: LiquidGlass(
+                dark: isDark,
+                blur: false,
+                borderRadius: BorderRadius.circular(999),
+                padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        border: Border.all(
+                          color: AppColors.amber.withValues(alpha: 0.45),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.brown.withValues(alpha: 0.14),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/design/brand_logo.jpeg',
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                          cacheWidth: 120,
+                        ),
+                      ),
                     ),
-                    child: const DesignImage(
-                      'home_modern_bento',
-                      0,
-                      radius: 99,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        AppLanguage.text(context, 'Community'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : AppColors.brown,
+                        ),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: AppLanguage.text(context, 'Search'),
-                    onPressed: () => context.push('/search'),
-                    icon: const Icon(Icons.search_rounded, size: 22),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    DecoratedBox(
+                      decoration: designHeaderPill(context),
+                      child: IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        padding: EdgeInsets.zero,
+                        tooltip: AppLanguage.text(context, 'Search'),
+                        onPressed: () => context.push('/search'),
+                        icon: const Icon(Icons.search_rounded, size: 21),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -712,13 +746,12 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                                                       const EdgeInsets.all(
                                                                         6,
                                                                       ),
-                                                                  decoration:
-                                                                      const BoxDecoration(
-                                                                        shape: BoxShape
-                                                                            .circle,
-                                                                        color: Colors
-                                                                            .black54,
-                                                                      ),
+                                                                  decoration: const BoxDecoration(
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                    color: Colors
+                                                                        .black54,
+                                                                  ),
                                                                   child: Icon(
                                                                     _inlineMuted
                                                                         ? Icons
@@ -742,13 +775,12 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                                                       const EdgeInsets.all(
                                                                         6,
                                                                       ),
-                                                                  decoration:
-                                                                      const BoxDecoration(
-                                                                        shape: BoxShape
-                                                                            .circle,
-                                                                        color: Colors
-                                                                            .black54,
-                                                                      ),
+                                                                  decoration: const BoxDecoration(
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                    color: Colors
+                                                                        .black54,
+                                                                  ),
                                                                   child: const Icon(
                                                                     Icons
                                                                         .open_in_full_rounded,
@@ -771,19 +803,18 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                                                 true,
                                                             padding:
                                                                 EdgeInsets.zero,
-                                                            colors:
-                                                                const VideoProgressColors(
-                                                                  playedColor:
-                                                                      Color(
-                                                                        0xFFFF0033,
-                                                                      ),
-                                                                  bufferedColor:
-                                                                      Colors
-                                                                          .white38,
-                                                                  backgroundColor:
-                                                                      Colors
-                                                                          .white12,
-                                                                ),
+                                                            colors: const VideoProgressColors(
+                                                              playedColor:
+                                                                  Color(
+                                                                    0xFFFF0033,
+                                                                  ),
+                                                              bufferedColor:
+                                                                  Colors
+                                                                      .white38,
+                                                              backgroundColor:
+                                                                  Colors
+                                                                      .white12,
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
@@ -801,7 +832,11 @@ class _MediaFeedScreenState extends ConsumerState<MediaFeedScreen> {
                                                         memCacheWidth: 960,
                                                         fit: BoxFit.cover,
                                                         errorWidget:
-                                                            (_, _, _) => ColoredBox(
+                                                            (
+                                                              _,
+                                                              _,
+                                                              _,
+                                                            ) => ColoredBox(
                                                               color: theme
                                                                   .colorScheme
                                                                   .surfaceContainerHighest,

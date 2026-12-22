@@ -22,15 +22,22 @@ export class PushService implements OnModuleInit {
     const clientEmail = this.config.get<string>('fcm.clientEmail');
     const privateKey = this.config.get<string>('fcm.privateKey');
     if (!projectId || !clientEmail || !privateKey) {
-      this.logger.warn('FCM not configured (FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY); push is disabled');
+      this.logger.warn(
+        'FCM not configured (FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY); push is disabled',
+      );
       return;
     }
     // Lazy require: avoids load cost when push is disabled.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const admin = require('firebase-admin');
     this.app = admin.apps.length
       ? admin.app()
       : admin.initializeApp({
-          credential: admin.credential.cert({ projectId, clientEmail, privateKey: privateKey.replace(/\\n/g, '\n') }),
+          credential: admin.credential.cert({
+            projectId,
+            clientEmail,
+            privateKey: privateKey.replace(/\\n/g, '\n'),
+          }),
         });
   }
 
@@ -44,8 +51,15 @@ export class PushService implements OnModuleInit {
   }
 
   async sendToUser(userId: string, title: string, body: string, data?: Record<string, string>) {
-    const tokens = await this.prisma.deviceToken.findMany({ where: { userId, user: this.pushEligibleUser() } });
-    return this.sendToTokens(tokens.map((t) => t.token), title, body, data);
+    const tokens = await this.prisma.deviceToken.findMany({
+      where: { userId, user: this.pushEligibleUser() },
+    });
+    return this.sendToTokens(
+      tokens.map((t) => t.token),
+      title,
+      body,
+      data,
+    );
   }
 
   async broadcast(title: string, body: string, data?: Record<string, string>) {
@@ -63,7 +77,12 @@ export class PushService implements OnModuleInit {
         ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
       });
       if (batch.length === 0) break;
-      const res = await this.sendToTokens(batch.map((t) => t.token), title, body, data);
+      const res = await this.sendToTokens(
+        batch.map((t) => t.token),
+        title,
+        body,
+        data,
+      );
       sent += res.sent;
       failed += res.failed;
       cursor = batch[batch.length - 1].id;
@@ -77,14 +96,24 @@ export class PushService implements OnModuleInit {
     const now = new Date(Date.now() + 330 * 60_000);
     const localMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
     const quietHours = localMinutes >= 22 * 60 + 30 || localMinutes < 7 * 60;
-    return { status: 'active' as const, notificationsEnabled: true, ...(quietHours ? { nightModeEnabled: false } : {}) };
+    return {
+      status: 'active' as const,
+      notificationsEnabled: true,
+      ...(quietHours ? { nightModeEnabled: false } : {}),
+    };
   }
 
-  private async sendToTokens(tokens: string[], title: string, body: string, data?: Record<string, string>) {
+  private async sendToTokens(
+    tokens: string[],
+    title: string,
+    body: string,
+    data?: Record<string, string>,
+  ) {
     if (!this.app || tokens.length === 0) {
       this.logger.log(`[PUSH no-op] "${title}" to ${tokens.length} device(s)`);
       return { sent: 0, failed: 0 };
     }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const admin = require('firebase-admin');
     const messaging = admin.messaging(this.app);
     let sent = 0;
@@ -92,7 +121,11 @@ export class PushService implements OnModuleInit {
     const batches: string[][] = [];
     for (let i = 0; i < tokens.length; i += 500) batches.push(tokens.slice(i, i + 500));
     for (const batch of batches) {
-      const res = await messaging.sendEachForMulticast({ tokens: batch, notification: { title, body }, data });
+      const res = await messaging.sendEachForMulticast({
+        tokens: batch,
+        notification: { title, body },
+        data,
+      });
       sent += res.successCount;
       failed += res.failureCount;
       const items: { r: { success: boolean; error?: { code?: string } }; token: string }[] =
@@ -101,9 +134,12 @@ export class PushService implements OnModuleInit {
           token: batch[i],
         }));
       const stale = items
-        .filter(({ r }) => !r.success && r.error?.code === 'messaging/registration-token-not-registered')
+        .filter(
+          ({ r }) => !r.success && r.error?.code === 'messaging/registration-token-not-registered',
+        )
         .map(({ token }) => token);
-      if (stale.length) await this.prisma.deviceToken.deleteMany({ where: { token: { in: stale } } });
+      if (stale.length)
+        await this.prisma.deviceToken.deleteMany({ where: { token: { in: stale } } });
     }
     return { sent, failed };
   }

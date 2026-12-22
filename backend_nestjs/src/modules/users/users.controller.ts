@@ -7,6 +7,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PushService } from '../notifications/push/push.service';
 import { IsIn, IsOptional, IsString } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
+import { ChangePasswordDto, SetPasswordDto } from './dto/password.dto';
 
 class DeviceTokenDto {
   @IsString() token!: string;
@@ -37,6 +39,26 @@ export class UsersController {
   @ApiOperation({ summary: 'Update the current user profile' })
   updateMe(@CurrentUser('id') id: string, @Body() dto: UpdateUserDto) {
     return this.users.update(id, dto);
+  }
+
+  @Post('me/password/setup')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  setPassword(
+    @CurrentUser('id') id: string,
+    @CurrentUser('sessionId') sessionId: string,
+    @Body() dto: SetPasswordDto,
+  ) {
+    return this.users.setPassword(id, sessionId, dto.newPassword);
+  }
+
+  @Post('me/password/change')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  changePassword(
+    @CurrentUser('id') id: string,
+    @CurrentUser('sessionId') sessionId: string,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.users.changePassword(id, sessionId, dto);
   }
 
   @Delete('me')

@@ -1,17 +1,30 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { AdjustPointsDto, AdminArticleListDto, AdminListDto } from './dto/admin.dto';
+import { SessionService } from '../auth/session.service';
 
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
-  private audit(actorId: string, action: string, entity: string, entityId?: string, meta?: Prisma.InputJsonValue) {
+  private audit(
+    actorId: string,
+    action: string,
+    entity: string,
+    entityId?: string,
+    meta?: Prisma.InputJsonValue,
+  ) {
     return this.prisma.auditLog.create({ data: { actorId, action, entity, entityId, meta } });
   }
 
@@ -21,55 +34,74 @@ export class AdminService {
     const since = new Date(Date.now() - 29 * 86400000);
     since.setHours(0, 0, 0, 0);
 
-    const [users, newToday, articles, published, hiddenComments, comments, topArticles, recent, recentAudit, topStreaks, langGroups, statusGroups, shortAgg, todayPollVotes, todayQuizAttempts, pendingCorrections] =
-      await Promise.all([
-        this.prisma.user.count({ where: { role: 'user', deletedAt: null } }),
-        this.prisma.user.count({ where: { createdAt: { gte: today }, role: 'user' } }),
-        this.prisma.article.count({ where: { deletedAt: null } }),
-        this.prisma.article.count({ where: { status: 'published', deletedAt: null } }),
-        this.prisma.comment.count({ where: { isHidden: true } }),
-        this.prisma.comment.count(),
-        this.prisma.article.findMany({
-          where: { status: 'published', deletedAt: null },
-          orderBy: { viewCount: 'desc' },
-          take: 5,
-          select: { id: true, title: true, viewCount: true, language: true },
-        }),
-        this.prisma.$queryRaw<{ day: Date; count: number }[]>`
+    const [
+      users,
+      newToday,
+      articles,
+      published,
+      hiddenComments,
+      comments,
+      topArticles,
+      recent,
+      recentAudit,
+      topStreaks,
+      langGroups,
+      statusGroups,
+      shortAgg,
+      todayPollVotes,
+      todayQuizAttempts,
+      pendingCorrections,
+    ] = await Promise.all([
+      this.prisma.user.count({ where: { role: 'user', deletedAt: null } }),
+      this.prisma.user.count({ where: { createdAt: { gte: today }, role: 'user' } }),
+      this.prisma.article.count({ where: { deletedAt: null } }),
+      this.prisma.article.count({ where: { status: 'published', deletedAt: null } }),
+      this.prisma.comment.count({ where: { isHidden: true } }),
+      this.prisma.comment.count(),
+      this.prisma.article.findMany({
+        where: { status: 'published', deletedAt: null },
+        orderBy: { viewCount: 'desc' },
+        take: 5,
+        select: { id: true, title: true, viewCount: true, language: true },
+      }),
+      this.prisma.$queryRaw<{ day: Date; count: number }[]>`
           SELECT DATE("createdAt") AS day, COUNT(*)::int AS count
           FROM users
           WHERE role = 'user' AND "createdAt" >= ${since}
           GROUP BY 1
         `,
-        this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 }),
-        this.prisma.user.findMany({
-          where: { role: 'user', deletedAt: null, streakCount: { gt: 0 } },
-          orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
-          take: 5,
-          select: { id: true, name: true, phone: true, streakCount: true, points: true },
-        }),
-        this.prisma.article.groupBy({
-          by: ['language'],
-          where: { deletedAt: null },
-          _count: { id: true },
-        }),
-        this.prisma.article.groupBy({
-          by: ['status'],
-          where: { deletedAt: null },
-          _count: { id: true },
-        }),
-        this.prisma.jatraShort.aggregate({
-          where: { deletedAt: null },
-          _sum: { viewCount: true },
-        }),
-        this.prisma.pollVote.count({ where: { createdAt: { gte: today } } }),
-        this.prisma.quizAttempt.count({ where: { createdAt: { gte: today } } }),
-        this.prisma.villageCorrection.count({ where: { status: 'pending' } }),
-      ]);
+      this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 }),
+      this.prisma.user.findMany({
+        where: { role: 'user', deletedAt: null, streakCount: { gt: 0 } },
+        orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
+        take: 5,
+        select: { id: true, name: true, phone: true, streakCount: true, points: true },
+      }),
+      this.prisma.article.groupBy({
+        by: ['language'],
+        where: { deletedAt: null },
+        _count: { id: true },
+      }),
+      this.prisma.article.groupBy({
+        by: ['status'],
+        where: { deletedAt: null },
+        _count: { id: true },
+      }),
+      this.prisma.jatraShort.aggregate({
+        where: { deletedAt: null },
+        _sum: { viewCount: true },
+      }),
+      this.prisma.pollVote.count({ where: { createdAt: { gte: today } } }),
+      this.prisma.quizAttempt.count({ where: { createdAt: { gte: today } } }),
+      this.prisma.villageCorrection.count({ where: { status: 'pending' } }),
+    ]);
 
     const actorIds = [...new Set(recentAudit.map((a) => a.actorId))];
     const actors = actorIds.length
-      ? await this.prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, phone: true } })
+      ? await this.prisma.user.findMany({
+          where: { id: { in: actorIds } },
+          select: { id: true, name: true, phone: true },
+        })
       : [];
     const actorName = new Map(actors.map((a) => [a.id, a.name ?? a.phone]));
     const recentActivity = recentAudit.map((a) => ({
@@ -99,7 +131,13 @@ export class AdminService {
     }));
 
     return {
-      users, newToday, articles, published, comments, hiddenComments, topArticles,
+      users,
+      newToday,
+      articles,
+      published,
+      comments,
+      hiddenComments,
+      topArticles,
       signups: [...perDay].map(([date, count]) => ({ date, count })),
       recentActivity,
       topStreaks,
@@ -153,7 +191,14 @@ export class AdminService {
           createdAt: true,
           updatedAt: true,
           myVillage: {
-            select: { id: true, name: true, district: true, pin: true, block: true, policeStation: true },
+            select: {
+              id: true,
+              name: true,
+              district: true,
+              pin: true,
+              block: true,
+              policeStation: true,
+            },
           },
           _count: {
             select: { referrals: true, comments: true, bookmarks: true, insurancePolicies: true },
@@ -205,14 +250,27 @@ export class AdminService {
 
   async setInsuranceStatus(actorId: string, id: string, status: 'pending' | 'active' | 'rejected') {
     return this.prisma.$transaction(async (tx) => {
-      const policy = await tx.insurancePolicy.findUnique({ where: { id }, select: { status: true } });
+      const policy = await tx.insurancePolicy.findUnique({
+        where: { id },
+        select: { status: true },
+      });
       if (!policy) throw new NotFoundException('Insurance policy not found');
       if (policy.status === status) return { id, status };
-      if (policy.status !== 'pending' || status === 'pending') throw new ConflictException('Application review is closed');
-      const changed = await tx.insurancePolicy.updateMany({ where: { id, status: 'pending' }, data: { status } });
+      if (policy.status !== 'pending' || status === 'pending')
+        throw new ConflictException('Application review is closed');
+      const changed = await tx.insurancePolicy.updateMany({
+        where: { id, status: 'pending' },
+        data: { status },
+      });
       if (!changed.count) throw new ConflictException('Application changed. Refresh and retry.');
       await tx.auditLog.create({
-        data: { actorId, action: `insurance.${status}`, entity: 'insurance_policy', entityId: id, meta: { from: policy.status } },
+        data: {
+          actorId,
+          action: `insurance.${status}`,
+          entity: 'insurance_policy',
+          entityId: id,
+          meta: { from: policy.status },
+        },
       });
       return { id, status };
     });
@@ -224,7 +282,12 @@ export class AdminService {
       role: 'user',
       ...(q.status === 'active' ? { streakCount: { gt: 0 } } : {}),
       ...(q.search
-        ? { OR: [{ phone: { contains: q.search } }, { name: { contains: q.search, mode: 'insensitive' } }] }
+        ? {
+            OR: [
+              { phone: { contains: q.search } },
+              { name: { contains: q.search, mode: 'insensitive' } },
+            ],
+          }
         : {}),
     };
     const [items, total] = await Promise.all([
@@ -233,7 +296,15 @@ export class AdminService {
         orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
         skip: (q.page - 1) * q.limit,
         take: q.limit,
-        select: { id: true, phone: true, name: true, status: true, points: true, streakCount: true, createdAt: true },
+        select: {
+          id: true,
+          phone: true,
+          name: true,
+          status: true,
+          points: true,
+          streakCount: true,
+          createdAt: true,
+        },
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -241,17 +312,33 @@ export class AdminService {
   }
 
   async setUserStatus(actorId: string, id: string, status: 'active' | 'suspended') {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException('User not found');
-    if (user.role !== 'user') throw new ForbiddenException('Staff accounts cannot be suspended here');
-    const updated = await this.prisma.user.update({ where: { id }, data: { status } });
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, id);
+      const user = await tx.user.findUnique({ where: { id } });
+      if (!user || user.deletedAt) throw new NotFoundException('User not found');
+      if (user.role !== 'user')
+        throw new ForbiddenException('Staff accounts cannot be suspended here');
+      const result = await tx.user.update({
+        where: { id },
+        data: { status },
+        select: { id: true, status: true },
+      });
+      if (status === 'suspended') await this.sessions.revokeAll(tx, id);
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: `user.${status}`,
+          entity: 'user',
+          entityId: id,
+          meta: { from: user.status },
+        },
+      });
+      return result;
+    });
     if (status === 'suspended') {
-      await this.prisma.refreshToken.updateMany({ where: { userId: id, revoked: false }, data: { revoked: true } });
+      this.sessions.notifyRevoked(id);
     }
-    // Suspension must take effect immediately, not after the 30s status-cache TTL in JwtStrategy.
-    await this.redis.del(`user:status:${id}`);
-    await this.audit(actorId, `user.${status}`, 'user', id, { from: user.status });
-    return { id: updated.id, status: updated.status };
+    return updated;
   }
 
   async adjustPoints(actorId: string, id: string, dto: AdjustPointsDto) {
@@ -265,7 +352,13 @@ export class AdminService {
         data: { userId: id, delta: applied, reason: `Admin adjustment: ${dto.reason}` },
       }),
       this.prisma.auditLog.create({
-        data: { actorId, action: 'user.points', entity: 'user', entityId: id, meta: { delta: applied, reason: dto.reason } },
+        data: {
+          actorId,
+          action: 'user.points',
+          entity: 'user',
+          entityId: id,
+          meta: { delta: applied, reason: dto.reason },
+        },
       }),
     ]);
     return { id, points };
@@ -280,11 +373,23 @@ export class AdminService {
     };
     const [items, total] = await Promise.all([
       this.prisma.article.findMany({
-        where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit,
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
         select: {
-          id: true, title: true, slug: true, kind: true, language: true, status: true, isBreaking: true,
+          id: true,
+          title: true,
+          slug: true,
+          kind: true,
+          language: true,
+          status: true,
+          isBreaking: true,
           coverMedia: { select: { cdnUrl: true } },
-          viewCount: true, publishedAt: true, scheduledAt: true, createdAt: true,
+          viewCount: true,
+          publishedAt: true,
+          scheduledAt: true,
+          createdAt: true,
           category: { select: { id: true, slug: true, nameOd: true, nameEn: true, nameHi: true } },
           _count: { select: { bookmarks: true, comments: true, likes: true } },
         },
@@ -306,12 +411,19 @@ export class AdminService {
     return { items: enriched, total, page: q.page, limit: q.limit };
   }
 
-  async setArticleStatus(actorId: string, id: string, status: 'draft' | 'scheduled' | 'published' | 'archived') {
+  async setArticleStatus(
+    actorId: string,
+    id: string,
+    status: 'draft' | 'scheduled' | 'published' | 'archived',
+  ) {
     const a = await this.prisma.article.findFirst({ where: { id, deletedAt: null } });
     if (!a) throw new NotFoundException('Article not found');
     const updated = await this.prisma.article.update({
       where: { id },
-      data: { status, ...(status === 'published' && !a.publishedAt ? { publishedAt: new Date() } : {}) },
+      data: {
+        status,
+        ...(status === 'published' && !a.publishedAt ? { publishedAt: new Date() } : {}),
+      },
     });
     await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
     await this.audit(actorId, `article.${status}`, 'article', id, { from: a.status });
@@ -319,12 +431,23 @@ export class AdminService {
   }
 
   async comments(q: AdminListDto) {
-    const where: Prisma.CommentWhereInput = q.status === 'hidden' ? { isHidden: true } : q.status === 'visible' ? { isHidden: false } : {};
+    const where: Prisma.CommentWhereInput =
+      q.status === 'hidden'
+        ? { isHidden: true }
+        : q.status === 'visible'
+          ? { isHidden: false }
+          : {};
     const [items, total] = await Promise.all([
       this.prisma.comment.findMany({
-        where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit,
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
         select: {
-          id: true, body: true, isHidden: true, createdAt: true,
+          id: true,
+          body: true,
+          isHidden: true,
+          createdAt: true,
           user: { select: { id: true, phone: true, name: true } },
           article: { select: { id: true, title: true } },
         },
@@ -344,7 +467,11 @@ export class AdminService {
 
   async auditLog(q: AdminListDto) {
     const [items, total] = await Promise.all([
-      this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit }),
+      this.prisma.auditLog.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
+      }),
       this.prisma.auditLog.count(),
     ]);
     return { items, total, page: q.page, limit: q.limit };

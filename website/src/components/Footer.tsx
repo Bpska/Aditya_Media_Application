@@ -115,7 +115,7 @@ export default function Footer() {
             {t('App Services & Legal')}
           </h3>
           <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
-            <li><Link href="/about" className="transition-colors hover:text-[#00BAF2]"><T k="About Aditya Food & Media" /></Link></li>
+            <li><Link href="/about" className="transition-colors hover:text-[#00BAF2]"><T k="About Aditya Media" /></Link></li>
             <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]"><T k="Acting Auditions & Calls" /></Link></li>
             <li><Link href="/about#download" className="transition-colors hover:text-[#00BAF2]"><T k="Jatra Kalyan Bima Welfare" /></Link></li>
             <li><Link href="/privacy" className="transition-colors hover:text-[#00BAF2]"><T k="Privacy Policy (DPDP)" /></Link></li>
@@ -131,17 +131,20 @@ export default function Footer() {
           <ul className="mt-3.5 space-y-3 text-sm text-slate-600">
             <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#00BAF2]" />
-              <span><T k="Aditya Food & Media, Bhubaneswar, Khordha, Odisha — 751001" /></span>
+              <span><T k="Aditya Media, Bhubaneswar, Khordha, Odisha — 751001" /></span>
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="h-4 w-4 shrink-0 text-[#00BAF2]" />
-              <a href="mailto:contact@adityafoodsandmedia.com" className="hover:text-[#002970]">
-                contact@adityafoodsandmedia.com
+              <a href="mailto:contact@adityamedia.in" className="hover:text-[#002970]">
+                contact@adityamedia.in
               </a>
             </li>
             <li className="flex items-center gap-2.5">
               <Phone className="h-4 w-4 shrink-0 text-[#00BAF2]" />
               <span className="font-semibold text-[#002970]"><T k="24/7 Support · WhatsApp & Email Desk" /></span>
+            </li>
+            <li className="text-xs font-semibold text-slate-500">
+              GSTIN: <span className="font-mono text-[#002970]">21AANCR5316E1ZN</span>
             </li>
           </ul>
           {/* Original Social Media SVG Icons */}
@@ -198,7 +201,7 @@ export default function Footer() {
       <div className="bg-[#002970] text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs text-sky-100/90 sm:px-6">
           <span>
-            © {new Date().getFullYear()}{' '}<T k="Aditya Food & Media. All rights reserved. · ଓଡ଼ିଆ · English · हिन्दी" />
+            © {new Date().getFullYear()}{' '}<T k="Aditya Media. All rights reserved. · ଓଡ଼ିଆ · English · हिन्दी" />
           </span>
           <span><T k="Engineered by Logisaar Technology Pvt Ltd" /></span>
         </div>

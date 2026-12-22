@@ -40,13 +40,16 @@ export class PushQueue implements OnModuleDestroy {
       this.worker = new Worker<PushJob>(
         'push',
         async (job: Job<PushJob>) => {
-          if (job.data.kind === 'broadcast') return this.push.broadcast(job.data.title, job.data.body);
+          if (job.data.kind === 'broadcast')
+            return this.push.broadcast(job.data.title, job.data.body);
           return this.push.sendToUser(job.data.userId!, job.data.title, job.data.body);
         },
         { connection, concurrency: 5 },
       );
       this.worker.on('failed', (job, err) => {
-        this.logger.error(`Push job ${job?.id ?? 'unknown'} (${job?.data.kind}) failed: ${err.message}`);
+        this.logger.error(
+          `Push job ${job?.id ?? 'unknown'} (${job?.data.kind}) failed: ${err.message}`,
+        );
       });
       this.worker.on('error', (err) => this.logger.warn(`Worker error: ${err.message}`));
     } catch (e) {
@@ -59,7 +62,9 @@ export class PushQueue implements OnModuleDestroy {
     try {
       await this.queue.add('broadcast', { kind: 'broadcast', title, body });
     } catch (err) {
-      this.logger.warn(`Enqueue failed, falling back to inline broadcast: ${(err as Error).message}`);
+      this.logger.warn(
+        `Enqueue failed, falling back to inline broadcast: ${(err as Error).message}`,
+      );
       return this.push.broadcast(title, body);
     }
   }
@@ -69,7 +74,9 @@ export class PushQueue implements OnModuleDestroy {
     try {
       await this.queue.add('user', { kind: 'user', userId, title, body });
     } catch (err) {
-      this.logger.warn(`Enqueue failed, falling back to inline user push: ${(err as Error).message}`);
+      this.logger.warn(
+        `Enqueue failed, falling back to inline user push: ${(err as Error).message}`,
+      );
       return this.push.sendToUser(userId, title, body);
     }
   }

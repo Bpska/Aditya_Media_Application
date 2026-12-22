@@ -19,8 +19,15 @@ export class InsuranceService {
         where: publicOnly ? { isPublished: true } : {},
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: {
-          id: true, nameEnglish: true, nameOdia: true, yearlyPremium: true, coverAmount: true,
-          description: true, isPopular: true, isPublished: true, sortOrder: true,
+          id: true,
+          nameEnglish: true,
+          nameOdia: true,
+          yearlyPremium: true,
+          coverAmount: true,
+          description: true,
+          isPopular: true,
+          isPublished: true,
+          sortOrder: true,
         },
       });
     return publicOnly ? this.redis.getOrSet(CACHE_KEYS.insurancePlansPublic, 300, query) : query();
@@ -49,18 +56,27 @@ export class InsuranceService {
     }
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM insurance_plans WHERE id = ${dto.planId} FOR SHARE`;
-      const plan = await tx.insurancePlan.findFirst({ where: { id: dto.planId, isPublished: true } });
+      const plan = await tx.insurancePlan.findFirst({
+        where: { id: dto.planId, isPublished: true },
+      });
       if (!plan) throw new NotFoundException('This insurance plan is no longer available');
       const prefix = plan.id[0].toUpperCase();
       return tx.insurancePolicy.create({
         data: {
-          userId, planId: plan.id, planName: plan.nameEnglish, yearlyPremium: plan.yearlyPremium,
+          userId,
+          planId: plan.id,
+          planName: plan.nameEnglish,
+          yearlyPremium: plan.yearlyPremium,
           coverAmount: plan.coverAmount,
           policyNumber: 'JKB-' + prefix + '-' + randomUUID().replaceAll('-', '').toUpperCase(),
-          fullName: dto.fullName.trim(), aadhaarLast4: digits.slice(-4),
-          team: dto.team?.trim() || null, artistRole: dto.artistRole?.trim() || null,
-          nomineeName: dto.nomineeName.trim(), nomineeRelation: dto.nomineeRelation.trim(),
-          dpdpConsent: dto.dpdpConsent, status: 'pending',
+          fullName: dto.fullName.trim(),
+          aadhaarLast4: digits.slice(-4),
+          team: dto.team?.trim() || null,
+          artistRole: dto.artistRole?.trim() || null,
+          nomineeName: dto.nomineeName.trim(),
+          nomineeRelation: dto.nomineeRelation.trim(),
+          dpdpConsent: dto.dpdpConsent,
+          status: 'pending',
           validUntil: '31 March ' + (new Date().getFullYear() + 1),
         },
       });

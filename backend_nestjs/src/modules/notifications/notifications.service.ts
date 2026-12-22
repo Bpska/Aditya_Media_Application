@@ -24,7 +24,12 @@ export class NotificationsService {
       }),
       this.prisma.notification.count({ where: { OR: [{ userId }, { userId: null }] } }),
     ]);
-    return paginate(items.map(({ reads, ...item }) => ({ ...item, isRead: item.isRead || reads.length > 0 })), total, page, limit);
+    return paginate(
+      items.map(({ reads, ...item }) => ({ ...item, isRead: item.isRead || reads.length > 0 })),
+      total,
+      page,
+      limit,
+    );
   }
 
   async create(userId: string | null, type: NotificationType, title: string, body?: string) {
@@ -51,7 +56,10 @@ export class NotificationsService {
 
   async markAllRead(userId: string) {
     const [personal, broadcasts] = await this.prisma.$transaction([
-      this.prisma.notification.updateMany({ where: { userId, isRead: false }, data: { isRead: true } }),
+      this.prisma.notification.updateMany({
+        where: { userId, isRead: false },
+        data: { isRead: true },
+      }),
       this.prisma.$executeRaw`
         INSERT INTO notification_reads ("notificationId", "userId")
         SELECT id, ${userId}::uuid FROM notifications WHERE "userId" IS NULL

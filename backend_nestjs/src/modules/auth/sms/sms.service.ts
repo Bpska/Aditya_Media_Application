@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Msg91Provider } from './msg91.provider';
 import { TwilioProvider } from './twilio.provider';
 import { SmsProvider } from './sms-provider.interface';
+import { RenflairProvider } from './renflair.provider';
 
 /**
  * SMS/OTP sender. SMS_PROVIDER selects mock | msg91 | twilio.
@@ -18,7 +19,12 @@ export class SmsService {
     private readonly config: ConfigService,
     private readonly msg91: Msg91Provider,
     private readonly twilio: TwilioProvider,
+    private readonly renflair: RenflairProvider,
   ) {}
+
+  usesRenflair(channel: 'whatsapp' | 'sms'): boolean {
+    return channel === 'whatsapp' && this.config.get<string>('otp.whatsappProvider') === 'renflair';
+  }
 
   private provider(): SmsProvider | null {
     switch (this.config.get<string>('otp.smsProvider') ?? 'mock') {
@@ -31,11 +37,20 @@ export class SmsService {
     }
   }
 
-  async sendOtp(phone: string, code: string): Promise<void> {
+  async sendOtp(
+    phone: string,
+    code: string,
+    channel: 'whatsapp' | 'sms' = 'whatsapp',
+  ): Promise<void> {
+    if (this.usesRenflair(channel)) return this.renflair.sendOtp(phone, code);
+
     const appHash = this.config.get<string>('otp.appHash');
-    const message = appHash
-      ? `${code} is your Aditya Media OTP. Do not share it.\n${appHash}`
-      : `${code} is your Aditya Media OTP. Do not share it.`;
+    const message =
+      channel === 'whatsapp'
+        ? `${code} is your Aditya Media WhatsApp verification OTP. Do not share it.`
+        : appHash
+          ? `${code} is your Aditya Media OTP. Do not share it.\n${appHash}`
+          : `${code} is your Aditya Media OTP. Do not share it.`;
 
     const provider = this.provider();
     if (!provider) {
@@ -43,7 +58,8 @@ export class SmsService {
         this.logger.error('SMS_PROVIDER is "mock" in production; OTP was not sent.');
         throw new Error('SMS sending is not configured');
       }
-      this.logger.log(`[MOCK SMS] OTP for ${phone} is ${code}`);
+      const tag = channel === 'whatsapp' ? 'MOCK WHATSAPP' : 'MOCK SMS';
+      this.logger.log(`[${tag}] OTP for ${phone} is ${code}`);
       return;
     }
     await provider.send(phone, message);

@@ -13,7 +13,9 @@ export class TwilioProvider implements SmsProvider {
     const token = this.config.get<string>('sms.twilio.authToken');
     const from = this.config.get<string>('sms.twilio.from');
     if (!sid || !token || !from) {
-      this.logger.warn('Twilio not configured (SMS_TWILIO_SID / SMS_TWILIO_TOKEN / SMS_TWILIO_FROM); message not sent');
+      this.logger.warn(
+        'Twilio not configured (SMS_TWILIO_SID / SMS_TWILIO_TOKEN / SMS_TWILIO_FROM); message not sent',
+      );
       return;
     }
     const body = new URLSearchParams({ To: phone, From: from, Body: message });

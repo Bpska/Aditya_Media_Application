@@ -26,6 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _sendingOtp = false;
   bool _verifying = false;
   bool _otpSent = false;
+  bool _dpdpConsent = false;
   int _otpLength = 6;
   int _secondsLeft = 0;
   Timer? _timer;
@@ -43,7 +44,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _startCountdown() {
     _timer?.cancel();
-    setState(() => _secondsLeft = 45);
+    setState(() => _secondsLeft = 60);
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       if (_secondsLeft <= 1) {
@@ -66,6 +67,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       setState(() => _error = 'Enter a valid mobile number');
       return;
     }
+    if (!_dpdpConsent) {
+      setState(
+        () => _error =
+            'Please accept the Privacy Policy & DPDP data consent to continue',
+      );
+      return;
+    }
     setState(() {
       _sendingOtp = true;
       _error = null;
@@ -82,11 +90,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       });
       _startCountdown();
       _otpFocus.requestFocus();
-      if (result.devCode != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Dev OTP: ${result.devCode}')));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLanguage.text(context, 'OTP sent to your WhatsApp number'),
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -95,6 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _verifyOtp() async {
+    if (_verifying) return;
     final code = _otpCtrl.text.trim();
     if (code.length < _otpLength) {
       setState(() => _error = 'Enter the $_otpLength-digit OTP');
@@ -111,8 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
       final needsProfile =
           (user.name == null || user.name!.trim().isEmpty) ||
-          (user.email == null || user.email!.trim().isEmpty) ||
-          (user.gender == null || user.gender!.trim().isEmpty);
+          (user.email == null || user.email!.trim().isEmpty);
       if (!needsProfile) {
         ref.read(authControllerProvider.notifier).setAuthenticated(user);
         return;
@@ -130,133 +140,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
-  }
-
-  Future<void> _openGmailLogin() async {
-    final emailCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    var obscure = true;
-    var busy = false;
-    String? modalError;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (sheetCtx, setSheetState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              MediaQuery.viewInsetsOf(sheetCtx).bottom + 24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  AppLanguage.text(context, 'Continue with Gmail'),
-                  style: Theme.of(sheetCtx).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  AppLanguage.text(
-                    context,
-                    'Sign in directly using your registered Gmail and password.',
-                  ),
-                  style: Theme.of(sheetCtx).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Gmail / Email Address',
-                    prefixIcon: Icon(Icons.mail_outline_rounded),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: obscure,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      onPressed: () => setSheetState(() => obscure = !obscure),
-                      icon: Icon(
-                        obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                    ),
-                  ),
-                ),
-                if (modalError != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    modalError!,
-                    style: Theme.of(sheetCtx).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.error),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                DesignButton(
-                  busy ? 'Signing in…' : 'Sign In with Gmail',
-                  height: 48,
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          final email = emailCtrl.text.trim();
-                          final password = passCtrl.text;
-                          if (email.isEmpty || !email.contains('@')) {
-                            setSheetState(
-                              () => modalError = 'Enter a valid Gmail address',
-                            );
-                            return;
-                          }
-                          if (password.length < 6) {
-                            setSheetState(
-                              () => modalError = 'Enter your password',
-                            );
-                            return;
-                          }
-                          setSheetState(() {
-                            busy = true;
-                            modalError = null;
-                          });
-                          try {
-                            final user = await ref
-                                .read(authRepositoryProvider)
-                                .loginWithEmail(email, password);
-                            if (!sheetCtx.mounted) return;
-                            Navigator.of(sheetCtx).pop();
-                            ref
-                                .read(authControllerProvider.notifier)
-                                .setAuthenticated(user);
-                          } catch (e) {
-                            if (sheetCtx.mounted) {
-                              setSheetState(() {
-                                busy = false;
-                                modalError = e.toString();
-                              });
-                            }
-                          }
-                        },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    emailCtrl.dispose();
-    passCtrl.dispose();
   }
 
   @override
@@ -366,7 +249,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text(
                       AppLanguage.text(
                         context,
-                        'Enter your mobile number to get started.',
+                        'Enter your WhatsApp number to sign in.',
                       ),
                       textAlign: TextAlign.center,
                       style: t.bodyMedium?.copyWith(color: AppColors.muted),
@@ -393,11 +276,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       },
                       decoration: InputDecoration(
                         prefixIcon: const Icon(
-                          Icons.phone_rounded,
-                          color: AppColors.brown,
+                          Icons.chat_rounded,
+                          color: Color(0xFF25D366),
                         ),
                         prefixText: '+91  ',
-                        hintText: 'Mobile number',
+                        hintText: 'WhatsApp number',
                         filled: true,
                         fillColor: AppColors.n50,
                         border: OutlineInputBorder(
@@ -424,9 +307,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         if (!_sendingOtp && !_otpSent) _requestOtp();
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-                    if (!_otpSent)
+                    if (!_otpSent) ...[
+                      CheckboxListTile(
+                        value: _dpdpConsent,
+                        onChanged: _sendingOtp
+                            ? null
+                            : (v) => setState(() {
+                                _dpdpConsent = v ?? false;
+                                if (_dpdpConsent) _error = null;
+                              }),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          'I explicitly consent to Aditya Media processing my mobile number & profile data as described in the Privacy Policy (DPDP Act, 2023).',
+                          style: t.bodySmall?.copyWith(
+                            color: AppColors.muted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       DesignButton(
                         _sendingOtp
                             ? AppLanguage.text(context, 'Sending…')
@@ -434,13 +337,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         icon: Icons.chevron_right_rounded,
                         height: 50,
                         onPressed: _sendingOtp ? null : _requestOtp,
-                      )
+                      ),
+                    ]
                     else ...[
                       // Dynamic manual OTP boxes (4, 5, or 6 digits)
                       Text(
                         AppLanguage.text(
                           context,
-                          'Enter $_otpLength-digit OTP sent to $_normalizedPhone',
+                          'Enter $_otpLength-digit WhatsApp OTP sent to $_normalizedPhone',
                         ),
                         textAlign: TextAlign.center,
                         style: t.bodySmall?.copyWith(color: AppColors.muted),
@@ -521,45 +425,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Direct Gmail Login Button
+                    // Create Account Button
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                         shape: const StadiumBorder(),
-                        side: const BorderSide(color: AppColors.outline),
-                        backgroundColor: AppColors.n50,
-                        foregroundColor: AppColors.ink,
+                        side: const BorderSide(
+                          color: AppColors.brown,
+                          width: 1.4,
+                        ),
+                        backgroundColor: AppColors.brown.withValues(
+                          alpha: 0.06,
+                        ),
+                        foregroundColor: AppColors.brown,
                       ),
                       onPressed: (_sendingOtp || _verifying)
                           ? null
-                          : _openGmailLogin,
+                          : () => context.push('/register'),
                       icon: const Icon(
-                        Icons.mail_rounded,
-                        color: AppColors.error,
+                        Icons.person_add_alt_1_rounded,
+                        color: AppColors.brown,
                         size: 20,
                       ),
                       label: Text(
-                        AppLanguage.text(context, 'Continue with Gmail'),
+                        AppLanguage.text(context, 'Create New Account'),
                         style: t.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          color: AppColors.brown,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: (_sendingOtp || _verifying)
-                          ? null
-                          : () {
-                              ref
-                                  .read(authControllerProvider.notifier)
-                                  .continueAsGuest();
-                              context.go('/home');
-                            },
-                      child: Text(
-                        AppLanguage.text(context, 'Continue as Guest'),
-                      ),
-                    ),
                     const SizedBox(height: 16),
                     Center(
                       child: Wrap(

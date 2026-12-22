@@ -4,15 +4,15 @@ services:
     container_name: aditya_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-aditya}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aditya}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-aditya_media}
-    ports:
-      - '127.0.0.1:5432:5432'
+    networks:
+      - data
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-aditya} -d ${POSTGRES_DB:-aditya_media}']
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 12
@@ -22,13 +22,28 @@ services:
     image: redis:8-alpine
     container_name: aditya_redis
     restart: unless-stopped
-    ports:
-      - '127.0.0.1:6379:6379'
-    command: ['redis-server', '--appendonly', 'yes']
+    environment:
+      REDIS_USERNAME: ${REDIS_USERNAME:?Set REDIS_USERNAME}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    networks:
+      - data
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        case "$$REDIS_USERNAME" in
+          default|*[!a-zA-Z0-9_-]*) echo 'Invalid Redis ACL username' >&2; exit 1 ;;
+        esac
+        password_hash="$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum)"
+        acl_file="$$(mktemp)"
+        printf 'user default off resetpass -@all\nuser %s on #%s ~* &auth:session-revoked +ping +info +quit +get +set +del +eval +pttl +incr +pexpire +scan +ttl +client|setinfo +publish +subscribe\n' \
+          "$$REDIS_USERNAME" "$${password_hash%% *}" > "$$acl_file"
+        chown redis:redis "$$acl_file"
+        exec docker-entrypoint.sh redis-server --appendonly yes --aclfile "$$acl_file"
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user "$$REDIS_USERNAME" ping | grep -qx PONG']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -43,11 +58,16 @@ services:
     env_file: ./backend_nestjs/.env
     environment:
       PORT: 5100
-      DATABASE_URL: postgresql://${POSTGRES_USER:-aditya}:${POSTGRES_PASSWORD:-aditya}@postgres:5432/${POSTGRES_DB:-aditya_media}?schema=public
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL using the postgres service hostname}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_USERNAME: ${REDIS_USERNAME:?Set REDIS_USERNAME}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
     ports:
-      - '5100:5100'
+      - '127.0.0.1:5100:5100'
+    networks:
+      - default
+      - data
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -61,6 +81,21 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  migrate:
+    profiles: ['migration']
+    build:
+      context: ./backend_nestjs
+      dockerfile: Dockerfile
+      target: build
+    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL using the postgres service hostname}
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   admin:
     build:
@@ -94,6 +129,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+networks:
+  data:
+    internal: true
 
 volumes:
   pgdata:

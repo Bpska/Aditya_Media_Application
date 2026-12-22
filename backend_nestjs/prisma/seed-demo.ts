@@ -87,7 +87,14 @@ async function main() {
     yearlyPremium: 0, coverAmount: 0, description: 'Demonstration only. This is not an insurance offer or active coverage.', isPublished: true,
   } });
   await prisma.appSetting.upsert({ where: { key: 'home.heroHeight' }, update: {}, create: { key: 'home.heroHeight', value: 290 } });
-  const redis = new Redis({ host: process.env.REDIS_HOST ?? 'localhost', port: Number(process.env.REDIS_PORT ?? 6379), password: process.env.REDIS_PASSWORD || undefined, connectTimeout: 3000, maxRetriesPerRequest: 1 });
+  const redis = new Redis({
+    host: process.env.REDIS_HOST ?? 'localhost',
+    port: Number(process.env.REDIS_PORT ?? 6379),
+    username: process.env.REDIS_USERNAME || undefined,
+    password: process.env.REDIS_PASSWORD || undefined,
+    connectTimeout: 3000,
+    maxRetriesPerRequest: 1,
+  });
   try { await redis.set('feed:version', `${Date.now()}`); await redis.del('home:settings'); } finally { redis.disconnect(); }
   console.log('Demo content ready: articles/posts, categories, poll, daily quizzes, events, opportunities, reward, village and greeting. Existing entries preserved.');
 }

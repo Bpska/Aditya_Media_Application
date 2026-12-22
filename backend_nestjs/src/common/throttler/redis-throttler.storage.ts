@@ -11,7 +11,10 @@ import { RedisService } from '../redis/redis.service';
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage {
   private readonly logger = new Logger(RedisThrottlerStorage.name);
-  private readonly fallback = new Map<string, { hits: number; expiresAt: number; blockedUntil: number }>();
+  private readonly fallback = new Map<
+    string,
+    { hits: number; expiresAt: number; blockedUntil: number }
+  >();
 
   // Atomic INCR + PEXPIRE + optional block key in a single Redis round-trip.
   private static readonly SCRIPT = `

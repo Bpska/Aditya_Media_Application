@@ -29,7 +29,9 @@ export class ReferralService {
       }),
       this.awards(),
     ]);
-    const base = this.config.get<string>('REFERRAL_LINK_BASE') ?? 'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media';
+    const base =
+      this.config.get<string>('REFERRAL_LINK_BASE') ??
+      'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media';
     const shareLink = base.includes('play.google.com/') ? base : `${base}/${user.referralCode}`;
     return {
       code: user.referralCode,
@@ -104,8 +106,12 @@ export class ReferralService {
     });
     const pointValue = (key: string, fallback: number) => {
       const value = rows.find((row) => row.key === key)?.value;
-      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 10000
-        ? value : fallback;
+      return typeof value === 'number' &&
+        Number.isSafeInteger(value) &&
+        value >= 0 &&
+        value <= 10000
+        ? value
+        : fallback;
     };
     return {
       inviter: pointValue('points.referrer', REFERRAL_REWARD_REFERRER),
@@ -127,7 +133,12 @@ export class ReferralService {
         });
         return this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
       } catch (error) {
-        if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')) {
+        if (!(
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          error.code === 'P2002'
+        )) {
           throw error;
         }
       }

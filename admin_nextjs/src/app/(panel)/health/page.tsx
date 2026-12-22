@@ -130,6 +130,7 @@ export default function HealthAdminPage() {
             <Field label="Illustrative Image (optional)">
               <ImagePicker
                 value={dImage || null}
+                ratioHint="Recommended ratio: 1:1 square (800×800 px) or 4:3 (1200×900 px)"
                 onChoose={(img) => setDImage(img.cdnUrl)}
                 onClear={() => setDImage('')}
               />

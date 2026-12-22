@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, Length, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 
 export class VerifyOtpDto {
   @ApiProperty({ example: '+919876543210' })
@@ -11,9 +11,27 @@ export class VerifyOtpDto {
   @IsString()
   @Length(4, 8)
   code!: string;
+
   @IsOptional()
   @Matches(/^[a-f0-9]{1,16}$/i)
   androidId?: string;
+
+  @ApiPropertyOptional({ example: 'Aditya Mohanty' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'aditya@gmail.com' })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(120)
+  email?: string;
+
+  @ApiPropertyOptional({ enum: ['male', 'female', 'other'] })
+  @IsOptional()
+  @IsIn(['male', 'female', 'other'])
+  gender?: string;
 }
 
 export class AndroidDeviceDto {

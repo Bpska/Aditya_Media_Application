@@ -1,17 +1,36 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { randomBytes, randomInt, createHash } from 'crypto';
-import type { Prisma } from '@prisma/client';
+import { randomInt, randomUUID, createHash } from 'crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { SmsService } from './sms/sms.service';
+import { isRenflairPhone } from './sms/renflair.provider';
 import { generateReferralCode } from '../referral/referral.util';
+import { SessionClaims, SessionService } from './session.service';
 
-const OTP_REQUEST_COOLDOWN_SECONDS = 60; // minimum gap between two OTP requests for the same phone
+const OTP_REQUEST_COOLDOWN_SECONDS = 30; // minimum gap between two OTP requests for the same phone
 const OTP_REQUEST_WINDOW_SECONDS = 600; // 10 minutes
-const OTP_REQUEST_MAX_PER_WINDOW = 3;
+const OTP_REQUEST_MAX_PER_WINDOW = 8;
+const RESERVE_OTP_SEND = `
+  if redis.call('GET', KEYS[1]) then return 1 end
+  local count = tonumber(redis.call('GET', KEYS[2]) or '0')
+  if count >= tonumber(ARGV[1]) then return 2 end
+  local sends = redis.call('INCR', KEYS[2])
+  if sends == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[2]) end
+  redis.call('SET', KEYS[1], '1', 'PX', ARGV[3])
+  return 0
+`;
 
 /** E.164-normalize so "+919999999999" and "919999999999" can't be treated as different
  *  phones to dodge per-phone rate limits — everything is keyed on this normalized form. */
@@ -22,104 +41,171 @@ function normalizePhone(raw: string): string {
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger('AuthService');
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly sms: SmsService,
     private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
-  async requestOtp(rawPhone: string) {
+  async requestOtp(rawPhone: string, channel: 'whatsapp' | 'sms' = 'whatsapp') {
     const phone = normalizePhone(rawPhone);
-    await this.enforceOtpRequestRateLimit(phone);
-
     const isDev = (this.config.get<string>('env') ?? 'development') !== 'production';
-    const isMockSms = (this.config.get<string>('otp.smsProvider') ?? 'mock') === 'mock';
+    const usesRenflair = this.sms.usesRenflair(channel);
+    const isMock =
+      !usesRenflair && (this.config.get<string>('otp.smsProvider') ?? 'mock') === 'mock';
+    if (isMock && !isDev)
+      throw new ServiceUnavailableException('OTP delivery is unavailable for this channel');
+    if (usesRenflair && !isRenflairPhone(phone)) {
+      throw new BadRequestException('WhatsApp verification requires an Indian (+91) mobile number');
+    }
+    if (!isMock) {
+      await this.enforceOtpRequestRateLimit(phone);
+    }
 
     const length = this.config.get<number>('otp.length') ?? 6;
     const ttl = this.config.get<number>('otp.ttlSeconds') ?? 300;
-    const code = isMockSms
-      ? (process.env.DEV_DEFAULT_OTP ?? '123456')
-      : randomInt(0, 10 ** length)
-          .toString()
-          .padStart(length, '0');
+    const code = randomInt(usesRenflair ? 10 ** (length - 1) : 0, 10 ** length)
+      .toString()
+      .padStart(length, '0');
     const codeHash = await bcrypt.hash(code, 10);
 
-    await this.prisma.otpRequest.create({
-      data: { phone, codeHash, expiresAt: new Date(Date.now() + ttl * 1000) },
+    const challenge = await this.prisma.otpRequest.create({
+      data: { phone, codeHash, consumed: true, expiresAt: new Date(Date.now() + ttl * 1000) },
+      select: { id: true },
     });
 
-    await this.sms.sendOtp(phone, code);
+    await this.sms.sendOtp(phone, code, channel);
+    await this.prisma.otpRequest.update({
+      where: { id: challenge.id },
+      data: { consumed: false, expiresAt: new Date(Date.now() + ttl * 1000) },
+    });
 
-    // Only ever echo the code in local dev, and only when SMS is the mock provider
-    // (so a misconfigured "development" staging box with real SMS never leaks it).
-    const devEcho = isDev && isMockSms ? { devCode: code } : {};
-    return { sent: true, expiresInSeconds: ttl, otpLength: code.length, ...devEcho };
+    return { sent: true, channel, expiresInSeconds: ttl, otpLength: code.length };
   }
 
-  /** Per-phone cooldown + sliding-window cap, backed by Redis so it holds across instances. */
   private async enforceOtpRequestRateLimit(phone: string) {
-    const cooldownKey = `otp:cooldown:${phone}`;
-    if (await this.redis.get(cooldownKey)) {
-      throw new BadRequestException('Please wait before requesting another code');
+    if (this.redis.client.status !== 'ready') {
+      throw new ServiceUnavailableException('OTP sending is temporarily unavailable');
     }
-    const windowKey = `otp:window:${phone}`;
-    const count = ((await this.redis.get<number>(windowKey)) ?? 0) + 1;
-    if (count > OTP_REQUEST_MAX_PER_WINDOW) {
+    const timeout = new AbortController();
+    let result: unknown;
+    try {
+      result = await Promise.race([
+        this.redis.client.eval(
+          RESERVE_OTP_SEND,
+          2,
+          `otp:cooldown:${phone}`,
+          `otp:window:${phone}`,
+          OTP_REQUEST_MAX_PER_WINDOW,
+          OTP_REQUEST_WINDOW_SECONDS * 1000,
+          OTP_REQUEST_COOLDOWN_SECONDS * 1000,
+        ),
+        delay(2000, null, { signal: timeout.signal }),
+      ]);
+    } catch {
+      throw new ServiceUnavailableException('OTP sending is temporarily unavailable');
+    } finally {
+      timeout.abort();
+    }
+    if (result === 1) throw new BadRequestException('Please wait before requesting another code');
+    if (result === 2)
       throw new BadRequestException('Too many OTP requests. Please try again later.');
-    }
-    await this.redis.set(windowKey, count, OTP_REQUEST_WINDOW_SECONDS);
-    await this.redis.set(cooldownKey, true, OTP_REQUEST_COOLDOWN_SECONDS);
+    if (result !== 0)
+      throw new ServiceUnavailableException('OTP sending is temporarily unavailable');
   }
 
-  private async consumeOtp(phone: string, code: string) {
+  private async validateOtp(where: Prisma.OtpRequestWhereInput, code: string) {
     const otp = await this.prisma.otpRequest.findFirst({
-      where: { phone, consumed: false, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: 'desc' },
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    if (!otp) throw new BadRequestException('OTP expired or not requested');
+    if (!otp || otp.consumed || otp.expiresAt <= new Date()) {
+      throw new BadRequestException('OTP expired or not requested');
+    }
     if (otp.attempts >= 5) throw new BadRequestException('Too many attempts');
 
     // bcrypt.compare is constant-time by construction; no custom comparison needed.
     const ok = await bcrypt.compare(code, otp.codeHash);
     if (!ok) {
-      const updated = await this.prisma.otpRequest.update({
-        where: { id: otp.id },
+      await this.prisma.otpRequest.updateMany({
+        where: { id: otp.id, consumed: false, attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
         data: { attempts: { increment: 1 } },
       });
-      // Burn the OTP once the 5th wrong attempt is made, not just block future checks.
-      if (updated.attempts >= 5) {
-        await this.prisma.otpRequest.update({ where: { id: otp.id }, data: { consumed: true } });
-      }
       throw new BadRequestException('Invalid OTP');
     }
+    return otp;
+  }
 
-    const consumed = await this.prisma.otpRequest.updateMany({
-      where: { id: otp.id, consumed: false, attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
+  private async markOtpConsumed(tx: Prisma.TransactionClient, otpId: string) {
+    const consumed = await tx.otpRequest.updateMany({
+      where: { id: otpId, consumed: false, attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
       data: { consumed: true },
     });
     if (!consumed.count) throw new BadRequestException('OTP expired or already used');
   }
 
-  async verifyOtp(rawPhone: string, code: string, androidId?: string) {
-    const phone = normalizePhone(rawPhone);
-    await this.consumeOtp(phone, code);
+  private async consumeOtp(where: Prisma.OtpRequestWhereInput, code: string) {
+    const otp = await this.validateOtp(where, code);
+    await this.markOtpConsumed(this.prisma, otp.id);
+    return otp;
+  }
 
-    const user = await this.prisma.$transaction(async (tx) => {
+  async verifyOtp(
+    rawPhone: string,
+    code: string,
+    androidId?: string,
+    profile?: { name?: string; email?: string; gender?: string },
+  ) {
+    const phone = normalizePhone(rawPhone);
+    const otp = await this.validateOtp({ phone, staffUserId: null }, code);
+
+    const cleanName = profile?.name?.trim() || undefined;
+    const cleanEmail = profile?.email?.trim().toLowerCase() || undefined;
+    const cleanGender = profile?.gender?.trim().toLowerCase() || undefined;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (cleanEmail) {
+        const emailOwner = await tx.user.findUnique({
+          where: { email: cleanEmail },
+          select: { id: true, phone: true },
+        });
+        if (emailOwner && emailOwner.phone !== phone) {
+          throw new ConflictException(
+            'This Gmail address is already registered with another account.',
+          );
+        }
+      }
+
+      await this.markOtpConsumed(tx, otp.id);
+
+      const updateData: Prisma.UserUpdateInput = {};
+      if (cleanName) updateData.name = cleanName;
+      if (cleanEmail) updateData.email = cleanEmail;
+      if (cleanGender) updateData.gender = cleanGender;
+
       const account = await tx.user.upsert({
         where: { phone },
-        update: {},
-        create: { phone, referralCode: generateReferralCode() },
+        update: updateData,
+        create: {
+          phone,
+          name: cleanName,
+          email: cleanEmail,
+          gender: cleanGender,
+          referralCode: generateReferralCode(),
+        },
       });
-      if (account.status !== 'active') throw new UnauthorizedException('Account is unavailable');
+      if (account.status !== 'active' || account.deletedAt)
+        throw new UnauthorizedException('Account is unavailable');
+      if (account.role !== 'user')
+        throw new UnauthorizedException(
+          'Staff must sign in with their password and verification code',
+        );
       await this.bindAndroidDevice(tx, account.id, androidId);
-      return account;
+      return this.startSession(tx, account, new Date());
     });
-
-    return this.issueTokens(user.id, user.phone, user.role);
   }
 
   async linkAndroidDevice(userId: string, androidId: string) {
@@ -131,7 +217,11 @@ export class AuthService {
     return { linked: true };
   }
 
-  private async bindAndroidDevice(tx: Prisma.TransactionClient, userId: string, androidId?: string) {
+  private async bindAndroidDevice(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    androidId?: string,
+  ) {
     if (!androidId) return;
     const deviceHash = this.hash(androidId.toLowerCase().padStart(16, '0'));
     await tx.androidAccountDevice.createMany({
@@ -140,7 +230,9 @@ export class AuthService {
     });
     const binding = await tx.androidAccountDevice.findUniqueOrThrow({ where: { deviceHash } });
     if (binding.userId !== userId) {
-      throw new ConflictException('This Android device is linked to another account. Sign in with that account.');
+      throw new ConflictException(
+        'This Android device is linked to another account. Sign in with that account.',
+      );
     }
   }
 
@@ -156,7 +248,12 @@ export class AuthService {
     );
   }
 
-  async loginWithPassword(rawEmail: string, password: string, androidId?: string) {
+  async loginWithPassword(
+    rawEmail: string,
+    password: string,
+    androidId?: string,
+    staffOnly = false,
+  ) {
     const email = rawEmail.trim().toLowerCase();
     const failKey = `login:fail:${email}`;
     const fails = (await this.redis.get<number>(failKey)) ?? 0;
@@ -178,73 +275,182 @@ export class AuthService {
     }
 
     await this.redis.del(failKey);
-    if (androidId) {
-      await this.prisma.$transaction((tx) => this.bindAndroidDevice(tx, user.id, androidId));
+    if (staffOnly && user.role === 'user') {
+      throw new ForbiddenException('This account has no admin access');
     }
-    return this.issueTokens(user.id, user.phone, user.role);
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, user.id);
+      const account = await tx.user.findUnique({ where: { id: user.id } });
+      if (
+        !account ||
+        account.passwordHash !== user.passwordHash ||
+        account.email !== email ||
+        account.deletedAt ||
+        account.status !== 'active' ||
+        (staffOnly && account.role === 'user')
+      ) {
+        throw new UnauthorizedException('Account is unavailable');
+      }
+      await this.bindAndroidDevice(tx, account.id, androidId);
+      return this.startSession(tx, account, account.role !== 'user' ? new Date() : undefined);
+    });
   }
 
-  async refresh(refreshToken: string) {
-    const tokenHash = this.hash(refreshToken);
-    const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+  async verifyStaffOtp(challengeId: string, code: string, androidId?: string) {
+    const challenge = await this.consumeOtp({ id: challengeId, staffUserId: { not: null } }, code);
+    const userId = challenge.staffUserId!;
+    return this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, userId);
+      const [account, latest] = await Promise.all([
+        tx.user.findUnique({ where: { id: userId } }),
+        tx.otpRequest.findUnique({ where: { id: challengeId } }),
+      ]);
+      if (
+        !account ||
+        !latest ||
+        latest.expiresAt <= new Date() ||
+        account.status !== 'active' ||
+        account.deletedAt ||
+        account.role === 'user' ||
+        challenge.phone !== normalizePhone(account.phone)
+      ) {
+        throw new UnauthorizedException('Staff sign-in expired. Start again');
+      }
+      await tx.otpRequest.delete({ where: { id: challengeId } });
+      await this.bindAndroidDevice(tx, account.id, androidId);
+      return this.startSession(tx, account, new Date());
+    });
+  }
 
-    if (stored?.revoked) {
-      // This exact refresh token was already used/rotated once before. Seeing it again
-      // means either a race (two near-simultaneous refreshes, harmless) or a stolen,
-      // replayed token (not harmless) — we can't tell which, so treat it as theft:
-      // revoke the whole token family and force the user to re-authenticate.
-      this.logger.warn(`Refresh token reuse detected for user ${stored.userId}; revoking all sessions`);
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: stored.userId, revoked: false },
-        data: { revoked: true },
-      });
-      throw new UnauthorizedException('This session was revoked for security reasons. Please sign in again.');
-    }
-    if (!stored || stored.expiresAt < new Date()) {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
+  private async verifyRefresh(token: string) {
     try {
-      await this.jwt.verifyAsync(refreshToken, {
+      const claims = await this.jwt.verifyAsync<SessionClaims>(token, {
         secret: this.config.get<string>('jwt.refreshSecret'),
+        algorithms: ['HS256'],
       });
+      if (claims.kind !== 'refresh' || !claims.sessionId || !claims.sub)
+        throw new UnauthorizedException();
+      return claims;
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revoked: true } });
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: stored.userId } });
-    return this.issueTokens(user.id, user.phone, user.role);
   }
 
-  async logout(userId: string) {
-    await this.prisma.refreshToken.updateMany({
-      where: { userId, revoked: false },
-      data: { revoked: true },
+  private activeRefresh(token: string, claims: SessionClaims) {
+    return {
+      tokenHash: this.hash(token),
+      userId: claims.sub,
+      sessionId: claims.sessionId,
+      revoked: false,
+      expiresAt: { gt: new Date() },
+    };
+  }
+
+  async refresh(refreshToken: string) {
+    const claims = await this.verifyRefresh(refreshToken);
+    return this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, claims.sub);
+      const session = await this.sessions.validate(claims, 'refresh', tx);
+      const retired = await tx.refreshToken.updateMany({
+        where: this.activeRefresh(refreshToken, claims),
+        data: { revoked: true },
+      });
+      if (retired.count !== 1) throw new UnauthorizedException('Invalid refresh token');
+      return this.issueTokens(tx, session.user, session.id, session.expiresAt);
     });
+  }
+
+  async logout(userId: string, sessionId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, userId);
+      const activeSession = await tx.authSession.findFirst({
+        where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      });
+      if (!activeSession) throw new UnauthorizedException('Session is unavailable');
+      await this.sessions.revokeAll(tx, userId);
+    });
+    this.sessions.notifyRevoked(userId);
     return { success: true };
   }
 
-  private async issueTokens(userId: string, phone: string, role: string) {
-    const payload = { sub: userId, phone, role };
-    const accessToken = await this.jwt.signAsync(payload);
+  async logoutWithRefresh(refreshToken: string) {
+    const claims = await this.verifyRefresh(refreshToken);
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, claims.sub);
+      await this.sessions.validate(claims, 'refresh', tx);
+      if (
+        !(await tx.refreshToken.findFirst({
+          where: this.activeRefresh(refreshToken, claims),
+          select: { id: true },
+        }))
+      ) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      await this.sessions.revokeAll(tx, claims.sub);
+    });
+    this.sessions.notifyRevoked(claims.sub);
+    return { success: true };
+  }
+
+  private async startSession(tx: Prisma.TransactionClient, user: User, otpVerifiedAt?: Date) {
+    const sessionId = randomUUID();
+    const ttl =
+      user.role === 'user'
+        ? ((this.config.get<string>('jwt.refreshTtl') ?? '30d') as JwtSignOptions['expiresIn'])
+        : '8h';
     const refreshToken = await this.jwt.signAsync(
-      { ...payload, jti: randomBytes(8).toString('hex') },
       {
-        secret: this.config.get<string>('jwt.refreshSecret'),
-        expiresIn: (this.config.get<string>('jwt.refreshTtl') ??
-          '30d') as JwtSignOptions['expiresIn'],
+        sub: user.id,
+        role: user.role,
+        sessionId,
+        kind: 'refresh',
+        jti: randomUUID(),
+      },
+      { secret: this.config.get<string>('jwt.refreshSecret'), expiresIn: ttl },
+    );
+    const expiresAt = new Date(this.jwt.decode<SessionClaims>(refreshToken).exp * 1000);
+    await tx.authSession.create({
+      data: { id: sessionId, userId: user.id, expiresAt, otpVerifiedAt },
+    });
+    return this.issueTokens(tx, user, sessionId, expiresAt, refreshToken);
+  }
+
+  private async issueTokens(
+    tx: Prisma.TransactionClient,
+    user: Pick<User, 'id' | 'phone' | 'role'>,
+    sessionId: string,
+    expiresAt: Date,
+    initialRefresh?: string,
+  ) {
+    const payload = { sub: user.id, role: user.role, sessionId };
+    const accessToken = await this.jwt.signAsync(
+      { ...payload, kind: 'access' },
+      {
+        expiresIn: (this.config.get<string>('jwt.accessTtl') ??
+          '900s') as JwtSignOptions['expiresIn'],
       },
     );
-
-    const days = 30;
-    await this.prisma.refreshToken.create({
-      data: {
-        userId,
-        tokenHash: this.hash(refreshToken),
-        expiresAt: new Date(Date.now() + days * 86400 * 1000),
-      },
+    const refreshToken =
+      initialRefresh ??
+      (await this.jwt.signAsync(
+        {
+          ...payload,
+          kind: 'refresh',
+          jti: randomUUID(),
+          exp: Math.floor(expiresAt.getTime() / 1000),
+        },
+        { secret: this.config.get<string>('jwt.refreshSecret') },
+      ));
+    await tx.refreshToken.create({
+      data: { userId: user.id, sessionId, tokenHash: this.hash(refreshToken), expiresAt },
     });
-
-    return { accessToken, refreshToken, user: { id: userId, phone, role } };
+    return {
+      accessToken,
+      refreshToken,
+      sessionExpiresAt: expiresAt,
+      user: { id: user.id, phone: user.phone, role: user.role },
+    };
   }
 
   private hash(value: string): string {

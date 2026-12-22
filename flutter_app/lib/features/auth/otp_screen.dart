@@ -12,7 +12,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../widgets/design_widgets.dart';
 
-const _resendSeconds = 45;
+const _resendSeconds = 60;
 
 /// Post-OTP Profile Setup & Manual OTP Fallback screen.
 /// New users complete ONLY: Name, Email Address, Password, and Gender (Male/Female).
@@ -97,11 +97,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (!mounted) return;
       setState(() => _otpLength = result.otpLength);
       _startCountdown();
-      if (result.devCode != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Dev OTP: ${result.devCode}')));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLanguage.text(context, 'OTP sent to your WhatsApp number'),
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -110,6 +112,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _verify() async {
+    if (_loading) return;
     final code = _otpCtrl.text.trim();
     if (code.length < _otpLength) {
       setState(() => _error = 'Enter the $_otpLength-digit OTP');
@@ -158,7 +161,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       setState(() => _error = 'Enter a valid email address');
       return;
     }
-    if (password.length < 6) {
+    if (!_verifiedUser!.hasPassword && password.length < 6) {
       setState(() => _error = 'Enter a password (min 6 characters)');
       return;
     }
@@ -171,14 +174,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       _error = null;
     });
     try {
-      final updated = await ref
-          .read(userRepositoryProvider)
-          .updatePreferences(
-            name: name,
-            email: email,
-            password: password,
-            gender: _gender,
-          );
+      final users = ref.read(userRepositoryProvider);
+      var updated = await users.updatePreferences(
+        name: name,
+        email: email,
+        gender: _gender,
+      );
+      if (!updated.hasPassword) {
+        await users.setInitialPassword(password);
+        updated = await users.me();
+      }
+      if (!mounted) return;
       ref.read(authControllerProvider.notifier).setAuthenticated(updated);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -317,30 +323,32 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 14),
-                                  TextField(
-                                    controller: _passCtrl,
-                                    obscureText: _obscurePass,
-                                    decoration: InputDecoration(
-                                      labelText: AppLanguage.text(
-                                        context,
-                                        'Password',
-                                      ),
-                                      prefixIcon: const Icon(
-                                        Icons.lock_outline,
-                                      ),
-                                      suffixIcon: IconButton(
-                                        onPressed: () => setState(
-                                          () => _obscurePass = !_obscurePass,
+                                  if (!_verifiedUser!.hasPassword) ...[
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: _passCtrl,
+                                      obscureText: _obscurePass,
+                                      decoration: InputDecoration(
+                                        labelText: AppLanguage.text(
+                                          context,
+                                          'Password',
                                         ),
-                                        icon: Icon(
-                                          _obscurePass
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
+                                        prefixIcon: const Icon(
+                                          Icons.lock_outline,
+                                        ),
+                                        suffixIcon: IconButton(
+                                          onPressed: () => setState(
+                                            () => _obscurePass = !_obscurePass,
+                                          ),
+                                          icon: Icon(
+                                            _obscurePass
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                   const SizedBox(height: 16),
                                   Text(
                                     AppLanguage.text(context, 'Gender'),

@@ -5,7 +5,7 @@ import VideoGalleryClient, { type GalleryVideo } from '@/components/VideoGallery
 import { SITE_LOCALE, type SiteLang } from '@/lib/i18n';
 
 export const metadata: Metadata = {
-  title: 'Video Gallery (ଭିଡିଓ ଗ୍ୟାଲେରୀ) — Aditya Foods & Media',
+  title: 'Video Gallery (ଭିଡିଓ ଗ୍ୟାଲେରୀ) — Aditya Media',
   description:
     'Watch official Aditya Entertainment Sambalpuri songs, Odia comedy sketches, and studio programs on YouTube.',
 };
@@ -75,7 +75,7 @@ export default function VideosPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-8 rounded-2xl border border-[#CBE9FF] bg-[#E8F6FF] p-6 sm:p-8">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#002970]">
-          <Tv className="h-4 w-4 text-red-600" /><T k="Aditya Foods & Media · Quality and Creativity" />
+          <Tv className="h-4 w-4 text-red-600" /><T k="Aditya Media · Quality and Creativity" />
         </span>
         <h1 className="mt-2 text-2xl font-extrabold text-[#002970] sm:text-3xl">
           <T k="Video Gallery" />

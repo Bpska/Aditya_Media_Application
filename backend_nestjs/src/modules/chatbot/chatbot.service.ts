@@ -18,9 +18,12 @@ export class ChatbotService {
       session = await this.prisma.chatSession.findUnique({ where: { id: dto.sessionId } });
       if (!session) throw new NotFoundException('Chat session not found');
       // IDOR guard: never let a user append to, or read the history of, another user's session.
-      if (session.userId !== userId) throw new ForbiddenException('This chat session does not belong to you');
+      if (session.userId !== userId)
+        throw new ForbiddenException('This chat session does not belong to you');
     } else {
-      session = await this.prisma.chatSession.create({ data: { userId, language: dto.language ?? 'od' } });
+      session = await this.prisma.chatSession.create({
+        data: { userId, language: dto.language ?? 'od' },
+      });
     }
 
     const sessionId = session.id;

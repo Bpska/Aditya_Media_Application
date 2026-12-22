@@ -19,7 +19,8 @@ const GROUPS: NavGroup[] = [
     label: 'Content',
     items: [
       { area: 'opportunities', href: '/opportunities', label: 'Auditions', icon: Clapperboard },
-      { area: 'articles', href: '/articles', label: 'Community & Blogs', icon: FileText },
+      { area: 'articles', href: '/articles?kind=blog', label: 'Website Blogs', icon: FileText },
+      { area: 'articles', href: '/articles?kind=post', label: 'App Blogs & Posts', icon: FileText },
       { area: 'articles', href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
       { area: 'moderation', href: '/moderation', label: 'Moderation', icon: MessageSquareWarning },
     ],

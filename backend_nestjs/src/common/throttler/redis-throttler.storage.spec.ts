@@ -1,7 +1,11 @@
 /// <reference types="jest" />
 jest.mock('@nestjs/common', () => ({
   Injectable: () => () => undefined,
-  Logger: class { warn() {} log() {} error() {} },
+  Logger: class {
+    warn() {}
+    log() {}
+    error() {}
+  },
 }));
 jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 import { RedisThrottlerStorage } from './redis-throttler.storage';

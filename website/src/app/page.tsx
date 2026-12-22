@@ -61,7 +61,7 @@ export default async function HomePage({
   const localeQuery: Record<string, string> = isSiteLang(queryLang) ? { lang: queryLang } : {};
 
   const [blogsRes, events, shortsRes, homeSettings] = await Promise.all([
-    apiGet<{ items: WebsiteArticle[] }>('/articles?sort=latest&limit=6'),
+    apiGet<{ items: WebsiteArticle[] }>('/articles?kind=blog&sort=latest&limit=4'),
     apiGet<EventItem[]>('/engagement/events/upcoming'),
     apiGet<{ items: ShortItem[] }>('/shorts/feed?limit=4'),
     apiGet<HomeSettings>('/engagement/home'),
@@ -236,16 +236,16 @@ export default async function HomePage({
           </div>
           <Link
             href={{ pathname: '/blog', query: localeQuery }}
-            className="inline-flex items-center gap-1 rounded-full border border-[#002970]/15 bg-white px-4 py-2 text-xs font-bold text-[#002970] transition-colors hover:border-[#00BAF2] hover:text-[#00BAF2]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#002970] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00BAF2]"
           >
-            <T k="View All Blogs" /> <ArrowRight className="h-3.5 w-3.5" />
+            <T k="More Blogs" /> <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
         {blogs.length === 0 ? (
           <p className="text-sm text-slate-500"><T k="No blog posts published yet." /></p>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {blogs.slice(0, 6).map((a) => (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {blogs.slice(0, 4).map((a) => (
               <BlogCard key={a.id} article={a} lang={uiLang} localeQuery={localeQuery} />
             ))}
           </div>
@@ -351,7 +351,7 @@ export default async function HomePage({
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Link
-                href="/contact"
+                href="/about#download"
                 className="inline-flex items-center gap-2 rounded-full border border-[#002970] bg-white px-5 py-2.5 text-xs font-bold text-[#002970] shadow-sm transition-all hover:bg-[#002970] hover:text-white"
               >
                 <T k="Get It Now" /><ArrowRight className="h-3.5 w-3.5" />
@@ -429,7 +429,7 @@ export default async function HomePage({
             </ul>
             <div className="mt-6">
               <Link
-                href="/contact"
+                href="/about#download"
                 className="inline-flex items-center gap-2 rounded-full bg-[#002970] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#00BAF2]"
               >
                 <T k="Download Android App" /><ArrowRight className="h-3.5 w-3.5" />
@@ -464,7 +464,7 @@ export default async function HomePage({
             },
             {
               q: 'How is my personal data protected?',
-              a: 'Aditya Food & Media complies with India’s DPDP Act, 2023. All traffic is encrypted via HTTPS and we never sell personal data.',
+              a: 'Aditya Media complies with India’s DPDP Act, 2023. All traffic is encrypted via HTTPS and we never sell personal data.',
             },
           ].map((faq) => (
             <details key={faq.q} className="group py-4">
@@ -484,9 +484,9 @@ export default async function HomePage({
           __html: JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'Organization',
-            name: 'Aditya Foods & Media',
-            url: 'https://adityafoodsandmedia.com',
-            email: 'contact@adityafoodsandmedia.com',
+            name: 'Aditya Media',
+            url: 'https://adityamedia.in',
+            email: 'contact@adityamedia.in',
             address: {
               '@type': 'PostalAddress',
               addressLocality: 'Bhubaneswar',

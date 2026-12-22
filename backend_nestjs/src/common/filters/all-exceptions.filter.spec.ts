@@ -1,18 +1,31 @@
 /// <reference types="jest" />
 jest.mock('@nestjs/common', () => {
   class HttpException extends Error {
-    constructor(private readonly res: unknown, private readonly status: number) {
+    constructor(
+      private readonly res: unknown,
+      private readonly status: number,
+    ) {
       super(typeof res === 'string' ? res : 'HttpException');
     }
-    getStatus() { return this.status; }
-    getResponse() { return this.res; }
+    getStatus() {
+      return this.status;
+    }
+    getResponse() {
+      return this.res;
+    }
   }
   return {
     Catch: () => () => undefined,
-    Logger: class { warn() {} log() {} error() {} },
+    Logger: class {
+      warn() {}
+      log() {}
+      error() {}
+    },
     HttpException,
     BadRequestException: class extends HttpException {
-      constructor(res: unknown) { super(res, 400); }
+      constructor(res: unknown) {
+        super(res, 400);
+      }
     },
     HttpStatus: { INTERNAL_SERVER_ERROR: 500, CONFLICT: 409, NOT_FOUND: 404, BAD_REQUEST: 400 },
   };

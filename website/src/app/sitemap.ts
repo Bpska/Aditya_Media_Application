@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { apiGet } from '@/lib/api';
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://adityafoodsandmedia.com';
+const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://adityamedia.in';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = ['', '/services', '/videos', '/shorts', '/blog', '/astrology', '/events', '/about', '/privacy', '/terms'];

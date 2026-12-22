@@ -15,17 +15,28 @@ export class ShortsService {
           troupe: true,
           reactions: userId ? { where: { userId }, select: { id: true } } : false,
           bookmarks: userId ? { where: { userId }, select: { userId: true } } : false,
-          videoMedia: { select: { hlsUrl: true, cdnUrl: true, posterUrl: true, durationSec: true } },
+          videoMedia: {
+            select: { hlsUrl: true, cdnUrl: true, posterUrl: true, durationSec: true },
+          },
         },
         skip: skip(page, limit),
         take: limit,
         orderBy: { publishedAt: 'desc' },
       }),
-      this.prisma.jatraShort.count({ where: { status: 'published', deletedAt: null, videoMedia: { status: 'ready' } } }),
+      this.prisma.jatraShort.count({
+        where: { status: 'published', deletedAt: null, videoMedia: { status: 'ready' } },
+      }),
     ]);
-    return paginate(items.map(({ reactions, bookmarks, ...item }) => ({
-      ...item, isLiked: Boolean(reactions?.length), isSaved: Boolean(bookmarks?.length),
-    })), total, page, limit);
+    return paginate(
+      items.map(({ reactions, bookmarks, ...item }) => ({
+        ...item,
+        isLiked: Boolean(reactions?.length),
+        isSaved: Boolean(bookmarks?.length),
+      })),
+      total,
+      page,
+      limit,
+    );
   }
 
   async item(id: string, userId?: string) {
@@ -64,8 +75,13 @@ export class ShortsService {
   }
 
   async create(dto: CreateShortDto) {
-    const asset = await this.prisma.mediaAsset.findFirst({ where: { id: dto.videoMediaId, type: 'video', status: 'ready' } });
-    if (!asset || (!asset.hlsUrl && !asset.cdnUrl)) throw new BadRequestException('The video must finish processing before publication. You can also use a hosted playback link.');
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id: dto.videoMediaId, type: 'video', status: 'ready' },
+    });
+    if (!asset || (!asset.hlsUrl && !asset.cdnUrl))
+      throw new BadRequestException(
+        'The video must finish processing before publication. You can also use a hosted playback link.',
+      );
     const { posterUrl, ...shortData } = dto;
     if (posterUrl?.trim()) {
       await this.prisma.mediaAsset.update({

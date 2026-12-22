@@ -40,9 +40,13 @@ export class LegalController {
     const lang: Language = langParam === 'od' || langParam === 'hi' ? langParam : 'en';
     const baseInfo = this.info();
     const row =
-      (await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: lang } } })) ??
+      (await this.prisma.legalPage.findUnique({
+        where: { slug_language: { slug, language: lang } },
+      })) ??
       (lang !== 'en'
-        ? await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: 'en' } } })
+        ? await this.prisma.legalPage.findUnique({
+            where: { slug_language: { slug, language: 'en' } },
+          })
         : null);
 
     if (!row) return fallback(baseInfo);
@@ -66,9 +70,13 @@ export class LegalController {
     const lang: Language = langParam === 'od' || langParam === 'hi' ? langParam : 'en';
     const baseInfo = this.info();
     const row =
-      (await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: lang } } })) ??
+      (await this.prisma.legalPage.findUnique({
+        where: { slug_language: { slug, language: lang } },
+      })) ??
       (lang !== 'en'
-        ? await this.prisma.legalPage.findUnique({ where: { slug_language: { slug, language: 'en' } } })
+        ? await this.prisma.legalPage.findUnique({
+            where: { slug_language: { slug, language: 'en' } },
+          })
         : null);
 
     const fallbackHtml =
@@ -95,13 +103,23 @@ export class LegalController {
       .trim();
 
     const updated = row
-      ? row.updatedAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+      ? row.updatedAt.toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
       : baseInfo.updated;
 
     return {
       slug,
       language: row?.language ?? 'en',
-      title: row?.title ?? (slug === 'terms' ? 'Terms of Service' : slug === 'delete-account' ? 'Delete Account' : 'Privacy Policy'),
+      title:
+        row?.title ??
+        (slug === 'terms'
+          ? 'Terms of Service'
+          : slug === 'delete-account'
+            ? 'Delete Account'
+            : 'Privacy Policy'),
       updated,
       content: plainText,
       contactEmail: baseInfo.email,

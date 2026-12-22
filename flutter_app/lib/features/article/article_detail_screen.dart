@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/network/dio_client.dart';
@@ -440,7 +440,7 @@ class _NarrationCard extends StatefulWidget {
 }
 
 class _NarrationCardState extends State<_NarrationCard> {
-  Player? _player;
+  VideoPlayerController? _controller;
   @override
   void initState() {
     super.initState();
@@ -453,51 +453,30 @@ class _NarrationCardState extends State<_NarrationCard> {
     if (old.url != widget.url) _open();
   }
 
-  void _open() {
-    _player?.dispose();
-    _player = Player()..open(Media(widget.url), play: false);
+  Future<void> _open() async {
+    final old = _controller;
+    final next = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller = next;
+    old?.dispose();
+    try {
+      await next.initialize();
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _player?.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   String _format(Duration d) =>
       '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
-    final p = _player;
+    final c = _controller;
     final t = Theme.of(context).textTheme;
-    Widget progress(Duration position) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('Listen to Article', style: t.labelSmall)),
-            const SizedBox(width: 8),
-            Text(
-              p == null
-                  ? 'Unavailable'
-                  : '${_format(position)} / ${_format(p.state.duration)}',
-              style: t.bodySmall,
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          value: p == null || p.state.duration.inMilliseconds == 0
-              ? 0
-              : (position.inMilliseconds / p.state.duration.inMilliseconds)
-                    .clamp(0, 1),
-          minHeight: 6,
-          color: AppColors.amber,
-          backgroundColor: AppColors.n100,
-          borderRadius: const BorderRadius.all(Radius.circular(99)),
-        ),
-      ],
-    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -505,46 +484,83 @@ class _NarrationCardState extends State<_NarrationCard> {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.outline),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.amber,
-            ),
-            child: StreamBuilder<bool>(
-              stream: p?.stream.playing,
-              initialData: false,
-              builder: (c, s) => IconButton(
-                tooltip: 'Listen to Article',
-                padding: EdgeInsets.zero,
-                onPressed: p == null ? null : () => p.playOrPause(),
-                icon: Icon(
-                  s.data == true ? StitchIcons.pause : StitchIcons.play_arrow,
-                  size: 20,
-                  fill: 1,
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: p == null
-                  ? progress(Duration.zero)
-                  : StreamBuilder<Duration>(
-                      stream: p.stream.position,
-                      initialData: Duration.zero,
-                      builder: (c, s) => progress(s.data ?? Duration.zero),
+      child: c == null
+          ? const SizedBox.shrink()
+          : ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: c,
+              builder: (context, value, _) {
+                final dur = value.duration;
+                final pos = value.position;
+                return Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.amber,
+                      ),
+                      child: IconButton(
+                        tooltip: 'Listen to Article',
+                        padding: EdgeInsets.zero,
+                        onPressed: !value.isInitialized
+                            ? null
+                            : () => value.isPlaying ? c.pause() : c.play(),
+                        icon: Icon(
+                          value.isPlaying
+                              ? StitchIcons.pause
+                              : StitchIcons.play_arrow,
+                          size: 20,
+                          fill: 1,
+                          color: AppColors.ink,
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Listen to Article',
+                                    style: t.labelSmall,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  value.isInitialized
+                                      ? '${_format(pos)} / ${_format(dur)}'
+                                      : 'Loading…',
+                                  style: t.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            LinearProgressIndicator(
+                              value: dur.inMilliseconds == 0
+                                  ? 0
+                                  : (pos.inMilliseconds / dur.inMilliseconds)
+                                      .clamp(0, 1),
+                              minHeight: 6,
+                              color: AppColors.amber,
+                              backgroundColor: AppColors.n100,
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(99),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-          ),
-        ],
-      ),
     );
   }
 }

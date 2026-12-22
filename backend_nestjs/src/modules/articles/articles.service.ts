@@ -28,19 +28,32 @@ export class ArticlesService {
       return this.rankedSearch(where, q.search.trim(), q.page, q.limit);
     }
 
-    const version = await this.redis.get<string>('feed:version') ?? 'initial';
+    const version = (await this.redis.get<string>('feed:version')) ?? 'initial';
     return this.redis.getOrSet(`feed:list:${version}:${JSON.stringify(q)}`, 60, async () => {
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.article.findMany({
-        where,
-        include: { category: true, coverMedia: true, author: { select: { id: true, name: true } }, _count: { select: { likes: true } } },
-        skip: skip(q.page, q.limit),
-        take: q.limit,
-        orderBy: q.sort === 'popular' ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'asc' }],
-      }),
-      this.prisma.article.count({ where }),
-    ]);
-    return paginate(items.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })), total, q.page, q.limit);
+      const [items, total] = await this.prisma.$transaction([
+        this.prisma.article.findMany({
+          where,
+          include: {
+            category: true,
+            coverMedia: true,
+            author: { select: { id: true, name: true } },
+            _count: { select: { likes: true } },
+          },
+          skip: skip(q.page, q.limit),
+          take: q.limit,
+          orderBy:
+            q.sort === 'popular'
+              ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }, { id: 'asc' }]
+              : [{ publishedAt: 'desc' }, { id: 'asc' }],
+        }),
+        this.prisma.article.count({ where }),
+      ]);
+      return paginate(
+        items.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })),
+        total,
+        q.page,
+        q.limit,
+      );
     });
   }
 
@@ -48,7 +61,12 @@ export class ArticlesService {
    * Full-text search ranked by Postgres tsvector (see prisma/sql/001_fulltext.sql).
    * Falls back to the caller's `where` filters (status, category, language, breaking).
    */
-  private async rankedSearch(where: Prisma.ArticleWhereInput, term: string, page: number, limit: number) {
+  private async rankedSearch(
+    where: Prisma.ArticleWhereInput,
+    term: string,
+    page: number,
+    limit: number,
+  ) {
     const ranked = await this.prisma.$queryRaw<{ id: string; rank: number }[]>`
       SELECT id, ts_rank("searchVector", plainto_tsquery('simple', ${term})) AS rank
       FROM articles
@@ -65,11 +83,23 @@ export class ArticlesService {
 
     const rows = await this.prisma.article.findMany({
       where: { ...where, id: { in: pageIds } },
-      include: { category: true, coverMedia: true, author: { select: { id: true, name: true } }, _count: { select: { likes: true } } },
+      include: {
+        category: true,
+        coverMedia: true,
+        author: { select: { id: true, name: true } },
+        _count: { select: { likes: true } },
+      },
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
-    return paginate(ordered.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })), total, page, limit);
+    const ordered = pageIds
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => !!r);
+    return paginate(
+      ordered.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })),
+      total,
+      page,
+      limit,
+    );
   }
 
   async bySlug(slug: string) {
@@ -100,7 +130,8 @@ export class ArticlesService {
   private async checkCover(id: string | null | undefined) {
     if (!id) return;
     const cover = await this.prisma.mediaAsset.findFirst({
-      where: { id, type: 'image', status: 'ready', cdnUrl: { not: null } }, select: { id: true },
+      where: { id, type: 'image', status: 'ready', cdnUrl: { not: null } },
+      select: { id: true },
     });
     if (!cover) throw new BadRequestException('Choose an available image from the library');
   }

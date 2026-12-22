@@ -12,6 +12,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/design_widgets.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../widgets/share_text.dart';
 
 class AstrologyScreen extends ConsumerStatefulWidget {
@@ -140,114 +141,119 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
     final isSavedRasi =
         savedKey != null && RasiCatalog.find(savedKey) == entry;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? null
-          : const Color(0xFFF2F7FB),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            try {
-              await Future.wait([
-                ref.refresh(rasiTodayProvider.future),
-                ref.refresh(panchangTodayProvider.future),
-              ]);
-            } catch (_) {
-              // Each section exposes its own retry.
-            }
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surface,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .05),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
+      backgroundColor: isDark ? null : const Color(0xFFF2F7FB),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(74),
+        child: Material(
+          color: isDark ? AppColors.darkSkyNav : const Color(0xFFF2F7FB),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+              child: LiquidGlass(
+                dark: isDark,
+                blur: false,
+                borderRadius: BorderRadius.circular(999),
+                padding: const EdgeInsets.fromLTRB(18, 6, 8, 6),
+                child: Row(
+                  children: [
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             AppLanguage.text(context, 'Daily Horoscope'),
-                            style: t.titleLarge?.copyWith(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleMedium?.copyWith(
                               fontWeight: FontWeight.w800,
-                              fontSize: 19,
+                              fontSize: 18,
+                              color: isDark ? Colors.white : AppColors.brown,
                             ),
                           ),
-                          const SizedBox(height: 1),
                           Text(
                             '$shortDate • ${AppLanguage.text(context, 'Panchang')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: t.bodySmall?.copyWith(
                               color: AppColors.muted,
-                              fontSize: 12,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Builder(
-                    builder: (btnCtx) => Material(
-                      color: const Color(0xFF17A56E),
-                      borderRadius: BorderRadius.circular(28),
-                      elevation: 2,
-                      shadowColor: const Color(0xFF17A56E)
-                          .withValues(alpha: .35),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(28),
-                        onTap: message == null
-                            ? null
-                            : () => shareText(
-                                btnCtx,
-                                message,
-                                title: '${entry.english} Rasi Phal',
-                              ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 13,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.share_outlined,
-                                size: 18,
-                                color: Color(0xFF042F1E),
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                AppLanguage.text(context, 'Share'),
-                                style: t.labelLarge?.copyWith(
-                                  color: const Color(0xFF042F1E),
-                                  fontWeight: FontWeight.w700,
+                    const SizedBox(width: 8),
+                    Builder(
+                      builder: (btnCtx) => Material(
+                        color: const Color(0xFF17A56E),
+                        borderRadius: BorderRadius.circular(999),
+                        elevation: 1,
+                        shadowColor: const Color(
+                          0xFF17A56E,
+                        ).withValues(alpha: .35),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: message == null
+                              ? null
+                              : () => shareText(
+                                  btnCtx,
+                                  message,
+                                  title: '${entry.english} Rasi Phal',
                                 ),
-                              ),
-                            ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.share_outlined,
+                                  size: 17,
+                                  color: Color(0xFF042F1E),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  AppLanguage.text(context, 'Share'),
+                                  style: t.labelLarge?.copyWith(
+                                    color: const Color(0xFF042F1E),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+            ),
+          ),
+        ),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          try {
+            await Future.wait([
+              ref.refresh(rasiTodayProvider.future),
+              ref.refresh(panchangTodayProvider.future),
+            ]);
+          } catch (_) {
+            // Each section exposes its own retry.
+          }
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 112),
+          children: [
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
@@ -698,8 +704,7 @@ class _AstrologyScreenState extends ConsumerState<AstrologyScreen> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

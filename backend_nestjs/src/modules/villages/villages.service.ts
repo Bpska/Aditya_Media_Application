@@ -35,7 +35,12 @@ export class VillagesService {
   }
 
   /** Full-text search ranked by Postgres tsvector (see prisma/sql/001_fulltext.sql). */
-  private async rankedSearch(where: Prisma.VillageWhereInput, term: string, page: number, limit: number) {
+  private async rankedSearch(
+    where: Prisma.VillageWhereInput,
+    term: string,
+    page: number,
+    limit: number,
+  ) {
     const ranked = await this.prisma.$queryRaw<{ id: string; rank: number }[]>`
       SELECT id, ts_rank("searchVector", plainto_tsquery('simple', ${term})) AS rank
       FROM villages
@@ -50,7 +55,9 @@ export class VillagesService {
 
     const rows = await this.prisma.village.findMany({ where: { ...where, id: { in: pageIds } } });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+    const ordered = pageIds
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => !!r);
     return paginate(ordered, total, page, limit);
   }
 
@@ -80,7 +87,10 @@ export class VillagesService {
       throw new NotFoundException('Field is not editable via corrections');
     }
     const [correction] = await this.prisma.$transaction([
-      this.prisma.villageCorrection.update({ where: { id }, data: { status, reviewedBy: reviewer } }),
+      this.prisma.villageCorrection.update({
+        where: { id },
+        data: { status, reviewedBy: reviewer },
+      }),
       ...(status === 'approved'
         ? [
             this.prisma.village.update({

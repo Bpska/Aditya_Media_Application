@@ -7,7 +7,7 @@ import LegalLink from '@/components/LegalLink';
 export const metadata: Metadata = {
   title: 'Privacy Policy (DPDP Act 2023)',
   description:
-    'Privacy Policy and Digital Personal Data Protection (DPDP) Act 2023 compliance statement for Aditya Foods & Media.',
+    'Privacy Policy and Digital Personal Data Protection (DPDP) Act 2023 compliance statement for Aditya Media.',
 };
 
 export default function PrivacyPage() {
@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           <T k="Privacy Policy" />
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          <T k="Aditya Food & Media · Bhubaneswar, Odisha, India · Effective: 2026" />
+          <T k="Aditya Media · Bhubaneswar, Odisha, India · Effective: 2026" /> · GSTIN: <span className="font-mono font-semibold text-[#002970]">21AANCR5316E1ZN</span>
         </p>
       </div>
 
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
             <T
               k="Privacy scope"
               values={{
-                company: <strong><T k="Aditya Food & Media" /></strong>,
+                company: <strong><T k="Aditya Media" /></strong>,
                 act: <strong><T k="Digital Personal Data Protection Act, 2023 (DPDP Act)" /></strong>,
               }}
             />
@@ -87,10 +87,10 @@ export default function PrivacyPage() {
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             <T k="For any privacy questions, DPDP Act requests, or data concerns, contact:" />{' '}
-            <a href="mailto:contact@adityafoodsandmedia.com" className="font-bold text-[#002970] hover:text-[#00BAF2]">
-              contact@adityafoodsandmedia.com
+            <a href="mailto:contact@adityamedia.in" className="font-bold text-[#002970] hover:text-[#00BAF2]">
+              contact@adityamedia.in
             </a>{' '}
-            <T k="· Aditya Food & Media, Bhubaneswar, Odisha — 751001, India." />
+            <T k="· Aditya Media, Bhubaneswar, Odisha — 751001, India." />
           </p>
         </section>
 

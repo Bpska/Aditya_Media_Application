@@ -1,5 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEmail, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { Language } from '@prisma/client';
 
 export class UpdateUserDto {
@@ -18,13 +27,6 @@ export class UpdateUserDto {
   @IsEmail()
   @MaxLength(160)
   email?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MinLength(6)
-  @MaxLength(100)
-  password?: string;
 
   @ApiPropertyOptional({ enum: ['male', 'female'] })
   @IsOptional()

@@ -35,10 +35,7 @@ export class HealthController {
   @Get()
   @ApiOperation({ summary: 'Full health check (returns 503 if database is down)' })
   async check(@Res({ passthrough: true }) res: Response) {
-    const [dbOk, redisOk] = await Promise.all([
-      this.prisma.isHealthy(),
-      this.redis.isHealthy(),
-    ]);
+    const [dbOk, redisOk] = await Promise.all([this.prisma.isHealthy(), this.redis.isHealthy()]);
     const checks = {
       api: 'ok',
       database: dbOk ? 'ok' : 'down',

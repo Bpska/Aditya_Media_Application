@@ -1,7 +1,20 @@
 import { Type } from 'class-transformer';
 import {
-  Allow, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional,
-  IsString, MaxLength, Min, Max, ValidateNested,
+  Allow,
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  Max,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreatePollDto {
@@ -9,7 +22,9 @@ export class CreatePollDto {
   @IsArray() @ArrayMinSize(2) @ArrayMaxSize(8) @IsString({ each: true }) options!: string[];
   @IsOptional() @IsDateString() closesAt?: string;
 }
-export class SetPollActiveDto { @IsBoolean() isActive!: boolean; }
+export class SetPollActiveDto {
+  @IsBoolean() isActive!: boolean;
+}
 
 export class CreateQuizDto {
   @IsString() @MaxLength(300) question!: string;
@@ -31,7 +46,11 @@ export class RasiRowDto {
 export class SaveAstrologyDto {
   @IsDateString() date!: string;
   @IsIn(['od', 'en', 'hi']) language!: 'od' | 'en' | 'hi';
-  @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => RasiRowDto) rows!: RasiRowDto[];
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => RasiRowDto)
+  rows!: RasiRowDto[];
 }
 
 export class VillageDto {
@@ -44,10 +63,17 @@ export class VillageDto {
   @IsOptional() @IsNumber() longitude?: number;
 }
 
-export class SettingDto { @Allow() value!: unknown; }
+export class SettingDto {
+  @Allow() value!: unknown;
+}
 
-export class SetRoleDto { @IsIn(['user', 'editor', 'admin']) role!: 'user' | 'editor' | 'admin'; }
-export class PromoteDto { @IsString() phone!: string; @IsIn(['editor', 'admin']) role!: 'editor' | 'admin'; }
+export class SetRoleDto {
+  @IsIn(['user', 'editor', 'admin']) role!: 'user' | 'editor' | 'admin';
+}
+export class PromoteDto {
+  @IsString() phone!: string;
+  @IsIn(['editor', 'admin']) role!: 'editor' | 'admin';
+}
 
 export class BroadcastDto {
   @IsString() @MaxLength(100) title!: string;

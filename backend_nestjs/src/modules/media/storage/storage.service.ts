@@ -1,105 +1,172 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { randomUUID } from 'crypto';
+import type { MediaType } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { identifyMedia, MEDIA_SIZE_LIMITS, SIGNATURE_BYTES } from '../media-signatures';
 
-/**
- * STORAGE_PROVIDER=s3|r2 uses this S3-compatible client (AWS S3 or Cloudflare R2,
- * which speaks the S3 API — set STORAGE_ENDPOINT for R2).
- * VIDEO_CDN_PROVIDER=bunny|cloudflare requests HLS transcode from the chosen service.
- * Both fall back to a local placeholder URL when unconfigured, so dev keeps working
- * without real credentials.
- */
 @Injectable()
 export class StorageService {
-  private readonly logger = new Logger('StorageService');
-  private s3: S3Client | null = null;
+  private readonly logger = new Logger(StorageService.name);
+  private s3?: S3Client;
 
   constructor(private readonly config: ConfigService) {}
 
   private client(): S3Client {
     if (this.s3) return this.s3;
+    const accessKeyId = this.config.get<string>('storage.accessKeyId');
+    const secretAccessKey = this.config.get<string>('storage.secretAccessKey');
+    if (!accessKeyId || !secretAccessKey)
+      throw new ServiceUnavailableException('Upload storage is unavailable');
     this.s3 = new S3Client({
       region: this.config.get<string>('storage.region') ?? 'auto',
       endpoint: this.config.get<string>('storage.endpoint') || undefined,
-      credentials: {
-        accessKeyId: this.config.get<string>('storage.accessKeyId') ?? '',
-        secretAccessKey: this.config.get<string>('storage.secretAccessKey') ?? '',
-      },
+      credentials: { accessKeyId, secretAccessKey },
+      // A presigned PUT does not have the caller's upload bytes when it is signed.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
       forcePathStyle: this.config.get<string>('storage.provider') === 'r2',
     });
     return this.s3;
   }
 
-  private configured(): boolean {
-    return !!(this.config.get<string>('storage.accessKeyId') && this.config.get<string>('storage.bucket'));
+  private bucket(key: string): string {
+    const bucket =
+      (key.startsWith('staging/') && this.config.get<string>('storage.stagingBucket')) ||
+      this.config.get<string>('storage.bucket');
+    if (!bucket) throw new ServiceUnavailableException('Upload storage is unavailable');
+    return bucket;
   }
 
-  async createSignedUpload(filename: string): Promise<{ key: string; uploadUrl: string }> {
-    const key = `${new Date().getFullYear()}/${randomUUID()}-${filename}`;
-    if (!this.configured()) {
-      this.logger.warn('Storage not configured (STORAGE_ACCESS_KEY_ID); returning a placeholder upload URL');
-      return { key, uploadUrl: `${this.config.get<string>('storage.publicUrl')}/_upload/${key}` };
+  async createSignedUpload() {
+    if (
+      this.config.get<string>('env') === 'production' &&
+      !this.config.get<string>('storage.stagingBucket')
+    ) {
+      throw new ServiceUnavailableException('Private upload staging is unavailable');
     }
-    const bucket = this.config.get<string>('storage.bucket')!;
-    const command = new PutObjectCommand({ Bucket: bucket, Key: key });
-    const uploadUrl = await getSignedUrl(this.client(), command, { expiresIn: 600 });
-    return { key, uploadUrl };
+    const key = `staging/uploads/${randomUUID()}`;
+    const command = new PutObjectCommand({ Bucket: this.bucket(key), Key: key });
+    return { key, uploadUrl: await getSignedUrl(this.client(), command, { expiresIn: 600 }) };
   }
 
-  publicUrl(key: string): string {
-    const base = this.config.get<string>('storage.publicUrl');
-    return base ? `${base}/${key}` : key;
+  async verifyUpload(key: string, type: MediaType) {
+    const object = { Bucket: this.bucket(key), Key: key };
+    try {
+      const { ContentLength: size, ETag: etag } = await this.client().send(
+        new HeadObjectCommand(object),
+        {
+          abortSignal: AbortSignal.timeout(10_000),
+        },
+      );
+      if (!etag)
+        throw new ServiceUnavailableException('Upload storage did not report an object version');
+      if (!size || size > MEDIA_SIZE_LIMITS[type]) {
+        await this.removeObject(key, etag);
+        throw new BadRequestException('Uploaded file size is outside the allowed range');
+      }
+
+      const response = await this.client().send(
+        new GetObjectCommand({
+          ...object,
+          IfMatch: etag,
+          Range: `bytes=0-${SIGNATURE_BYTES - 1}`,
+        }),
+        { abortSignal: AbortSignal.timeout(10_000) },
+      );
+      if (!(response.Body instanceof Readable))
+        throw new ServiceUnavailableException('Uploaded file is unavailable');
+      const bytes = Buffer.alloc(SIGNATURE_BYTES);
+      let length = 0;
+      for await (const chunk of response.Body) {
+        length += Buffer.from(chunk).copy(bytes, length);
+        if (length === bytes.length) break;
+      }
+      const signature = identifyMedia(type, bytes.subarray(0, length));
+      if (!signature) {
+        await this.removeObject(key, etag);
+        throw new BadRequestException('Uploaded file does not match a supported format');
+      }
+      return { ...signature, etag, size };
+    } catch (error) {
+      if (
+        error instanceof S3ServiceException &&
+        [404, 412].includes(error.$metadata.httpStatusCode ?? 0)
+      ) {
+        throw new BadRequestException('Upload the file fully before completing it');
+      }
+      throw error;
+    }
   }
 
-  async requestHlsTranscode(key: string): Promise<{ hlsUrl: string; posterUrl: string }> {
-    const videoCdn = this.config.get<string>('storage.videoCdnProvider') ?? 'none';
-    if (videoCdn === 'bunny') return this.bunnyTranscode(key);
-    if (videoCdn === 'cloudflare') return this.cloudflareTranscode(key);
-
-    this.logger.warn(`VIDEO_CDN_PROVIDER "${videoCdn}" not configured; returning a placeholder playback URL`);
-    const base = this.config.get<string>('storage.publicUrl');
-    return { hlsUrl: `${base}/hls/${key}/playlist.m3u8`, posterUrl: `${base}/hls/${key}/poster.jpg` };
+  async copyVerified(sourceKey: string, etag: string, targetKey: string, contentType: string) {
+    const source = [this.bucket(sourceKey), ...sourceKey.split('/')]
+      .map(encodeURIComponent)
+      .join('/');
+    await this.client().send(
+      new CopyObjectCommand({
+        Bucket: this.bucket(targetKey),
+        Key: targetKey,
+        CopySource: source,
+        CopySourceIfMatch: etag,
+        ContentType: contentType,
+        MetadataDirective: 'REPLACE',
+      }),
+      { abortSignal: AbortSignal.timeout(120_000) },
+    );
   }
 
-  /** Bunny.net Stream: create a video, the caller uploads the source, Bunny serves HLS. */
-  private async bunnyTranscode(key: string): Promise<{ hlsUrl: string; posterUrl: string }> {
-    const libraryId = this.config.get<string>('storage.bunny.libraryId');
-    const apiKey = this.config.get<string>('storage.bunny.apiKey');
-    const pullZone = this.config.get<string>('storage.bunny.pullZone');
-    if (!libraryId || !apiKey) throw new Error('Bunny Stream not configured (STORAGE_BUNNY_LIBRARY_ID / STORAGE_BUNNY_API_KEY)');
+  async removeObject(key: string, etag?: string) {
+    try {
+      await this.client().send(
+        new DeleteObjectCommand({
+          Bucket: this.bucket(key),
+          Key: key,
+          IfMatch: etag,
+        }),
+        { abortSignal: AbortSignal.timeout(10_000) },
+      );
+    } catch {
+      this.logger.warn('Could not remove staged media from storage');
+    }
+  }
 
-    const res = await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos`, {
-      method: 'POST',
-      headers: { AccessKey: apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: key }),
+  publicUrl(key: string) {
+    const base = this.config.get<string>('storage.publicUrl')?.replace(/\/+$/, '');
+    const url = base ? URL.parse(base) : null;
+    if (url?.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+      throw new ServiceUnavailableException('Public media storage is unavailable');
+    }
+    return `${base}/${key}`;
+  }
+
+  signedRead(key: string) {
+    return getSignedUrl(
+      this.client(),
+      new GetObjectCommand({ Bucket: this.bucket(key), Key: key }),
+      {
+        expiresIn: 3600,
+      },
+    );
+  }
+
+  openVideo(key: string, signal: AbortSignal) {
+    return this.client().send(new GetObjectCommand({ Bucket: this.bucket(key), Key: key }), {
+      abortSignal: signal,
     });
-    if (!res.ok) throw new Error(`Bunny create-video failed: ${res.status}`);
-    const video = (await res.json()) as { guid: string };
-    return {
-      hlsUrl: `https://${pullZone}.b-cdn.net/${video.guid}/playlist.m3u8`,
-      posterUrl: `https://${pullZone}.b-cdn.net/${video.guid}/thumbnail.jpg`,
-    };
-  }
-
-  /** Cloudflare Stream: direct creator upload; webhook later confirms "ready". */
-  private async cloudflareTranscode(key: string): Promise<{ hlsUrl: string; posterUrl: string }> {
-    const accountId = this.config.get<string>('storage.cloudflare.accountId');
-    const token = this.config.get<string>('storage.cloudflare.apiToken');
-    if (!accountId || !token) throw new Error('Cloudflare Stream not configured (STORAGE_CF_ACCOUNT_ID / STORAGE_CF_API_TOKEN)');
-
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/copy`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: this.publicUrl(key) }),
-    });
-    if (!res.ok) throw new Error(`Cloudflare Stream failed: ${res.status}`);
-    const data = (await res.json()) as { result: { uid: string } };
-    const uid = data.result.uid;
-    return {
-      hlsUrl: `https://videodelivery.net/${uid}/manifest/video.m3u8`,
-      posterUrl: `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`,
-    };
   }
 }

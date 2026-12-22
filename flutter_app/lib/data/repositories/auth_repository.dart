@@ -13,12 +13,15 @@ class AuthRepository {
   final DioClient _client;
   final TokenStorage _tokens;
 
-  /// Requests an OTP and returns the dynamic OTP digit count plus devCode in dev mode.
-  Future<({String? devCode, int otpLength})> requestOtp(String phone) async {
+  /// Requests an OTP (via WhatsApp by default) and returns the dynamic OTP digit count plus devCode in dev mode.
+  Future<({String? devCode, int otpLength})> requestOtp(
+    String phone, {
+    String channel = 'whatsapp',
+  }) async {
     try {
       final res = await _client.dio.post(
         '/auth/otp/request',
-        data: {'phone': phone},
+        data: {'phone': phone, 'channel': channel},
         options: _noAuth(),
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
@@ -30,27 +33,30 @@ class AuthRepository {
     }
   }
 
-  Future<UserModel> verifyOtp(String phone, String code) async {
+  Future<UserModel> verifyOtp(
+    String phone,
+    String code, {
+    String? name,
+    String? email,
+    String? gender,
+  }) async {
     try {
       final androidId = await _androidId();
       final res = await _client.dio.post(
         '/auth/otp/verify',
-        data: {'phone': phone, 'code': code, 'androidId': ?androidId},
+        data: {
+          'phone': phone,
+          'code': code,
+          'androidId': ?androidId,
+          if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+          if (email != null && email.trim().isNotEmpty)
+            'email': email.trim().toLowerCase(),
+          if (gender != null && gender.trim().isNotEmpty)
+            'gender': gender.trim().toLowerCase(),
+        },
         options: _noAuth(),
       );
-      final data = DioClient.unwrap(res) as Map<String, dynamic>;
-      await _tokens.save(
-        access: data['accessToken'] as String,
-        refresh: data['refreshToken'] as String,
-      );
-      try {
-        final profile = await _client.dio.get('/users/me');
-        return UserModel.fromJson(
-          DioClient.unwrap(profile) as Map<String, dynamic>,
-        );
-      } catch (_) {
-        return UserModel.fromJson(data['user'] as Map<String, dynamic>);
-      }
+      return await _storeLogin(DioClient.unwrap(res) as Map<String, dynamic>);
     } catch (e) {
       throw DioClient.toApiException(e);
     }
@@ -70,20 +76,27 @@ class AuthRepository {
         options: _noAuth(),
       );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
-      await _tokens.save(
-        access: data['accessToken'] as String,
-        refresh: data['refreshToken'] as String,
-      );
-      try {
-        final profile = await _client.dio.get('/users/me');
-        return UserModel.fromJson(
-          DioClient.unwrap(profile) as Map<String, dynamic>,
-        );
-      } catch (_) {
-        return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+      if (data['mfaRequired'] == true) {
+        throw ApiException('Complete staff sign-in in the admin panel.');
       }
+      return await _storeLogin(data);
     } catch (e) {
       throw DioClient.toApiException(e);
+    }
+  }
+
+  Future<UserModel> _storeLogin(Map<String, dynamic> data) async {
+    await _tokens.save(
+      access: data['accessToken'] as String,
+      refresh: data['refreshToken'] as String,
+    );
+    try {
+      final profile = await _client.dio.get('/users/me');
+      return UserModel.fromJson(
+        DioClient.unwrap(profile) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return UserModel.fromJson(data['user'] as Map<String, dynamic>);
     }
   }
 

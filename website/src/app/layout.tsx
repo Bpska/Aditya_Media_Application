@@ -3,6 +3,7 @@ import { Inter, Noto_Sans_Oriya, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import WebsiteSplash from '@/components/WebsiteSplash';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { HTML_LANG } from '@/lib/i18n';
 import { getRequestLanguage } from '@/lib/request-language';
@@ -33,7 +34,6 @@ export const metadata: Metadata = {
     'ଆଦିତ୍ୟ ମିଡିଆ (Aditya Media) — Official Odisha platform for Acting Auditions, Jatra Kalyan Bima Insurance, Medical & Doctor Consultancy, Odia/English/Hindi news, Jatra Shorts, and daily Rasi Phal.',
   keywords: [
     'Aditya Media',
-    'Aditya Foods and Media',
     'Odisha News',
     'Odia News',
     'Acting Auditions Odisha',
@@ -73,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={HTML_LANG[lang]} className={`${inter.variable} ${notoOriya.variable} ${jakarta.variable}`}>
       <body className="flex min-h-screen flex-col bg-page text-ink antialiased selection:bg-[#00BAF2]/25 selection:text-[#002E9E]">
+        <WebsiteSplash />
         <LanguageProvider initialLang={lang}>
           <Navbar />
           <main className="min-w-0 flex-1">{children}</main>

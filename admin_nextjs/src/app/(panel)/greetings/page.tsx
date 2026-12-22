@@ -171,7 +171,12 @@ export default function GreetingsPage() {
           )}
         </div>
         <div className="mb-3">
-          <ImagePicker value="" onChoose={(img) => addBannerImage(img.cdnUrl)} onClear={() => {}} />
+          <ImagePicker
+            value=""
+            ratioHint="Recommended ratio: 16:9 landscape banner (1280×720 px)"
+            onChoose={(img) => addBannerImage(img.cdnUrl)}
+            onClear={() => {}}
+          />
         </div>
         {bannerImages.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -217,6 +222,7 @@ export default function GreetingsPage() {
             <Field label="Card background image" hint="Upload or pick a festival background photo for this Shubhechha Card.">
               <ImagePicker
                 value={imageUrl || null}
+                ratioHint="Recommended ratio: 4:5 portrait (1080×1350 px) or 1:1 square (1080×1080 px)"
                 onChoose={(img) => setImageUrl(img.cdnUrl)}
                 onClear={() => setImageUrl('')}
               />

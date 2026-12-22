@@ -12,6 +12,7 @@ import '../../features/services/services_screen.dart';
 import '../../features/services/medical_consultancy_screen.dart';
 import '../../features/language/language_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/auth/create_account_screen.dart';
 import '../../features/auth/otp_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/astrology/astrology_screen.dart';
@@ -48,7 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final status = ref.read(authControllerProvider).status;
       final loc = state.matchedLocation;
-      const authRoutes = {'/language', '/login', '/otp'};
+      const authRoutes = {'/language', '/login', '/register', '/otp'};
       // Reachable both before and after login — never force-redirected away.
       if (loc == '/legal') return null;
       if (status == AuthStatus.guest && authRoutes.contains(loc)) return null;
@@ -67,6 +68,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (c, s) => const SplashScreen()),
       GoRoute(path: '/language', builder: (c, s) => const LanguageScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (c, s) => const CreateAccountScreen(),
+      ),
       GoRoute(
         path: '/otp',
         builder: (c, s) {

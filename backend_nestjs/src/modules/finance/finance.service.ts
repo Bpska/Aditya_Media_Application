@@ -97,7 +97,9 @@ export class FinanceService {
   async adminSubscriptions(q: AdminListDto) {
     await this.ensureDefaultPlans();
     const [plans, items, total] = await Promise.all([
-      this.prisma.subscriptionPlan.findMany({ orderBy: [{ sortOrder: 'asc' }, { priceInr: 'asc' }] }),
+      this.prisma.subscriptionPlan.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { priceInr: 'asc' }],
+      }),
       this.prisma.userSubscription.findMany({
         orderBy: { startedAt: 'desc' },
         skip: (q.page - 1) * q.limit,
@@ -131,20 +133,41 @@ export class FinanceService {
   async togglePlan(id: string, isActive: boolean) {
     const plan = await this.prisma.subscriptionPlan.findUnique({ where: { id } });
     if (!plan) throw new NotFoundException('Plan not found');
-    const updated = await this.prisma.subscriptionPlan.update({ where: { id }, data: { isActive } });
+    const updated = await this.prisma.subscriptionPlan.update({
+      where: { id },
+      data: { isActive },
+    });
     await this.redis.del(CACHE_KEYS.financePlans);
     return updated;
   }
 
   async financeSummary() {
-    const [subAgg, adAgg, insPolicyAgg, payoutAgg, expenseAgg, activeSubscribers] = await Promise.all([
-      this.prisma.financeTransaction.aggregate({ where: { type: 'subscription', status: 'completed' }, _sum: { amountInr: true } }),
-      this.prisma.financeTransaction.aggregate({ where: { type: 'ad_revenue', status: 'completed' }, _sum: { amountInr: true } }),
-      this.prisma.insurancePolicy.aggregate({ where: { status: 'active' }, _sum: { yearlyPremium: true } }),
-      this.prisma.financeTransaction.aggregate({ where: { type: 'payout', status: 'completed' }, _sum: { amountInr: true } }),
-      this.prisma.financeTransaction.aggregate({ where: { type: 'expense', status: 'completed' }, _sum: { amountInr: true } }),
-      this.prisma.userSubscription.count({ where: { status: 'active', expiresAt: { gt: new Date() } } }),
-    ]);
+    const [subAgg, adAgg, insPolicyAgg, payoutAgg, expenseAgg, activeSubscribers] =
+      await Promise.all([
+        this.prisma.financeTransaction.aggregate({
+          where: { type: 'subscription', status: 'completed' },
+          _sum: { amountInr: true },
+        }),
+        this.prisma.financeTransaction.aggregate({
+          where: { type: 'ad_revenue', status: 'completed' },
+          _sum: { amountInr: true },
+        }),
+        this.prisma.insurancePolicy.aggregate({
+          where: { status: 'active' },
+          _sum: { yearlyPremium: true },
+        }),
+        this.prisma.financeTransaction.aggregate({
+          where: { type: 'payout', status: 'completed' },
+          _sum: { amountInr: true },
+        }),
+        this.prisma.financeTransaction.aggregate({
+          where: { type: 'expense', status: 'completed' },
+          _sum: { amountInr: true },
+        }),
+        this.prisma.userSubscription.count({
+          where: { status: 'active', expiresAt: { gt: new Date() } },
+        }),
+      ]);
 
     const subscriptionRevenue = subAgg._sum.amountInr ?? 0;
     const adRevenue = adAgg._sum.amountInr ?? 0;

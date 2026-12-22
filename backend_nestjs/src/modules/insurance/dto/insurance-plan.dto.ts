@@ -1,7 +1,7 @@
 ﻿import { Transform } from 'class-transformer';
 import { IsBoolean, IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
 
-const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class InsurancePlanDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(100) nameEnglish!: string;

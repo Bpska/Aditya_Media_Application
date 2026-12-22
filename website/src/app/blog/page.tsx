@@ -8,8 +8,8 @@ import { isSiteLang, SITE_LOCALE, tSite } from '@/lib/i18n';
 import { getRequestLanguage } from '@/lib/request-language';
 
 export const metadata: Metadata = {
-  title: 'Blog — Aditya Foods & Media',
-  description: 'Latest blogs, news and stories on Odia culture, jatra, music and entertainment from Aditya Foods & Media.',
+  title: 'Blog — Aditya Media',
+  description: 'Latest blogs, news and stories on Odia culture, jatra, music and entertainment from Aditya Media.',
   alternates: { canonical: '/blog' },
 };
 
@@ -20,7 +20,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const lang = await getRequestLanguage(queryLang);
   const requestedPage = Number(page);
   const p = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const res = await apiGet<{ items: WebsiteArticle[]; meta: { totalPages: number } }>(`/articles?sort=latest&page=${p}&limit=12`);
+  const res = await apiGet<{ items: WebsiteArticle[]; meta: { totalPages: number } }>(`/articles?kind=blog&sort=latest&page=${p}&limit=12`);
   const items = res?.items ?? [];
   const pages = res?.meta?.totalPages ?? 1;
   const numberFormat = new Intl.NumberFormat(SITE_LOCALE[lang]);
@@ -33,7 +33,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           <T k="Aditya Media Editorial" />
         </p>
         <h1 className="mt-1 text-2xl font-extrabold text-[#002970] sm:text-3xl"><T k="Blog" /></h1>
-        <p className="mt-1 text-sm text-slate-600"><T k="Stories and updates from Aditya Foods & Media." /></p>
+        <p className="mt-1 text-sm text-slate-600"><T k="Stories and updates from Aditya Media." /></p>
       </div>
 
       {!res ? (

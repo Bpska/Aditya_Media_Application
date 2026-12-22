@@ -45,7 +45,11 @@ export class InsurancePlansAdminController {
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @CurrentUser('id') actorId: string, @Body() body: InsurancePlanDto) {
+  update(
+    @Param('id') id: string,
+    @CurrentUser('id') actorId: string,
+    @Body() body: InsurancePlanDto,
+  ) {
     return this.insurance.updatePlan(id, actorId, body);
   }
 }

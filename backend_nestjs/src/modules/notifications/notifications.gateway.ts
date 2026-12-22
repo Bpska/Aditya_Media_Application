@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -9,11 +9,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
-interface JwtPayload {
-  sub: string;
-  phone: string;
-  role: string;
-}
+import { SessionClaims, SessionService } from '../auth/session.service';
 
 /**
  * Real-time notifications. The namespace CORS allowlist mirrors main.ts's HTTP CORS
@@ -36,8 +32,14 @@ if (wsCorsOrigins.length === 0 && (process.env.NODE_ENV ?? 'development') !== 'p
     credentials: true,
   },
 })
-export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class NotificationsGateway
+  implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger('NotificationsGateway');
+  private readonly clients = new Map<string, { client: Socket; claims: SessionClaims }>();
+  private unsubscribe?: () => void;
+  private timer?: ReturnType<typeof setTimeout>;
+  private running = false;
 
   @WebSocketServer()
   server!: Server;
@@ -45,7 +47,46 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   constructor(
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly sessions: SessionService,
   ) {}
+
+  onModuleInit() {
+    this.unsubscribe = this.sessions.onRevoked((userId) => {
+      for (const { client, claims } of this.clients.values()) {
+        if (claims.sub === userId) client.disconnect(true);
+      }
+    });
+    this.running = true;
+    this.scheduleRevalidation();
+  }
+
+  onModuleDestroy() {
+    this.running = false;
+    clearTimeout(this.timer);
+    this.unsubscribe?.();
+  }
+
+  private scheduleRevalidation() {
+    this.timer = setTimeout(async () => {
+      const connected = [...this.clients.values()];
+      try {
+        if (connected.length > 0) {
+          const ids = [...new Set(connected.map(({ claims }) => claims.sessionId))];
+          const live = await this.sessions.activeSocketSessions(ids);
+          const roles = new Map(live.map(({ id, user }) => [id, user.role]));
+          for (const { client, claims } of connected) {
+            if (roles.get(claims.sessionId) !== claims.role) client.disconnect(true);
+          }
+        }
+      } catch {
+        this.logger.warn('Could not verify realtime sessions');
+        for (const { client } of connected) client.disconnect(true);
+      } finally {
+        if (this.running) this.scheduleRevalidation();
+      }
+    }, 5000);
+    this.timer.unref();
+  }
 
   async handleConnection(client: Socket) {
     const token =
@@ -58,11 +99,28 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       return;
     }
     try {
-      const payload = await this.jwt.verifyAsync<JwtPayload>(token, {
+      const claims = await this.jwt.verifyAsync<SessionClaims>(token, {
         secret: this.config.get<string>('jwt.accessSecret'),
+        algorithms: ['HS256'],
       });
-      client.data.userId = payload.sub;
-      client.join(`user:${payload.sub}`);
+      if (claims.kind !== 'access' || !claims.sessionId || !Number.isFinite(claims.exp)) {
+        client.disconnect(true);
+        return;
+      }
+      if (!client.connected) return;
+      this.clients.set(client.id, { client, claims });
+      const session = await this.sessions.validate(claims, 'access');
+      if (!client.connected) return;
+      const expiresAt = Math.min(claims.exp * 1000, session.expiresAt.getTime());
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) {
+        client.disconnect(true);
+        return;
+      }
+      const expiry = setTimeout(() => client.disconnect(true), Math.min(remaining, 2_147_483_647));
+      expiry.unref();
+      client.once('disconnect', () => clearTimeout(expiry));
+      await client.join([`user:${claims.sub}`, 'authenticated']);
     } catch {
       this.logger.warn(`Socket ${client.id} presented an invalid/expired token; disconnecting`);
       client.disconnect(true);
@@ -70,8 +128,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   }
 
   handleDisconnect(client: Socket) {
-    const userId = client.data?.userId as string | undefined;
-    if (userId) client.leave(`user:${userId}`);
+    this.clients.delete(client.id);
   }
 
   emitToUser(userId: string | null, payload: unknown) {
@@ -80,6 +137,6 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   }
 
   broadcast(payload: unknown) {
-    this.server.emit('notification', payload);
+    this.server.to('authenticated').emit('notification', payload);
   }
 }

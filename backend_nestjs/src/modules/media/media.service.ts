@@ -1,30 +1,59 @@
 import { randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-
-const execFileAsync = promisify(execFile);
-const VIDEOS_DIR = resolve(process.cwd(), 'uploads', 'videos');
-const MAX_VIDEO_BYTES = 1024 * 1024 * 1024; // 1 GB
-import { MediaType } from '@prisma/client';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MediaType, Prisma } from '@prisma/client';
+import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { skip } from '../../common/utils/pagination';
+import { identifyMedia, MEDIA_SIZE_LIMITS } from './media-signatures';
 import { StorageService } from './storage/storage.service';
+import { VideoProviderService } from './storage/video-provider.service';
+import { transcodeVideo } from './video-upload';
+
+const VIDEOS_DIR = resolve(process.cwd(), 'uploads', 'videos');
+const playbackSelect = {
+  id: true,
+  type: true,
+  status: true,
+  cdnUrl: true,
+  hlsUrl: true,
+  posterUrl: true,
+  durationSec: true,
+  width: true,
+  height: true,
+  sizeBytes: true,
+} satisfies Prisma.MediaAssetSelect;
+type Playback = Prisma.MediaAssetGetPayload<{ select: typeof playbackSelect }>;
 
 @Injectable()
 export class MediaService {
+  private readonly logger = new Logger(MediaService.name);
+  private activeTranscodes = 0;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly videoProvider: VideoProviderService,
+    private readonly config: ConfigService,
   ) {}
 
   async images(page: number, limit: number) {
     const where = { type: MediaType.image, status: 'ready' as const, cdnUrl: { not: null } };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.mediaAsset.findMany({
-        where, take: limit, skip: skip(page, limit), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        where,
+        take: limit,
+        skip: skip(page, limit),
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { id: true, cdnUrl: true, originalUrl: true, sizeBytes: true, createdAt: true },
       }),
       this.prisma.mediaAsset.count({ where }),
@@ -34,20 +63,21 @@ export class MediaService {
 
   uploadImage(userId: string, filename: string, data: string) {
     const bytes = Buffer.from(data, 'base64');
-    if (bytes.length < 16 || bytes.length > 20 * 1024 * 1024) {
+    if (bytes.length < 16 || bytes.length > MEDIA_SIZE_LIMITS.image) {
       throw new BadRequestException('Choose an image up to 20 MB');
     }
-    const contentType =
-      bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'image/png'
-      : bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? 'image/jpeg'
-      : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp'
-      : null;
+    const contentType = identifyMedia('image', bytes)?.contentType;
     if (!contentType) throw new BadRequestException('Choose a PNG, JPEG or WebP image');
     const id = randomUUID();
     return this.prisma.mediaAsset.create({
       data: {
-        id, type: 'image', status: 'ready', uploadedBy: userId,
-        originalUrl: filename.trim() || 'Image', cdnUrl: '/media/' + id + '/image', sizeBytes: bytes.length,
+        id,
+        type: 'image',
+        status: 'ready',
+        uploadedBy: userId,
+        originalUrl: filename.trim() || 'Image',
+        cdnUrl: '/media/' + id + '/image',
+        sizeBytes: bytes.length,
         image: { create: { bytes: Uint8Array.from(bytes), contentType } },
       },
       select: { id: true, cdnUrl: true, originalUrl: true, sizeBytes: true, createdAt: true },
@@ -55,7 +85,9 @@ export class MediaService {
   }
 
   async readImage(id: string) {
-    const image = await this.prisma.mediaImage.findFirst({ where: { assetId: id, asset: { status: 'ready' } } });
+    const image = await this.prisma.mediaImage.findFirst({
+      where: { assetId: id, asset: { status: 'ready' } },
+    });
     if (!image) throw new NotFoundException('Image not found');
     return image;
   }
@@ -75,121 +107,85 @@ export class MediaService {
 
   async videoLink(userId: string, source: string, posterUrl?: string) {
     const url = new URL(source);
-    if (url.username || url.password || !/\.(mp4|m3u8|webm)$/i.test(url.pathname)) {
+    if (
+      !this.httpsUrl(source) ||
+      !/\.(mp4|m3u8|webm)$/i.test(url.pathname) ||
+      (posterUrl && !this.imageUrl(posterUrl))
+    ) {
       throw new BadRequestException('Enter a public HTTPS MP4, WebM or HLS playback URL');
     }
-    return this.prisma.mediaAsset.create({ data: {
-      type: 'video', status: 'ready', uploadedBy: userId,
-      originalUrl: source, cdnUrl: source, hlsUrl: source, posterUrl,
-    }, select: { id: true } });
-  }
-
-  async uploadDirectVideo(
-    userId: string,
-    file: { originalname: string; mimetype: string; size: number; path: string },
-    quality?: string,
-  ) {
-    if (!file) throw new BadRequestException('Choose a video file to upload');
-    if (file.size > MAX_VIDEO_BYTES) {
-      await fs.unlink(file.path).catch(() => undefined);
-      throw new BadRequestException('Video exceeds 1 GB limit');
-    }
-
-    const scaleMap: Record<string, { filter: string; maxWidth: number }> = {
-      '720p': { filter: "scale='min(1280,iw)':-2", maxWidth: 1280 },
-      '1080p': { filter: "scale='min(1920,iw)':-2", maxWidth: 1920 },
-      '2k': { filter: "scale='min(2560,iw)':-2", maxWidth: 2560 },
-      '4k': { filter: "scale='min(3840,iw)':-2", maxWidth: 3840 },
-    };
-    const target = scaleMap[(quality ?? '').toLowerCase()] ?? scaleMap['1080p'];
-
-    await fs.mkdir(VIDEOS_DIR, { recursive: true });
-    const id = randomUUID();
-    const outPath = join(VIDEOS_DIR, `${id}.mp4`);
-    let compressed = false;
-    let durationSec: number | null = null;
-
-    try {
-      let canFastCopy = false;
-      try {
-        const { stdout } = await execFileAsync(
-          'ffprobe',
-          [
-            '-v', 'error',
-            '-show_entries', 'stream=codec_type,codec_name,width:format=duration',
-            '-of', 'json',
-            file.path,
-          ],
-          { timeout: 10_000 },
-        );
-        const info = JSON.parse(stdout || '{}') as {
-          streams?: { codec_type?: string; codec_name?: string; width?: number }[];
-          format?: { duration?: string };
-        };
-        const v = info.streams?.find((s) => s.codec_type === 'video');
-        const a = info.streams?.find((s) => s.codec_type === 'audio');
-        const dur = Number(info.format?.duration);
-        if (Number.isFinite(dur) && dur > 0) durationSec = Math.round(dur);
-        canFastCopy =
-          v?.codec_name === 'h264' &&
-          (v.width ?? 0) <= target.maxWidth &&
-          (!a || a.codec_name === 'aac') &&
-          file.size <= 25 * 1024 * 1024;
-      } catch {
-        // Proceed to standard transcode if ffprobe fails.
-      }
-
-      const args = canFastCopy
-        ? ['-y', '-i', file.path, '-c', 'copy', '-movflags', '+faststart', outPath]
-        : [
-            '-y',
-            '-i', file.path,
-            '-vcodec', 'libx264',
-            '-crf', '28',
-            '-preset', 'ultrafast',
-            '-threads', '0',
-            '-vf', target.filter,
-            '-acodec', 'aac',
-            '-b:a', '96k',
-            '-movflags', '+faststart',
-            outPath,
-          ];
-
-      await execFileAsync('ffmpeg', args, { timeout: 180_000 });
-      await fs.unlink(file.path).catch(() => undefined);
-      compressed = true;
-    } catch (err) {
-      Logger.warn(`ffmpeg compression skipped, saving original: ${(err as Error).message}`, 'MediaService');
-      const fallbackPath = join(VIDEOS_DIR, `${id}${extname(file.originalname) || '.mp4'}`);
-      await fs.rename(file.path, fallbackPath);
-    }
-
-    const finalPath = compressed ? outPath : join(VIDEOS_DIR, `${id}${extname(file.originalname) || '.mp4'}`);
-    const stat = await fs.stat(finalPath);
-    const playbackUrl = `/api/v1/media/${id}/video`;
-
-    await this.prisma.mediaAsset.create({
+    return this.prisma.mediaAsset.create({
       data: {
-        id,
         type: 'video',
         status: 'ready',
         uploadedBy: userId,
-        originalUrl: finalPath,
+        originalUrl: source,
+        cdnUrl: source,
+        hlsUrl: source,
+        posterUrl,
+      },
+      select: { id: true },
+    });
+  }
+
+  async uploadDirectVideo(userId: string, file: { path: string } | undefined, quality?: string) {
+    if (!file) throw new BadRequestException('Choose a video file to upload');
+    if (this.activeTranscodes >= 2) {
+      await this.removeFile(file.path);
+      throw new ServiceUnavailableException('Video processing is busy. Try again shortly.');
+    }
+    this.activeTranscodes++;
+    const id = randomUUID();
+    const outPath = join(VIDEOS_DIR, id + '.mp4');
+    let saved = false;
+    try {
+      await fs.mkdir(VIDEOS_DIR, { recursive: true });
+      const { sourceSize, durationSec } = await transcodeVideo(file.path, outPath, quality);
+      const { size } = await fs.stat(outPath);
+      if (!size || size > MEDIA_SIZE_LIMITS.video)
+        throw new BadRequestException('Processed video exceeds the size limit');
+      const prefix = this.config.get<string>('apiPrefix') ?? 'api/v1';
+      const playbackUrl = '/' + prefix + '/media/' + id + '/video';
+
+      await this.prisma.mediaAsset.create({
+        data: {
+          id,
+          type: 'video',
+          status: 'ready',
+          uploadedBy: userId,
+          originalUrl: outPath,
+          cdnUrl: playbackUrl,
+          hlsUrl: playbackUrl,
+          durationSec,
+          sizeBytes: size,
+        },
+      });
+      saved = true;
+      return {
+        id,
         cdnUrl: playbackUrl,
         hlsUrl: playbackUrl,
-        durationSec,
-        sizeBytes: stat.size,
-      },
-    });
+        originalBytes: sourceSize,
+        compressedBytes: size,
+        compressed: true,
+      };
+    } finally {
+      try {
+        await this.removeFile(file.path);
+        if (!saved) await this.removeFile(outPath);
+      } finally {
+        this.activeTranscodes--;
+      }
+    }
+  }
 
-    return {
-      id,
-      cdnUrl: playbackUrl,
-      hlsUrl: playbackUrl,
-      originalBytes: file.size,
-      compressedBytes: stat.size,
-      compressed,
-    };
+  private async removeFile(path: string) {
+    try {
+      await fs.unlink(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+        this.logger.warn('Could not remove a staged video file');
+    }
   }
 
   async resolveVideoPath(id: string): Promise<string> {
@@ -197,44 +193,142 @@ export class MediaService {
       where: { id, type: 'video', status: 'ready' },
       select: { originalUrl: true },
     });
-    if (!asset?.originalUrl) throw new NotFoundException('Video not found');
-    const filePath = resolve(asset.originalUrl);
-    if (!filePath.startsWith(VIDEOS_DIR)) throw new NotFoundException('Video file unavailable');
-    await fs.access(filePath).catch(() => {
-      throw new NotFoundException('Video file missing on disk');
-    });
-    return filePath;
+    if (!asset?.originalUrl || !isAbsolute(asset.originalUrl))
+      throw new NotFoundException('Video not found');
+    try {
+      const [root, filePath] = await Promise.all([
+        fs.realpath(VIDEOS_DIR),
+        fs.realpath(asset.originalUrl),
+      ]);
+      const fromRoot = relative(root, filePath);
+      if (
+        !fromRoot ||
+        fromRoot === '..' ||
+        fromRoot.startsWith('..' + sep) ||
+        isAbsolute(fromRoot) ||
+        !(await fs.stat(filePath)).isFile()
+      ) {
+        throw new NotFoundException('Video file unavailable');
+      }
+      return filePath;
+    } catch {
+      throw new NotFoundException('Video file unavailable');
+    }
   }
 
-  async createUploadUrl(userId: string, type: MediaType, filename: string) {
-    const { key, uploadUrl } = await this.storage.createSignedUpload(filename);
+  async createUploadUrl(userId: string, type: MediaType) {
+    if (type === 'video') this.videoProvider.configuredProvider();
+    const { key, uploadUrl } = await this.storage.createSignedUpload();
     const asset = await this.prisma.mediaAsset.create({
       data: { type, status: 'pending', originalUrl: key, uploadedBy: userId },
+      select: { id: true },
     });
     return { assetId: asset.id, uploadUrl, key };
   }
 
-  async completeUpload(id: string) {
-    const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
+  private uploadScope(actor: AuthUser): Prisma.MediaAssetWhereInput {
+    if (actor.role === 'editor') return { uploadedBy: actor.id };
+    if (actor.role === 'admin' || actor.role === 'superadmin') return {};
+    throw new ForbiddenException();
+  }
+
+  async uploadStatus(id: string, actor: AuthUser) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id, ...this.uploadScope(actor) },
+      select: playbackSelect,
+    });
     if (!asset) throw new NotFoundException('Media not found');
+    return asset.status === 'ready'
+      ? this.playback(asset)
+      : { id: asset.id, type: asset.type, status: asset.status };
+  }
 
-    if (asset.type === 'video') {
-      // Hand off to the video CDN (Bunny/Cloudflare Stream/Mux) for HLS transcode.
-      // A webhook later patches hlsUrl/posterUrl and sets status = ready.
-      const { hlsUrl, posterUrl } = await this.storage.requestHlsTranscode(asset.originalUrl!);
-      return this.prisma.mediaAsset.update({
-        where: { id },
-        data: { status: 'processing', hlsUrl, posterUrl },
+  async completeUpload(id: string, actor: AuthUser) {
+    const scope = this.uploadScope(actor);
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id, ...scope },
+      select: { id: true, type: true, status: true, originalUrl: true },
+    });
+    if (!asset) throw new NotFoundException('Media not found');
+    if (asset.status !== 'pending') return this.uploadStatus(id, actor);
+    if (!asset.originalUrl) throw new BadRequestException('Missing staged upload');
+    const source = asset.originalUrl;
+    const provider = asset.type === 'video' ? this.videoProvider.configuredProvider() : null;
+    const verified = await this.storage.verifyUpload(source, asset.type);
+    const pending = { id, ...scope, status: 'pending' as const, originalUrl: source };
+    if (provider) {
+      await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.mediaAsset.updateMany({
+          where: pending,
+          data: { status: 'processing', sizeBytes: verified.size },
+        });
+        if (!claimed.count) return;
+        await tx.mediaTranscodeJob.create({
+          data: {
+            assetId: id,
+            sourceKey: source,
+            sourceEtag: verified.etag,
+            extension: verified.extension,
+            contentType: verified.contentType,
+            provider,
+          },
+        });
       });
+    } else {
+      const key = 'media/' + randomUUID() + '.' + verified.extension;
+      const cdnUrl = this.storage.publicUrl(key);
+      let saved = false;
+      try {
+        await this.storage.copyVerified(source, verified.etag, key, verified.contentType);
+        const result = await this.prisma.mediaAsset.updateMany({
+          where: pending,
+          data: { status: 'ready', originalUrl: key, cdnUrl, sizeBytes: verified.size },
+        });
+        saved = result.count === 1;
+      } finally {
+        if (saved) await this.storage.removeObject(source, verified.etag);
+        else await this.storage.removeObject(key);
+      }
     }
-
-    const cdnUrl = this.storage.publicUrl(asset.originalUrl!);
-    return this.prisma.mediaAsset.update({ where: { id }, data: { status: 'ready', cdnUrl } });
+    return this.uploadStatus(id, actor);
   }
 
   async get(id: string) {
-    const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id, status: 'ready' },
+      select: playbackSelect,
+    });
     if (!asset) throw new NotFoundException('Media not found');
-    return asset;
+    return this.playback(asset);
+  }
+
+  private httpsUrl(value: string | null) {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && !url.username && !url.password) return value;
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  private playback(asset: Playback) {
+    const prefix = this.config.get<string>('apiPrefix') ?? 'api/v1';
+    const imagePath = '/media/' + asset.id + '/image';
+    const videoPath = '/' + prefix + '/media/' + asset.id + '/video';
+    return {
+      ...asset,
+      cdnUrl:
+        asset.cdnUrl === imagePath || asset.cdnUrl === videoPath
+          ? asset.cdnUrl
+          : this.httpsUrl(asset.cdnUrl),
+      hlsUrl: asset.hlsUrl === videoPath ? videoPath : this.httpsUrl(asset.hlsUrl),
+      posterUrl: this.imageUrl(asset.posterUrl),
+    };
+  }
+
+  private imageUrl(value: string | null) {
+    return value && /^\/media\/[0-9a-f-]{36}\/image$/i.test(value) ? value : this.httpsUrl(value);
   }
 }

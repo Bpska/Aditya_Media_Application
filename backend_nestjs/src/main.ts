@@ -26,9 +26,16 @@ function assertProductionSecretsAreSet() {
     const value = process.env[key];
     if (!value || value === bad) problems.push(key);
   }
-  if ((process.env.SMS_PROVIDER ?? 'mock') === 'mock') problems.push('SMS_PROVIDER (still "mock")');
+  if (
+    (process.env.SMS_PROVIDER ?? 'mock') === 'mock' &&
+    process.env.WHATSAPP_PROVIDER?.trim() !== 'renflair'
+  ) {
+    problems.push('Configure a live SMS or WhatsApp OTP provider');
+  }
   if (problems.length) {
-    console.error(`Refusing to start in production with unset/default secrets: ${problems.join(', ')}`);
+    console.error(
+      `Refusing to start in production with unset/default secrets: ${problems.join(', ')}`,
+    );
     process.exit(1);
   }
 }
@@ -44,11 +51,17 @@ async function bootstrap() {
   const prefix = process.env.API_PREFIX ?? 'api/v1';
   app.setGlobalPrefix(prefix);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-  app.use((req: { id?: string; headers: Record<string, string | undefined> }, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
-    req.id = req.headers['x-request-id'] ?? randomUUID();
-    res.setHeader('X-Request-Id', req.id);
-    next();
-  });
+  app.use(
+    (
+      req: { id?: string; headers: Record<string, string | undefined> },
+      res: { setHeader: (k: string, v: string) => void },
+      next: () => void,
+    ) => {
+      req.id = req.headers['x-request-id'] ?? randomUUID();
+      res.setHeader('X-Request-Id', req.id);
+      next();
+    },
+  );
   const corsOrigins = (process.env.CORS_ORIGINS ?? '')
     .split(',')
     .map((o) => o.trim())
@@ -61,7 +74,10 @@ async function bootstrap() {
       console.error('Refusing to start: CORS_ORIGINS is empty in production.');
       process.exit(1);
     }
-    Logger.warn('CORS_ORIGINS not set; allowing http://localhost:3100 for local dev only.', 'Bootstrap');
+    Logger.warn(
+      'CORS_ORIGINS not set; allowing http://localhost:3100 for local dev only.',
+      'Bootstrap',
+    );
     corsOrigins.push('http://localhost:3100');
   }
   app.enableCors({ origin: corsOrigins, credentials: true });
@@ -98,7 +114,11 @@ async function bootstrap() {
   server.headersTimeout = 66_000;
 
   process.on('unhandledRejection', (reason) => {
-    Logger.error('Unhandled promise rejection', reason instanceof Error ? reason.stack : String(reason), 'Process');
+    Logger.error(
+      'Unhandled promise rejection',
+      reason instanceof Error ? reason.stack : String(reason),
+      'Process',
+    );
   });
   process.on('uncaughtException', (err) => {
     Logger.error('Uncaught exception', err.stack ?? err.message, 'Process');

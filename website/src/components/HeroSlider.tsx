@@ -113,9 +113,9 @@ export default function HeroSlider({
 
   return (
     <>
-      {/* Desktop & Tablet Full-Bleed Widescreen Hero (md and up) */}
+      {/* Desktop & Tablet Full-Bleed Widescreen Hero (md and up) — exact 8:3 (1920x720) */}
       <div className="relative hidden w-full overflow-hidden bg-[#001A4D] md:block">
-        <div className="relative aspect-[16/9] max-h-[540px] w-full">
+        <div className="relative aspect-[8/3] w-full">
           {desktopSlides.map((slide, i) => (
             <SlideImage
               key={`d-${slide.src}-${i}`}
@@ -180,7 +180,7 @@ export default function HeroSlider({
             else if (delta < -40) nextMobile();
           }}
         >
-          <div className="relative aspect-[4/3] max-h-[360px] w-full">
+          <div className="relative aspect-[4/3] w-full">
             {mobileSlides.map((slide, i) => (
               <SlideImage
                 key={`m-${slide.src}-${i}`}

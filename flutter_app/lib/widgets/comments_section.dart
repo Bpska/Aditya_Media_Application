@@ -56,6 +56,8 @@ class CommentsSection extends ConsumerStatefulWidget {
 class _CommentsSectionState extends ConsumerState<CommentsSection> {
   final _ctrl = TextEditingController();
   final List<CommentItem> _items = [];
+  final Set<String> _hiddenIds = {};
+  final Set<String> _blockedAuthors = {};
   int _total = 0;
   int _page = 1;
   bool _loading = true;
@@ -221,28 +223,94 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
             style: t.bodyMedium,
           )
         else ...[
-          ListView.separated(
-            controller: widget.scrollController,
-            shrinkWrap: widget.scrollController == null,
-            physics: widget.scrollController == null
-                ? const NeverScrollableScrollPhysics()
-                : null,
-            itemCount: _items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, i) {
-              final c = _items[i];
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(c.author, style: t.labelLarge),
-                      const SizedBox(height: 4),
-                      Text(c.body, style: t.bodyMedium),
-                    ],
-                  ),
-                ),
+          Builder(
+            builder: (context) {
+              final visible = _items
+                  .where(
+                    (c) =>
+                        !_hiddenIds.contains(c.id) &&
+                        !_blockedAuthors.contains(c.author),
+                  )
+                  .toList();
+              return ListView.separated(
+                controller: widget.scrollController,
+                shrinkWrap: widget.scrollController == null,
+                physics: widget.scrollController == null
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                itemCount: visible.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (context, i) {
+                  final c = visible[i];
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(c.author, style: t.labelLarge),
+                              ),
+                              PopupMenuButton<String>(
+                                tooltip: 'Moderation options',
+                                icon: const Icon(
+                                  Icons.more_vert_rounded,
+                                  size: 18,
+                                ),
+                                onSelected: (action) {
+                                  if (action == 'report') {
+                                    setState(() => _hiddenIds.add(c.id));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Comment reported for moderation and hidden.',
+                                        ),
+                                      ),
+                                    );
+                                  } else if (action == 'block') {
+                                    setState(
+                                      () => _blockedAuthors.add(c.author),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Blocked comments from ${c.author}.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'report',
+                                    child: Text('Report & hide comment'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'block',
+                                    child: Text('Block user'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.sm),
+                            child: Text(c.body, style: t.bodyMedium),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),

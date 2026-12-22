@@ -1,15 +1,23 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { RedisService } from '../../common/redis/redis.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { paginate, skip } from '../../common/utils/pagination';
+import { SessionService } from '../auth/session.service';
+import { ChangePasswordDto } from './dto/password.dto';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
   async findById(id: string) {
@@ -17,7 +25,6 @@ export class UsersService {
       this.prisma.user.findUnique({
         where: { id },
         include: { myVillage: true, _count: { select: { follows: true } } },
-        omit: { passwordHash: true },
       }),
       this.prisma.userSubscription.findFirst({
         where: { userId: id, status: 'active', expiresAt: { gt: new Date() } },
@@ -25,9 +32,10 @@ export class UsersService {
       }),
     ]);
     if (!user || user.status === 'deleted') throw new NotFoundException('User not found');
-    const { _count, ...profile } = user;
+    const { _count, passwordHash, ...profile } = user;
     return {
       ...profile,
+      hasPassword: Boolean(passwordHash),
       followedTroupesCount: _count.follows,
       district: profile.myVillage?.district,
       myVillageName: profile.myVillage?.name,
@@ -36,18 +44,20 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    const { password, email, ...rest } = dto;
+    const { email, ...rest } = dto;
     const data: Record<string, unknown> = { ...rest };
     if (email !== undefined) {
       data.email = email.trim().toLowerCase();
     }
-    if (password !== undefined) {
-      data.passwordHash = await bcrypt.hash(password, 10);
-    }
     try {
       await this.prisma.user.update({ where: { id }, data });
     } catch (e: unknown) {
-      if (typeof e === 'object' && e !== null && 'code' in e && (e as { code?: string }).code === 'P2002') {
+      if (
+        typeof e === 'object' &&
+        e !== null &&
+        'code' in e &&
+        (e as { code?: string }).code === 'P2002'
+      ) {
         throw new ConflictException('Email is already in use by another account');
       }
       throw e;
@@ -55,9 +65,70 @@ export class UsersService {
     return this.findById(id);
   }
 
+  private hashPassword(password: string) {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Password must be 72 bytes or fewer');
+    }
+    return bcrypt.hash(password, 12);
+  }
+
+  async setPassword(id: string, sessionId: string, newPassword: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, id);
+      const session = await tx.authSession.findFirst({
+        where: {
+          id: sessionId,
+          userId: id,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          otpVerifiedAt: { gte: new Date(Date.now() - 10 * 60_000) },
+          user: { role: 'user', status: 'active', deletedAt: null },
+        },
+      });
+      if (!session)
+        throw new ForbiddenException('Verify your phone again to set your first password');
+      const updated = await tx.user.updateMany({
+        where: { id, passwordHash: null },
+        data: { passwordHash: await this.hashPassword(newPassword) },
+      });
+      if (updated.count !== 1)
+        throw new ConflictException('Use password change for an existing password');
+    });
+    return { success: true };
+  }
+
+  async changePassword(id: string, sessionId: string, dto: ChangePasswordDto) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, id);
+      const session = await tx.authSession.findFirst({
+        where: {
+          id: sessionId,
+          userId: id,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          user: { status: 'active', deletedAt: null },
+        },
+        select: { user: { select: { passwordHash: true } } },
+      });
+      const hash = session?.user.passwordHash;
+      if (!hash || !(await bcrypt.compare(dto.currentPassword, hash))) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+      await tx.user.update({
+        where: { id },
+        data: { passwordHash: await this.hashPassword(dto.newPassword) },
+      });
+      await this.sessions.revokeAll(tx, id);
+    });
+    this.sessions.notifyRevoked(id);
+    return { success: true };
+  }
+
   async followedTroupes(id: string) {
     const follows = await this.prisma.follow.findMany({
-      where: { userId: id }, include: { troupe: true }, orderBy: { createdAt: 'desc' },
+      where: { userId: id },
+      include: { troupe: true },
+      orderBy: { createdAt: 'desc' },
     });
     return follows.map(({ troupe }) => troupe);
   }
@@ -68,39 +139,43 @@ export class UsersService {
    * other users' referral history and counts remain consistent.
    */
   async softDelete(id: string) {
-    await this.prisma.$transaction([
-      this.prisma.comment.deleteMany({ where: { userId: id } }),
-      this.prisma.reaction.deleteMany({ where: { userId: id } }),
-      this.prisma.androidAccountDevice.deleteMany({ where: { userId: id } }),
-      this.prisma.articleLike.deleteMany({ where: { userId: id } }),
-      this.prisma.shortBookmark.deleteMany({ where: { userId: id } }),
-      this.prisma.bookmark.deleteMany({ where: { userId: id } }),
-      this.prisma.follow.deleteMany({ where: { userId: id } }),
-      this.prisma.pollVote.deleteMany({ where: { userId: id } }),
-      this.prisma.quizAttempt.deleteMany({ where: { userId: id } }),
-      this.prisma.pointsLedger.deleteMany({ where: { userId: id } }),
-      this.prisma.notification.deleteMany({ where: { userId: id } }),
-      this.prisma.chatSession.deleteMany({ where: { userId: id } }), // cascades messages
-      this.prisma.villageCorrection.updateMany({ where: { userId: id }, data: { userId: null } }),
-      this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
-      this.prisma.user.update({
-        where: { id },
-        data: {
-          status: 'deleted',
-          deletedAt: new Date(),
-          phone: `deleted:${id}`,
-          name: null,
-          avatarUrl: null,
-          myRasi: null,
-          myVillageId: null,
-          referralCode: null,
-          points: 0,
-          streakCount: 0,
-          lastCheckIn: null,
-        },
-      }),
-    ]);
-    await this.redis.del(`user:status:${id}`);
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, id);
+      await this.sessions.revokeAll(tx, id);
+      await Promise.all([
+        tx.comment.deleteMany({ where: { userId: id } }),
+        tx.reaction.deleteMany({ where: { userId: id } }),
+        tx.androidAccountDevice.deleteMany({ where: { userId: id } }),
+        tx.articleLike.deleteMany({ where: { userId: id } }),
+        tx.shortBookmark.deleteMany({ where: { userId: id } }),
+        tx.bookmark.deleteMany({ where: { userId: id } }),
+        tx.follow.deleteMany({ where: { userId: id } }),
+        tx.pollVote.deleteMany({ where: { userId: id } }),
+        tx.quizAttempt.deleteMany({ where: { userId: id } }),
+        tx.pointsLedger.deleteMany({ where: { userId: id } }),
+        tx.notification.deleteMany({ where: { userId: id } }),
+        tx.chatSession.deleteMany({ where: { userId: id } }), // cascades messages
+        tx.villageCorrection.updateMany({ where: { userId: id }, data: { userId: null } }),
+        tx.refreshToken.deleteMany({ where: { userId: id } }),
+        tx.user.update({
+          where: { id },
+          data: {
+            status: 'deleted',
+            deletedAt: new Date(),
+            phone: `deleted:${id}`,
+            name: null,
+            avatarUrl: null,
+            myRasi: null,
+            myVillageId: null,
+            referralCode: null,
+            points: 0,
+            streakCount: 0,
+            lastCheckIn: null,
+          },
+        }),
+      ]);
+    });
+    this.sessions.notifyRevoked(id);
     return { success: true };
   }
 

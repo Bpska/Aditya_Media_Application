@@ -6,7 +6,7 @@ import { FileText, CheckCircle2, Scale } from 'lucide-react';
 export const metadata: Metadata = {
   title: 'Terms & Conditions',
   description:
-    'Terms and Conditions of use for Aditya Foods & Media website, Android app, auditions, and Kalyan Bima services.',
+    'Terms and Conditions of use for Aditya Media website, Android app, auditions, and Kalyan Bima services.',
 };
 
 export default function TermsPage() {
@@ -20,7 +20,7 @@ export default function TermsPage() {
           <T k="Terms & Conditions" />
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          <T k="Aditya Food & Media · Bhubaneswar, Odisha, India · Effective: 2026" />
+          <T k="Aditya Media · Bhubaneswar, Odisha, India · Effective: 2026" /> · GSTIN: <span className="font-mono font-semibold text-[#002970]">21AANCR5316E1ZN</span>
         </p>
       </div>
 
@@ -34,7 +34,7 @@ export default function TermsPage() {
               k="Acceptance terms"
               values={{
                 brand: <strong><T k="Aditya Media" /></strong>,
-                company: <strong><T k="Aditya Food & Media" /></strong>,
+                company: <strong><T k="Aditya Media" /></strong>,
                 privacy: (
                   <Link href="/privacy" className="font-bold text-[#002970] underline hover:text-[#00BAF2]">
                     <T k="Privacy Policy" />

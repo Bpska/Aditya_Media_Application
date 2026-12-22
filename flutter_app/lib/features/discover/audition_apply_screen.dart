@@ -10,7 +10,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../widgets/design_widgets.dart';
 
-enum AuditionFieldType { text, multiline, phone, select, documentSlot }
+enum AuditionFieldType { text, multiline, phone, email, select, documentSlot }
 
 /// Modular schema definition so custom fields and document upload widgets
 /// can be plugged in without rewriting [AuditionApplyScreen].
@@ -47,6 +47,13 @@ const List<AuditionFieldSchema> defaultAuditionFormSchema = [
     type: AuditionFieldType.phone,
     hint: '10-digit mobile / WhatsApp number',
     maxLength: 15,
+  ),
+  AuditionFieldSchema(
+    key: 'email',
+    label: 'Email ID',
+    type: AuditionFieldType.email,
+    hint: 'Confirmation & Serial Number will be emailed here',
+    maxLength: 120,
   ),
   AuditionFieldSchema(
     key: 'roleCategory',
@@ -128,6 +135,7 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
         final initial = switch (field.key) {
           'fullName' => user?.name ?? '',
           'contactPhone' => user?.phone ?? '',
+          'email' => user?.email ?? '',
           'district' => user?.district ?? '',
           _ => '',
         };
@@ -167,17 +175,24 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
     setState(() => _submitting = true);
     try {
       final statement = _composeStatement();
-      await ref.read(dioClientProvider).dio.post(
+      final email = _controllers['email']?.text.trim().toLowerCase() ?? '';
+      final res = await ref.read(dioClientProvider).dio.post(
         '/opportunities/${widget.opportunityId}/applications',
-        data: {'statement': statement},
+        data: {
+          'statement': statement,
+          if (email.isNotEmpty) 'email': email,
+        },
       );
       if (!mounted) return;
+      final unwrapped = DioClient.unwrap(res);
+      final serial = unwrapped is Map<String, dynamic>
+          ? unwrapped['serialNumber'] as String?
+          : null;
+      final msg = serial != null && serial.isNotEmpty
+          ? '${AppLanguage.text(context, 'Application submitted')} ($serial)${email.isNotEmpty ? ' • Confirmation email sent to $email' : ''}'
+          : AppLanguage.text(context, 'Application submitted');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLanguage.text(context, 'Application submitted'),
-          ),
-        ),
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
       );
       context.pop(true);
     } catch (error) {
@@ -317,6 +332,7 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
           ),
         );
 
+      case AuditionFieldType.email:
       case AuditionFieldType.phone:
       case AuditionFieldType.multiline:
       case AuditionFieldType.text:
@@ -326,22 +342,38 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
           maxLines: field.type == AuditionFieldType.multiline ? 4 : 1,
           keyboardType: field.type == AuditionFieldType.phone
               ? TextInputType.phone
-              : (field.type == AuditionFieldType.multiline
-                    ? TextInputType.multiline
-                    : TextInputType.text),
+              : (field.type == AuditionFieldType.email
+                    ? TextInputType.emailAddress
+                    : (field.type == AuditionFieldType.multiline
+                          ? TextInputType.multiline
+                          : TextInputType.text)),
           inputFormatters: field.type == AuditionFieldType.phone
               ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+]'))]
               : null,
           decoration: InputDecoration(
             labelText: label,
             hintText: hint,
+            prefixIcon: field.type == AuditionFieldType.email
+                ? const Icon(Icons.mail_outline_rounded)
+                : null,
             alignLabelWithHint: field.type == AuditionFieldType.multiline,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
           validator: field.required
-              ? (val) => (val == null || val.trim().isEmpty)
-                  ? '${AppLanguage.text(context, 'Required')}: $label'
-                  : null
+              ? (val) {
+                  final trimmed = val?.trim() ?? '';
+                  if (trimmed.isEmpty) {
+                    return '${AppLanguage.text(context, 'Required')}: $label';
+                  }
+                  if (field.type == AuditionFieldType.email &&
+                      !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed)) {
+                    return AppLanguage.text(
+                      context,
+                      'Enter a valid email address',
+                    );
+                  }
+                  return null;
+                }
               : null,
         );
     }

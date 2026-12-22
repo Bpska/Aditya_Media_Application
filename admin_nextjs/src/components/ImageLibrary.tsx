@@ -158,6 +158,9 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
           <span className="mt-1 block text-xs text-muted">
             PNG, JPEG, or WebP · Select one or multiple images · Auto-compresses before upload
           </span>
+          <span className="mt-1 inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+            Recommended ratios — Desktop Hero / Blog / Video: 16:9 (1920×1080 / 1280×720) · Mobile Hero: 4:3 (1200×900) · Greetings: 4:5 (1080×1350) · Health: 1:1 (800×800)
+          </span>
         </label>
         <button type="submit" className={engBtnPrimary} disabled={!files.length || busy}>
           <Upload size={16} aria-hidden /> {busy ? (progress || 'Uploading…') : files.length > 1 ? `Upload ${files.length} images` : 'Upload image'}
@@ -200,14 +203,20 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
   );
 }
 
-export function ImagePicker({ value, onChoose, onClear }: {
+export function ImagePicker({ value, onChoose, onClear, ratioHint }: {
   value?: string | null;
   onChoose: (image: LibraryImage) => void;
   onClear: () => void;
+  ratioHint?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
+      {ratioHint && (
+        <p className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
+          {ratioHint}
+        </p>
+      )}
       {value && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imagePreviewUrl(value)} alt="Current image preview" className="aspect-video w-full rounded-xl border border-line bg-subtle object-cover" />

@@ -13,7 +13,9 @@ export class Msg91Provider implements SmsProvider {
     const senderId = this.config.get<string>('sms.msg91.senderId');
     const templateId = this.config.get<string>('sms.msg91.templateId');
     if (!authKey || !templateId) {
-      this.logger.warn('MSG91 not configured (SMS_MSG91_AUTH_KEY / SMS_MSG91_TEMPLATE_ID); message not sent');
+      this.logger.warn(
+        'MSG91 not configured (SMS_MSG91_AUTH_KEY / SMS_MSG91_TEMPLATE_ID); message not sent',
+      );
       return;
     }
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {

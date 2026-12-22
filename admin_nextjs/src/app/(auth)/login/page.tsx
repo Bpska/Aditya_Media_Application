@@ -2,17 +2,10 @@
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
-type Mode = 'password' | 'otp';
-
 export default function LoginPage() {
-  const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
-
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
 
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,26 +35,11 @@ export default function LoginPage() {
 
   async function onPasswordLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (await post('/api/auth/login', { email: email.trim(), password })) {
-      window.location.assign('/overview');
-    }
-  }
-
-  function normalizePhone(raw: string) {
-    const p = raw.trim();
-    return /^\d{10}$/.test(p) ? `+91${p}` : p;
-  }
-
-  async function onPhone(e: React.FormEvent) {
-    e.preventDefault();
-    const p = normalizePhone(phone);
-    setPhone(p);
-    if (await post('/api/auth/otp', { phone: p })) setStep('code');
-  }
-
-  async function onCode(e: React.FormEvent) {
-    e.preventDefault();
-    if (await post('/api/auth/login', { phone: normalizePhone(phone), code: code.trim() })) {
+    const response = await post('/api/auth/login', {
+      email: email.trim(),
+      password,
+    });
+    if (response?.ok) {
       window.location.assign('/overview');
     }
   }
@@ -96,7 +74,7 @@ export default function LoginPage() {
               Odisha Media &amp; Welfare Operations
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-sky-100/80">
-              Central workspace for editorial publishing, HD shorts, Acting Auditions, Kalyan Bima policies, Ama Sarira health guides, and Puraskara rewards.
+              Central workspace for editorial publishing, HD shorts, Acting Auditions, Ama Sarira health guides, and Puraskara rewards.
             </p>
           </div>
         </div>
@@ -129,148 +107,60 @@ export default function LoginPage() {
             Sign in to Admin
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
-            Enter your staff credentials to access the console.
+            Enter your staff email and password to continue.
           </p>
 
-          {/* Clean Underline Tabs */}
-          <div className="mt-7 flex border-b border-slate-200">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('password');
-                setErr('');
-              }}
-              className={`-mb-px flex-1 border-b-2 pb-2.5 text-sm font-semibold transition-colors ${
-                mode === 'password'
-                  ? 'border-[#002970] text-[#002970]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Email &amp; Password
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('otp');
-                setErr('');
-              }}
-              className={`-mb-px flex-1 border-b-2 pb-2.5 text-sm font-semibold transition-colors ${
-                mode === 'otp'
-                  ? 'border-[#002970] text-[#002970]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Phone OTP
-            </button>
-          </div>
-
           <div className="mt-6">
-            {mode === 'password' ? (
-              <form onSubmit={onPasswordLogin} className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Email address
-                  </label>
-                  <input
-                    type="email"
-                    className={input}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@adityamedia.app"
-                    autoComplete="email"
-                    required
-                    autoFocus
-                  />
-                </div>
+            <form onSubmit={onPasswordLogin} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Email address
+                </label>
+                <input
+                  type="email"
+                  className={input}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@adityamedia.app"
+                  autoComplete="email"
+                  required
+                  autoFocus
+                />
+              </div>
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPwd ? 'text' : 'password'}
-                      className={`${input} pr-10`}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      autoComplete="current-password"
-                      minLength={6}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPwd((v) => !v)}
-                      aria-label={showPwd ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                    >
-                      {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPwd ? 'text' : 'password'}
+                    className={`${input} pr-10`}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    minLength={6}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((v) => !v)}
+                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
+              </div>
 
-                <button
-                  disabled={busy}
-                  className="mt-2 w-full rounded-lg bg-[#002970] py-2.5 text-sm font-semibold text-white transition hover:bg-[#001F54] disabled:opacity-60"
-                >
-                  {busy ? 'Signing in…' : 'Sign in'}
-                </button>
-              </form>
-            ) : step === 'phone' ? (
-              <form onSubmit={onPhone} className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Phone number
-                  </label>
-                  <input
-                    className={input}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91XXXXXXXXXX"
-                    required
-                    inputMode="tel"
-                    autoFocus
-                  />
-                </div>
-                <button
-                  disabled={busy}
-                  className="w-full rounded-lg bg-[#002970] py-2.5 text-sm font-semibold text-white transition hover:bg-[#001F54] disabled:opacity-60"
-                >
-                  {busy ? 'Sending code…' : 'Send OTP'}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={onCode} className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Enter OTP sent to {phone}
-                  </label>
-                  <input
-                    className={`${input} tracking-[0.2em]`}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder="123456"
-                    required
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    autoFocus
-                  />
-                </div>
-                <button
-                  disabled={busy}
-                  className="w-full rounded-lg bg-[#002970] py-2.5 text-sm font-semibold text-white transition hover:bg-[#001F54] disabled:opacity-60"
-                >
-                  {busy ? 'Verifying…' : 'Verify & Sign in'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep('phone')}
-                  className="w-full text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline"
-                >
-                  Use a different number
-                </button>
-              </form>
-            )}
+              <button
+                disabled={busy}
+                className="mt-2 w-full rounded-lg bg-[#002970] py-2.5 text-sm font-semibold text-white transition hover:bg-[#001F54] disabled:opacity-60"
+              >
+                {busy ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
 
             {err && (
               <div

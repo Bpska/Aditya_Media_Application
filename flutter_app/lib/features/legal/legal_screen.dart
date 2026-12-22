@@ -190,6 +190,42 @@ class _LegalScreenState extends ConsumerState<LegalScreen> {
           const SizedBox(height: 16),
           DesignCard(
             border: true,
+            onTap: () => _openExternal('mailto:contact@adityamedia.in'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      color: AppColors.brown,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Grievance Redressal Officer (DPDP Act, 2023)',
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Officer: Grievance Redressal Officer, Aditya Media\n'
+                  'Email: contact@adityamedia.in\n'
+                  'Address: Bhubaneswar, Khordha, Odisha — 751001, India\n'
+                  'GSTIN: 21AANCR5316E1ZN\n'
+                  'SLA: Acknowledgement within 24 hours · Resolution within 15 days',
+                  style: t.bodySmall?.copyWith(height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          DesignCard(
+            border: true,
             onTap: () => _openExternal(Env.deleteAccountUrl),
             child: Row(
               children: [

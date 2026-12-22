@@ -23,7 +23,9 @@ export class EngagementController {
 
   @Public()
   @Get('support')
-  support() { return this.engagement.supportContacts(); }
+  support() {
+    return this.engagement.supportContacts();
+  }
 
   @ApiBearerAuth()
   @Get('streak')

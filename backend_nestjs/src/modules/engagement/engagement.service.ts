@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CACHE_KEYS } from '../../common/cache/cache.keys';
 import { RedisService } from '../../common/redis/redis.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -18,36 +23,54 @@ function startOfToday(now = new Date()): Date {
 
 @Injectable()
 export class EngagementService {
-  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
 
   async homeSettings() {
     return this.redis.getOrSet('home:settings', 60, async () => {
-    const [rows, rawOpenAuditions] = await Promise.all([
-      this.prisma.appSetting.findMany({
-        where: { key: { in: ['home.heroTitle', 'home.heroSubtitle', 'home.heroImageUrl', 'home.heroImages', 'home.heroActionLabel', 'home.heroHeight', 'website.heroDesktopImages', 'website.heroMobileImages', 'auditions.open'] } },
-        select: { key: true, value: true },
-      }),
-      this.prisma.castingOpportunity.count({
-        where: { type: 'audition', status: 'published', deadline: { gt: new Date() } },
-      }),
-    ]);
-    const auditionsSetting = rows.find((r) => r.key === 'auditions.open')?.value;
-    const auditionsOpen = auditionsSetting !== false;
-    const openAuditions = auditionsOpen ? rawOpenAuditions : 0;
-    return {
-      ...Object.fromEntries(
-        rows
-          .filter(({ key, value }) =>
-            key !== 'auditions.open' &&
-            (typeof value === 'number' ||
-              (typeof value === 'string' && value.trim()) ||
-              (Array.isArray(value) && value.length > 0)),
-          )
-          .map(({ key, value }) => [key, value]),
-      ),
-      openAuditions,
-      auditionsOpen,
-    };
+      const [rows, rawOpenAuditions] = await Promise.all([
+        this.prisma.appSetting.findMany({
+          where: {
+            key: {
+              in: [
+                'home.heroTitle',
+                'home.heroSubtitle',
+                'home.heroImageUrl',
+                'home.heroImages',
+                'home.heroActionLabel',
+                'home.heroHeight',
+                'website.heroDesktopImages',
+                'website.heroMobileImages',
+                'auditions.open',
+              ],
+            },
+          },
+          select: { key: true, value: true },
+        }),
+        this.prisma.castingOpportunity.count({
+          where: { type: 'audition', status: 'published', deadline: { gt: new Date() } },
+        }),
+      ]);
+      const auditionsSetting = rows.find((r) => r.key === 'auditions.open')?.value;
+      const auditionsOpen = auditionsSetting !== false;
+      const openAuditions = auditionsOpen ? rawOpenAuditions : 0;
+      return {
+        ...Object.fromEntries(
+          rows
+            .filter(
+              ({ key, value }) =>
+                key !== 'auditions.open' &&
+                (typeof value === 'number' ||
+                  (typeof value === 'string' && value.trim()) ||
+                  (Array.isArray(value) && value.length > 0)),
+            )
+            .map(({ key, value }) => [key, value]),
+        ),
+        openAuditions,
+        auditionsOpen,
+      };
     });
   }
 
@@ -56,7 +79,11 @@ export class EngagementService {
       where: { key: { in: ['support.whatsapp', 'support.email'] } },
       select: { key: true, value: true },
     });
-    return Object.fromEntries(rows.filter(({ value }) => typeof value === 'string' && value).map(({ key, value }) => [key, value]));
+    return Object.fromEntries(
+      rows
+        .filter(({ value }) => typeof value === 'string' && value)
+        .map(({ key, value }) => [key, value]),
+    );
   }
 
   async greetingTemplates() {
@@ -69,7 +96,9 @@ export class EngagementService {
   }
 
   private checkInPoints(value: unknown): number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000 ? value : 9;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000
+      ? value
+      : 9;
   }
 
   async streak(userId: string) {
@@ -155,7 +184,9 @@ export class EngagementService {
       if (!poll.isActive || (poll.closesAt && poll.closesAt <= new Date())) {
         throw new ConflictException('Voting is closed');
       }
-      if (!await tx.pollOption.findFirst({ where: { id: optionId, pollId }, select: { id: true } })) {
+      if (
+        !(await tx.pollOption.findFirst({ where: { id: optionId, pollId }, select: { id: true } }))
+      ) {
         throw new BadRequestException('Option does not belong to this poll');
       }
       await tx.pollVote.createMany({ data: { ...key, optionId }, skipDuplicates: true });
@@ -264,9 +295,16 @@ export class EngagementService {
       if (!debit.count) throw new BadRequestException('Not enough points');
 
       await tx.reward.update({ where: { id: rewardId }, data: { stock: { decrement: 1 } } });
-      await tx.pointsLedger.create({ data: { userId, delta: -reward.costPoints, reason: `Redeemed: ${reward.title}` } });
-      const redemption = await tx.rewardRedemption.create({ data: { rewardId, userId, pointsPaid: reward.costPoints } });
-      const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { points: true } });
+      await tx.pointsLedger.create({
+        data: { userId, delta: -reward.costPoints, reason: `Redeemed: ${reward.title}` },
+      });
+      const redemption = await tx.rewardRedemption.create({
+        data: { rewardId, userId, pointsPaid: reward.costPoints },
+      });
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { points: true },
+      });
       return { redemption, remainingPoints: user.points };
     });
   }

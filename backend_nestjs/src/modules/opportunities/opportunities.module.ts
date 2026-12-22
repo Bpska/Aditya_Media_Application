@@ -19,6 +19,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CastingApplicationStatus, CastingType, ContentStatus, Prisma } from '@prisma/client';
 import {
   IsDateString,
+  IsEmail,
   IsEnum,
   IsIn,
   IsNotEmpty,
@@ -33,6 +34,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AdminListDto } from '../admin/dto/admin.dto';
+import { AuditionMailerService } from './audition-mailer.service';
 
 const publicationStates = ['draft', 'published', 'archived'] as const;
 const reviewStates = ['reviewing', 'accepted', 'declined'] as const;
@@ -58,6 +60,7 @@ class OpportunityQuery extends AdminListDto {
 
 class ApplyDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) statement!: string;
+  @IsOptional() @Transform(trim) @IsEmail() @MaxLength(120) email?: string;
 }
 
 class ReviewDto {
@@ -71,7 +74,10 @@ class ToggleOpportunityStatusDto {
 
 @Injectable()
 export class OpportunitiesService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly mailer: AuditionMailerService,
+  ) {}
 
   private async isAuditionsOpen(): Promise<boolean> {
     const row = await this.db.appSetting.findUnique({
@@ -129,6 +135,7 @@ export class OpportunitiesService {
         where: { userId },
         select: {
           id: true,
+          serialNumber: true,
           status: true,
           opportunityId: true,
           opportunity: { select: { title: true } },
@@ -153,24 +160,66 @@ export class OpportunitiesService {
     return { saved: false };
   }
 
-  async apply(id: string, userId: string, statement: string) {
+  async apply(id: string, userId: string, statement: string, submittedEmail?: string) {
     if (!(await this.isAuditionsOpen())) {
       throw new ConflictException('Auditions are currently closed by admin');
     }
-    return this.db.$transaction(async (tx) => {
+    const { created, isNew, opportunity, user } = await this.db.$transaction(async (tx) => {
       // Serialize publishes, deadline changes, and concurrent submissions for this opportunity.
-      const [row] = await tx.$queryRaw<{ status: ContentStatus; deadline: Date }[]>`
-        SELECT status, deadline FROM casting_opportunities WHERE id = ${id}::uuid FOR UPDATE
+      const [row] = await tx.$queryRaw<
+        {
+          status: ContentStatus;
+          deadline: Date;
+          title: string;
+          location: string;
+          type: CastingType;
+        }[]
+      >`
+        SELECT status, deadline, title, location, type FROM casting_opportunities WHERE id = ${id}::uuid FOR UPDATE
       `;
       const key = { opportunityId: id, userId };
       const current = await tx.castingApplication.findUnique({
         where: { opportunityId_userId: key },
       });
-      if (current) return current;
+      if (current) {
+        return { created: current, isNew: false, opportunity: row, user: null };
+      }
       if (row?.status !== 'published') throw new NotFoundException('Opportunity not found');
       if (row.deadline <= new Date()) throw new ConflictException('Applications are closed');
-      return tx.castingApplication.create({ data: { ...key, statement } });
+
+      // Concurrency-safe unique serial number via PostgreSQL sequence
+      const [{ nextval }] = await tx.$queryRaw<{ nextval: bigint }[]>`
+        SELECT nextval('audition_serial_seq') AS nextval
+      `;
+      const year = new Date().getFullYear();
+      const serialNumber = `AM-AUD-${year}-${String(nextval).padStart(4, '0')}`;
+
+      const appRow = await tx.castingApplication.create({
+        data: { ...key, statement, serialNumber },
+      });
+      const applicant = await tx.user.findUnique({
+        where: { id: userId },
+        select: { name: true, email: true, phone: true },
+      });
+      return { created: appRow, isNew: true, opportunity: row, user: applicant };
     });
+
+    const targetEmail = submittedEmail?.trim().toLowerCase() || user?.email;
+    if (isNew && targetEmail) {
+      // Fire asynchronously & swallow errors inside mailer so SMTP hiccups never fail registration
+      void this.mailer.sendAuditionConfirmation({
+        applicantName: user?.name || 'Applicant',
+        applicantEmail: targetEmail,
+        applicantPhone: user?.phone,
+        serialNumber: created.serialNumber,
+        auditionTitle: opportunity?.title || 'Aditya Media Audition',
+        auditionCategory: opportunity?.type === 'casting' ? 'Casting Call' : 'Audition',
+        location: opportunity?.location,
+        registeredAt: created.createdAt,
+      });
+    }
+
+    return created;
   }
 
   write(actorId: string, dto: OpportunityDto, id?: string) {
@@ -203,22 +252,45 @@ export class OpportunitiesService {
   }
 
   async setStatus(id: string, actorId: string, status: (typeof publicationStates)[number]) {
-    const existing = await this.db.castingOpportunity.findUnique({ where: { id }, select: { id: true } });
+    const existing = await this.db.castingOpportunity.findUnique({
+      where: { id },
+      select: { id: true },
+    });
     if (!existing) throw new NotFoundException('Opportunity not found');
     return this.db.$transaction(async (tx) => {
       const row = await tx.castingOpportunity.update({ where: { id }, data: { status } });
       await tx.auditLog.create({
-        data: { actorId, action: 'status', entity: 'casting_opportunity', entityId: id, meta: { status } },
+        data: {
+          actorId,
+          action: 'status',
+          entity: 'casting_opportunity',
+          entityId: id,
+          meta: { status },
+        },
       });
       return row;
     });
   }
 
-  async applications({ page, limit, status }: AdminListDto) {
+  async applications({ page, limit, status, search }: AdminListDto) {
     if (status && !Object.values(CastingApplicationStatus).some((state) => state === status)) {
       throw new BadRequestException('Invalid application status');
     }
-    const where = { status: status as CastingApplicationStatus | undefined };
+    const q = search?.trim();
+    const where: Prisma.CastingApplicationWhereInput = {
+      status: status as CastingApplicationStatus | undefined,
+      ...(q
+        ? {
+            OR: [
+              { serialNumber: { contains: q, mode: 'insensitive' } },
+              { user: { name: { contains: q, mode: 'insensitive' } } },
+              { user: { phone: { contains: q, mode: 'insensitive' } } },
+              { user: { email: { contains: q, mode: 'insensitive' } } },
+              { opportunity: { title: { contains: q, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
     const [items, total] = await this.db.$transaction([
       this.db.castingApplication.findMany({
         where,
@@ -227,16 +299,30 @@ export class OpportunitiesService {
         take: limit,
         select: {
           id: true,
+          serialNumber: true,
           status: true,
           statement: true,
           createdAt: true,
           opportunity: { select: { title: true } },
-          user: { select: { name: true, phone: true, id: true } },
+          user: { select: { name: true, phone: true, email: true, id: true } },
         },
       }),
       this.db.castingApplication.count({ where }),
     ]);
     return { items, total, page, limit };
+  }
+
+  sendTestConfirmationEmail(to: string) {
+    return this.mailer.sendAuditionConfirmation({
+      applicantName: 'Test Applicant',
+      applicantEmail: to,
+      applicantPhone: '+91 90000 00000',
+      serialNumber: `AM-AUD-${new Date().getFullYear()}-0001`,
+      auditionTitle: 'Aditya Media Lead Actor Audition',
+      auditionCategory: 'Audition',
+      location: 'Bhubaneswar, Odisha',
+      registeredAt: new Date(),
+    });
   }
 
   history(id: string) {
@@ -318,7 +404,7 @@ class OpportunitiesController {
     @CurrentUser('id') userId: string,
     @Body() body: ApplyDto,
   ) {
-    return this.opportunities.apply(id, userId, body.statement);
+    return this.opportunities.apply(id, userId, body.statement, body.email);
   }
 }
 
@@ -370,6 +456,15 @@ class AdminOpportunitiesController {
   }
 
   @Roles('admin', 'superadmin')
+  @Post('test-email')
+  testEmail(@Body() body: { to: string }) {
+    if (!body?.to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.to.trim())) {
+      throw new BadRequestException('Valid recipient email ("to") is required');
+    }
+    return this.opportunities.sendTestConfirmationEmail(body.to.trim());
+  }
+
+  @Roles('admin', 'superadmin')
   @Patch('applications/:id')
   review(
     @Param('id', ParseUUIDPipe) id: string,
@@ -382,6 +477,6 @@ class AdminOpportunitiesController {
 
 @Module({
   controllers: [OpportunitiesController, AdminOpportunitiesController],
-  providers: [OpportunitiesService],
+  providers: [OpportunitiesService, AuditionMailerService],
 })
 export class OpportunitiesModule {}

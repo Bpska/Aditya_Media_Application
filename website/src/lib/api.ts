@@ -18,7 +18,7 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${SERVER_API}${path}`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(3500),
     });
     if (!res.ok) return null;
     const json = await res.json();

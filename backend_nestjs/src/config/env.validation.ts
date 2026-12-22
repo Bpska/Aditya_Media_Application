@@ -23,13 +23,39 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     throw new Error(`Invalid REDIS_PORT "${String(config.REDIS_PORT)}"`);
   }
 
-  if (env === 'production') {
-    for (const secretKey of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
-      const val = String(config[secretKey] ?? '');
-      if (val.length < 16 || val === 'dev_access' || val === 'dev_refresh') {
-        throw new Error(`Unsafe or missing ${secretKey} in production (must be >= 16 chars)`);
-      }
+  for (const secretKey of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
+    const value = String(config[secretKey] ?? '').trim();
+    if (!value) throw new Error(`Missing required environment variable: ${secretKey}`);
+    if (
+      env === 'production' &&
+      (value.length < 16 ||
+        [
+          'dev_access',
+          'dev_refresh',
+          'change_me_access_secret',
+          'change_me_refresh_secret',
+        ].includes(value))
+    ) {
+      throw new Error(`Unsafe ${secretKey} in production`);
     }
+  }
+  if (String(config.JWT_ACCESS_SECRET).trim() === String(config.JWT_REFRESH_SECRET).trim()) {
+    throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ');
+  }
+
+  const whatsappProvider = String(config.WHATSAPP_PROVIDER ?? '').trim();
+  if (whatsappProvider && whatsappProvider !== 'renflair') {
+    throw new Error('WHATSAPP_PROVIDER must be renflair when set');
+  }
+  if (whatsappProvider === 'renflair' && !String(config.RENFLAIR_WHATSAPP_API_KEY ?? '').trim()) {
+    throw new Error('RENFLAIR_WHATSAPP_API_KEY is required when WHATSAPP_PROVIDER is renflair');
+  }
+  const otpLength = Number(config.OTP_LENGTH ?? 6);
+  if (
+    whatsappProvider === 'renflair' &&
+    (!Number.isInteger(otpLength) || otpLength < 4 || otpLength > 6)
+  ) {
+    throw new Error('OTP_LENGTH must be 4, 5, or 6 for WhatsApp verification');
   }
 
   return config;

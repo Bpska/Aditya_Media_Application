@@ -5,9 +5,10 @@ import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { PushService } from './push/push.service';
 import { PushQueue } from './queue/push.queue';
+import { SessionModule } from '../auth/session.module';
 
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtModule.register({}), SessionModule],
   controllers: [NotificationsController],
   providers: [NotificationsService, NotificationsGateway, PushService, PushQueue],
   exports: [NotificationsService, PushService],

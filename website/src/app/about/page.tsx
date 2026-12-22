@@ -15,8 +15,11 @@ export default function AboutPage() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sky-100/85 sm:text-base">
           <T k="Aditya Media brings together hyper-local news in Odia, English, and Hindi, open acting auditions, community updates, Odisha's 30-district village PIN directory, daily Vedic Panchang & Rasi Phal, and Jatra Kalyan Bima artist welfare." />
         </p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap items-center gap-4">
           <PlayStoreBadge />
+          <span className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-sky-100">
+            GSTIN: <span className="font-mono font-bold text-white">21AANCR5316E1ZN</span>
+          </span>
         </div>
       </section>
 

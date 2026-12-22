@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Copy, Search, X } from 'lucide-react';
 import { PageHeader, Card, Status, td } from '@/components/ui';
 import { Field, Notice, engInput, engBtnPrimary, engBtnGhost, stickyTh } from '@/components/engagement';
 import Pager from '@/components/Pager';
@@ -12,8 +13,8 @@ type Opportunity = {
   eligibility: string; deadline: string; imageUrl: string | null; status: 'draft' | 'published' | 'archived';
 };
 type Application = {
-  id: string; status: string; statement: string; opportunity: { title: string };
-  user: { id: string; name: string | null; phone?: string | null }; createdAt: string;
+  id: string; serialNumber: string; status: string; statement: string; opportunity: { title: string };
+  user: { id: string; name: string | null; phone?: string | null; email?: string | null }; createdAt: string;
 };
 type History = { id: string; createdAt: string; meta: { previous: string; status: string; note: string } };
 
@@ -206,11 +207,32 @@ export default function OpportunitiesPanel({ canReview }: { canReview: boolean }
 function Applications() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Application | null>(null);
   const [history, setHistory] = useState<History[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const queue = useList<Application>('admin/opportunities/applications', { page, status });
+  const queue = useList<Application>('admin/opportunities/applications', { page, status, search });
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  async function copySerial(id: string, serial: string) {
+    try {
+      await navigator.clipboard.writeText(serial);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1500);
+    } catch {
+      // Clipboard blocked
+    }
+  }
 
   async function open(row: Application) {
     setSelected(row);
@@ -246,25 +268,79 @@ function Applications() {
 
   return (
     <Card className="mt-6 overflow-x-auto">
-      <div className="grid items-end gap-4 p-5 sm:grid-cols-2">
-        <h2 className="text-lg font-semibold">Casting applications</h2>
-        <Field label="Application status">
-          <select className={engInput} value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-            <option value="">All</option><option value="submitted">Submitted</option><option value="reviewing">Reviewing</option>
-            <option value="accepted">Accepted</option><option value="declined">Declined</option>
-          </select>
-        </Field>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line p-5">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Audition Applications</h2>
+          <p className="text-xs text-muted">Look up applicants instantly by Serial Number, name, phone, or email.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-72 max-w-full">
+            <label className="mb-1 block text-xs font-medium text-muted">Search by Serial Number</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+              <input
+                type="text"
+                className={`${engInput} pl-9 pr-8`}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="e.g. AM-AUD-2026-0001 or name…"
+                aria-label="Search by Serial Number"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => { setSearchInput(''); setSearch(''); setPage(1); }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:bg-subtle hover:text-ink"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="w-40">
+            <label className="mb-1 block text-xs font-medium text-muted">Status</label>
+            <select className={engInput} value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+              <option value="">All</option><option value="submitted">Submitted</option><option value="reviewing">Reviewing</option>
+              <option value="accepted">Accepted</option><option value="declined">Declined</option>
+            </select>
+          </div>
+        </div>
       </div>
       {queue.error && <div className="p-4"><Notice kind="error">{queue.error}</Notice><button className={engBtnGhost} onClick={queue.reload}>Retry</button></div>}
       {queue.loading ? <p className="p-4">Loading applications…</p> : !queue.error && (
         queue.data?.items.length ? (
-          <table className="w-full min-w-[480px]">
-            <thead><tr><th className={stickyTh}>Applicant</th><th className={stickyTh}>Opportunity</th><th className={stickyTh}>Status</th><th className={stickyTh}>Actions</th></tr></thead>
+          <table className="w-full min-w-[680px]">
+            <thead>
+              <tr>
+                <th className={stickyTh}>Serial Number</th>
+                <th className={stickyTh}>Applicant</th>
+                <th className={stickyTh}>Opportunity</th>
+                <th className={stickyTh}>Status</th>
+                <th className={stickyTh}>Actions</th>
+              </tr>
+            </thead>
             <tbody>{queue.data.items.map((row) => (
-              <tr key={row.id} className="border-t border-line">
+              <tr key={row.id} className="border-t border-line hover:bg-subtle/40">
                 <td className={td}>
-                  <div className="font-medium">{row.user.name || row.user.id}</div>
-                  {row.user.phone && <div className="text-xs text-muted">{row.user.phone}</div>}
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-blue-900">
+                    <span>{row.serialNumber}</span>
+                    <button
+                      type="button"
+                      onClick={() => copySerial(row.id, row.serialNumber)}
+                      className="rounded p-0.5 text-blue-700 hover:bg-blue-100"
+                      title={copiedId === row.id ? 'Copied!' : 'Copy serial number'}
+                      aria-label="Copy serial number"
+                    >
+                      {copiedId === row.id ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                </td>
+                <td className={td}>
+                  <div className="font-medium text-ink">{row.user.name || row.user.id}</div>
+                  <div className="text-xs text-muted">
+                    {[row.user.phone, row.user.email].filter(Boolean).join(' · ')}
+                  </div>
                 </td>
                 <td className={td}>{row.opportunity.title}</td>
                 <td className={td}><Status value={row.status} /></td>
@@ -272,13 +348,18 @@ function Applications() {
               </tr>
             ))}</tbody>
           </table>
-        ) : <p className="p-4">No matching applications.</p>
+        ) : <p className="p-4 text-sm text-muted">No matching applications.</p>
       )}
       {queue.data && <Pager page={page} limit={queue.data.limit} total={queue.data.total} onPage={setPage} />}
       {selected && (
         <section className="space-y-3 border-t border-line p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold">{selected.opportunity.title} · {selected.user.name || selected.user.id}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-900">
+                {selected.serialNumber}
+              </span>
+              <h3 className="font-semibold">{selected.opportunity.title} · {selected.user.name || selected.user.id}</h3>
+            </div>
             <button type="button" className={engBtnGhost} disabled={busy} onClick={() => setSelected(null)}>Close</button>
           </div>
           <Status value={selected.status} />

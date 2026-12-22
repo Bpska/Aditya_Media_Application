@@ -20,6 +20,7 @@ class UserModel {
     this.darkThemeEnabled = false,
     this.notificationsEnabled = true,
     this.isSubscribed = false,
+    this.hasPassword = false,
   });
 
   final String id;
@@ -43,6 +44,7 @@ class UserModel {
   final bool darkThemeEnabled;
   final bool notificationsEnabled;
   final bool isSubscribed;
+  final bool hasPassword;
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
     id: json['id'] as String,
@@ -65,6 +67,7 @@ class UserModel {
     darkThemeEnabled: json['darkThemeEnabled'] as bool? ?? false,
     notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
     isSubscribed: json['isSubscribed'] as bool? ?? false,
+    hasPassword: json['hasPassword'] as bool? ?? false,
   );
 
   UserModel copyWith({
@@ -93,5 +96,6 @@ class UserModel {
     darkThemeEnabled: darkThemeEnabled ?? this.darkThemeEnabled,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     isSubscribed: isSubscribed,
+    hasPassword: hasPassword,
   );
 }

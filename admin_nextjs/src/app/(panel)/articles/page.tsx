@@ -1,6 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Pencil, Trash2, Plus, Search, FolderTree, Megaphone } from 'lucide-react';
 import { imagePreviewUrl } from '@/components/ImageLibrary';
 import { PageHeader } from '@/components/ui';
@@ -22,11 +23,19 @@ const LANG: Record<string, string> = { od: 'Odia', en: 'English', hi: 'Hindi' };
 const STATUSES = ['draft', 'scheduled', 'published', 'archived'];
 
 export default function Articles() {
+  const searchParams = useSearchParams();
+  const urlKind = searchParams.get('kind') ?? '';
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [kind, setKind] = useState('');
+  const [kind, setKind] = useState(urlKind === 'blog' || urlKind === 'post' ? urlKind : '');
   const [status, setStatus] = useState('');
   useUrlSearch(setSearch, setPage);
+  useEffect(() => {
+    if (urlKind === 'blog' || urlKind === 'post') {
+      setKind(urlKind);
+      setPage(1);
+    }
+  }, [urlKind]);
   const { data, error, loading, reload } = useList<Row>('admin/articles', { page, search, status, kind });
   const [toDelete, setToDelete] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,15 +68,21 @@ export default function Articles() {
   return (
     <>
       <PageHeader
-        title="Community & Blogs"
-        sub="Manage Threads-style community posts and blog articles for the mobile feed."
+        title={kind === 'blog' ? 'Website Blogs' : kind === 'post' ? 'App Blogs & Posts' : 'Community & Blogs'}
+        sub={
+          kind === 'blog'
+            ? 'Manage blog articles published on the Aditya Media Website (Home & Blog pages).'
+            : kind === 'post'
+            ? 'Manage community posts and blog stories published inside the Android mobile app.'
+            : 'Manage Website Blogs and Android App Community posts.'
+        }
         action={
           <div className="flex items-center gap-3">
             <Link href="/articles/categories" className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
               <FolderTree size={16} aria-hidden /> Categories
             </Link>
-            <Link href="/articles/new" className={btnPrimary}>
-              <Plus size={16} aria-hidden /> New post or blog
+            <Link href={kind ? `/articles/new?kind=${kind}` : '/articles/new'} className={btnPrimary}>
+              <Plus size={16} aria-hidden /> {kind === 'blog' ? 'New Website Blog' : kind === 'post' ? 'New App Post' : 'New post or blog'}
             </Link>
           </div>
         }
@@ -75,7 +90,7 @@ export default function Articles() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div role="group" aria-label="Content format" className="flex gap-2">
-          {[['', 'All content'], ['blog', 'Blogs'], ['post', 'Posts']].map(([value, label]) => (
+          {[['', 'All'], ['blog', 'Website Blogs'], ['post', 'App Posts']].map(([value, label]) => (
             <button key={value} type="button" aria-pressed={kind === value}
               className={`rounded-full border px-4 py-2 text-sm font-medium ${kind === value ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-line bg-surface text-muted hover:text-ink'}`}
               onClick={() => { setKind(value); setPage(1); }}>{label}</button>

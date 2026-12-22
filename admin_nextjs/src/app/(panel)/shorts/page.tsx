@@ -525,7 +525,7 @@ export default function ShortsPage() {
               </div>
             )}
 
-            <Field label="Thumbnail (optional)" hint="Custom cover image shown in the app & YouTube-style Up Next list.">
+            <Field label="Thumbnail (optional)" hint="Recommended ratio: 16:9 (1280×720 px) for Long videos · 9:16 (1080×1920 px) for Short videos.">
               <div className="flex items-center gap-3">
                 {thumbPreview ? (
                   <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-slate-900">

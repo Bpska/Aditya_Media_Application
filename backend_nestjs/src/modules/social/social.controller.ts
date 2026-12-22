@@ -1,4 +1,15 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SocialService } from './social.service';
@@ -19,7 +30,11 @@ export class SocialController {
 
   @ApiBearerAuth()
   @Post('articles/:id/comments')
-  addArticleComment(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateCommentDto) {
+  addArticleComment(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateCommentDto,
+  ) {
     return this.social.addArticleComment(userId, id, dto);
   }
 
@@ -117,7 +132,11 @@ export class SocialController {
 
   @ApiBearerAuth()
   @Post('shorts/:id/comments')
-  addShortComment(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateCommentDto) {
+  addShortComment(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateCommentDto,
+  ) {
     return this.social.addShortComment(userId, id, dto);
   }
 

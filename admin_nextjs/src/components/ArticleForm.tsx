@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Bold, Heading2, List, Link2 } from 'lucide-react';
 import { card, inputBase, btnPrimary, btnGhost, Field, StickyActionBar, FieldError } from './admin-ui';
 import { api } from '@/lib/client';
@@ -21,7 +21,11 @@ const slugify = (t: string) => {
 
 export default function ArticleForm({ initial }: { initial?: Partial<ArticleInput> }) {
   const router = useRouter();
-  const [f, setF] = useState<ArticleInput>({ ...blank, ...initial });
+  const searchParams = useSearchParams();
+  const queryKind = searchParams.get('kind');
+  const defaultKind: 'blog' | 'post' =
+    initial?.kind ?? (queryKind === 'post' ? 'post' : 'blog');
+  const [f, setF] = useState<ArticleInput>({ ...blank, kind: defaultKind, ...initial });
   const [cats, setCats] = useState<Cat[]>([]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -113,6 +117,7 @@ export default function ArticleForm({ initial }: { initial?: Partial<ArticleInpu
               <h2 className="text-sm font-semibold text-ink">Cover image</h2>
               <ImagePicker
                 value={f.coverMedia?.cdnUrl}
+                ratioHint="Recommended ratio: 16:9 landscape (1280×720 px)"
                 onChoose={(image) => setF((value) => ({ ...value, coverMediaId: image.id, coverMedia: { cdnUrl: image.cdnUrl } }))}
                 onClear={() => setF((value) => ({ ...value, coverMediaId: null, coverMedia: null }))}
               />
