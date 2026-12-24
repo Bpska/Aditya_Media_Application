@@ -199,8 +199,6 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
   Widget build(BuildContext context) {
     final s = widget.streak;
     final t = Theme.of(context).textTheme;
-    // Show the current week as 7 dots; filled = days already in the streak.
-    final filled = s.streak % 7 == 0 && s.streak > 0 ? 7 : s.streak % 7;
     return DesignCard(
       padding: EdgeInsets.zero,
       child: Padding(
@@ -241,19 +239,36 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: List.generate(7, (i) {
-                final done = i < filled;
+                final dayNum = i + 1; // 1=Mon..7=Sun
+                final done = s.checkedInWeekdays.contains(dayNum);
+                final isToday = dayNum == s.todayWeekday;
                 return Expanded(
-                  child: Container(
-                    height: 8,
-                    margin: EdgeInsets.only(right: i == 6 ? 0 : AppSpacing.xs),
-                    decoration: BoxDecoration(
-                      color: done
-                          ? AppColors.amber
-                          : Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppSpacing.rPill),
-                    ),
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 8,
+                        margin: EdgeInsets.only(right: i == 6 ? 0 : AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: done
+                              ? AppColors.success
+                              : isToday
+                              ? AppColors.amber
+                              : Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(AppSpacing.rPill),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                        style: t.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                          color: isToday ? AppColors.brown : AppColors.muted,
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }),

@@ -62,3 +62,14 @@ lib/
 
 websit mobile view .
 ques section in the admin panel shildyl ,notification .remove insurance , website full re design 
+
+acdition  t page relode is not off it a relode a long time ,
+appled is showing in the profile page , 
+save optunity not workin .i savw it show in my profile page of the application , 
+events are not show in the application 
+in notification is show new used register in the application , before notification show .
+Send mail option is not 100 % working .
+audion part , not 100 % working .
+automatical reword clame 
+website auto scrlo hero image .
+ 

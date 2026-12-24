@@ -1,6 +1,7 @@
 import '../../core/theme/stitch_icons.dart';
 import '../../data/models/article_model.dart';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -24,7 +25,7 @@ class _Opportunity {
   String get location => data['location'] as String;
   DateTime get deadline => DateTime.parse(data['deadline'] as String);
   String get subtitle =>
-      '$location Â· ${DateFormat.MMMd().format(deadline.toLocal())}';
+      '$location · ${DateFormat.MMMd().format(deadline.toLocal())}';
 }
 
 final _castingPage = FutureProvider.autoDispose
@@ -40,11 +41,17 @@ final _castingPage = FutureProvider.autoDispose
               if (args.$1 == 1) 'type': 'audition',
               if (args.$1 == 2) 'type': 'casting',
             },
+            options: Options(
+              headers: const {'no-auth': true},
+              receiveTimeout: const Duration(seconds: 10),
+            ),
           );
-      return DioClient.unwrap(response) as Map<String, dynamic>;
+      final data = DioClient.unwrap(response);
+      if (data is Map<String, dynamic>) return data;
+      return const {'items': [], 'totalPages': 0, 'auditionsOpen': true};
     });
 
-final _castingMine = FutureProvider.autoDispose<Map<String, dynamic>>((
+final castingMineProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
   ref,
 ) async {
   final auth = ref.watch(authControllerProvider);
@@ -54,8 +61,13 @@ final _castingMine = FutureProvider.autoDispose<Map<String, dynamic>>((
   final response = await ref
       .watch(dioClientProvider)
       .dio
-      .get('/opportunities/mine');
-  return DioClient.unwrap(response) as Map<String, dynamic>;
+      .get(
+        '/opportunities/mine',
+        options: Options(receiveTimeout: const Duration(seconds: 10)),
+      );
+  final data = DioClient.unwrap(response);
+  if (data is Map<String, dynamic>) return data;
+  return const {'saved': [], 'applications': []};
 });
 
 class OpportunitiesScreen extends ConsumerStatefulWidget {
@@ -68,38 +80,26 @@ class OpportunitiesScreen extends ConsumerStatefulWidget {
 class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
   int _filter = 1;
   int _page = 1;
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () {
-        if (ModalRoute.isCurrentOf(context) == true) _invalidate();
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
 
   void _invalidate() {
-    ref.invalidate(_castingMine);
-    ref.invalidate(_castingPage);
+    ref.invalidate(castingMineProvider);
+    ref.invalidate(_castingPage((_filter, _page)));
   }
 
   Future<void> _refresh() async {
     _invalidate();
     try {
       await Future.wait([
-        ref.read(_castingMine.future),
-        if (_filter < 3) ref.read(_castingPage((_filter, _page)).future),
-      ]);
+        ref
+            .read(castingMineProvider.future)
+            .catchError((_) => const {'saved': [], 'applications': []}),
+        if (_filter < 3)
+          ref
+              .read(_castingPage((_filter, _page)).future)
+              .catchError((_) => const {'items': [], 'totalPages': 0}),
+      ]).timeout(const Duration(seconds: 10));
     } catch (_) {
-      // The providers expose their errors with a retry action.
+      // Always complete RefreshIndicator cleanly; errors render with Retry.
     }
   }
 
@@ -132,8 +132,18 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
           await client.delete('$path/save');
       }
       if (!mounted) return;
-      ref.invalidate(_castingMine);
-      if (action == 'submit') _message('Application submitted');
+      ref.invalidate(castingMineProvider);
+      try {
+        await ref.read(castingMineProvider.future);
+      } catch (_) {}
+      if (!mounted) return;
+      if (action == 'submit') {
+        _message('Application submitted');
+      } else if (action == 'save') {
+        _message('Saved! View it in Profile → My Auditions');
+      } else if (action == 'remove') {
+        _message('Removed from saved auditions');
+      }
     } catch (error) {
       if (mounted) _message(DioClient.toApiException(error).message);
     }
@@ -154,7 +164,7 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
       extra: {'title': row.title, 'location': row.location},
     );
     if (submitted == true && mounted) {
-      ref.invalidate(_castingMine);
+      ref.invalidate(castingMineProvider);
     }
   }
 
@@ -214,7 +224,7 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final mine = ref.watch(_castingMine);
+    final mine = ref.watch(castingMineProvider);
     final page = _filter < 3 ? ref.watch(_castingPage((_filter, _page))) : null;
     final saved = mine.value?['saved'] as List? ?? const [];
     final applications = mine.value?['applications'] as List? ?? const [];
@@ -300,11 +310,16 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
                   if (hasError)
                     DesignEmpty(
                       'Could not load opportunities',
-                      'Try again to see the latest listings.',
+                      DioClient.toApiException(
+                        _filter == 3 ? mine.error! : page!.error!,
+                      ).message,
                       action: DesignButton('Retry', onPressed: _refresh),
                     )
                   else if (loading && rows.isEmpty)
-                    const CircularProgressIndicator()
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
                   else if (rows.isEmpty)
                     DesignEmpty(
                       _filter == 3
@@ -363,18 +378,58 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
                                 const SizedBox(height: 4),
                                 if (statuses[row.id] case final status?)
                                   Text('Application: $status'),
-                                DesignButton(
-                                  statuses.containsKey(row.id) ||
-                                          row.deadline.isBefore(DateTime.now())
-                                      ? 'View details'
-                                      : 'Apply Now',
-                                  compact: true,
-                                  color: AppColors.crimson,
-                                  onPressed: () => _details(
-                                    row,
-                                    savedIds.contains(row.id),
-                                    statuses[row.id],
-                                  ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: DesignButton(
+                                        statuses.containsKey(row.id) ||
+                                                row.deadline.isBefore(
+                                                  DateTime.now(),
+                                                )
+                                            ? 'View details'
+                                            : 'Apply Now',
+                                        compact: true,
+                                        color: AppColors.crimson,
+                                        onPressed: () => _details(
+                                          row,
+                                          savedIds.contains(row.id),
+                                          statuses[row.id],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      tooltip: savedIds.contains(row.id)
+                                          ? 'Remove from saved'
+                                          : 'Save opportunity',
+                                      style: IconButton.styleFrom(
+                                        backgroundColor:
+                                            savedIds.contains(row.id)
+                                            ? AppColors.amber.withValues(
+                                                alpha: 0.16,
+                                              )
+                                            : AppColors.n50,
+                                        minimumSize: const Size(38, 38),
+                                        maximumSize: const Size(38, 38),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      onPressed: () => _change(
+                                        row,
+                                        savedIds.contains(row.id)
+                                            ? 'remove'
+                                            : 'save',
+                                      ),
+                                      icon: Icon(
+                                        savedIds.contains(row.id)
+                                            ? Icons.bookmark_rounded
+                                            : StitchIcons.bookmark_outline,
+                                        size: 20,
+                                        color: savedIds.contains(row.id)
+                                            ? AppColors.amber
+                                            : AppColors.brown,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),

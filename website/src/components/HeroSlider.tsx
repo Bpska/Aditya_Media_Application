@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSiteLang } from './LanguageProvider';
@@ -94,19 +94,37 @@ export default function HeroSlider({
 function SlideDeck({ slides, className }: { slides: Slide[]; className: string }) {
   const { t } = useSiteLang();
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const start = useRef<number | null>(null);
   const active = index % slides.length;
   const move = (delta: number) => setIndex((i) => (i + delta + slides.length) % slides.length);
 
+  useEffect(() => {
+    if (slides.length <= 1 || paused) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setIndex((i) => (i + 1) % slides.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [slides.length, paused]);
+
   return (
     <div className={`slide-deck ${className}`}
-      onTouchStart={(event) => { start.current = event.touches[0]?.clientX ?? null; }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(event) => {
+        setPaused(true);
+        start.current = event.touches[0]?.clientX ?? null;
+      }}
       onTouchEnd={(event) => {
         const end = event.changedTouches[0]?.clientX;
         if (start.current !== null && end !== undefined && Math.abs(end - start.current) > 45) {
           move(end < start.current ? 1 : -1);
         }
         start.current = null;
+        setPaused(false);
       }}>
       {slides.map((slide, i) => (
         <SlideImage key={`${slide.src}-${i}`} slide={slide} active={active === i} alt={t(slide.alt)} />

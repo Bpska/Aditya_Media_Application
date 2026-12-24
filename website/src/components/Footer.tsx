@@ -73,7 +73,6 @@ export default function Footer({
   const address = about?.address?.trim() || 'Aditya Media, Bhubaneswar, Khordha, Odisha — 751001';
   const email = about?.email?.trim() || 'contact@adityamedia.in';
   const phoneLabel = about?.phone?.trim() || '24/7 Support · WhatsApp & Email Desk';
-  const gstin = about?.gstin?.trim() || '21AANCR5316E1ZN';
   const youtubeUrl = links?.youtube?.trim() || 'https://youtube.com/@ss17523?si=ZnG7pZu12DHFMbuP';
   const whatsappUrl = links?.whatsapp?.trim() || 'https://wa.me/919439437275';
   const facebookUrl = links?.facebook?.trim() || 'https://www.facebook.com';
@@ -193,9 +192,6 @@ export default function Footer({
             <li className="flex items-center gap-2.5">
               <Phone className="h-4 w-4 shrink-0 text-amber" />
               <span className="font-semibold text-brown"><T k={phoneLabel} /></span>
-            </li>
-            <li className="text-xs font-semibold text-slate-500">
-              GSTIN: <span className="font-mono text-brown">{gstin}</span>
             </li>
           </ul>
           {/* Original Social Media SVG Icons */}

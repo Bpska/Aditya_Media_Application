@@ -13,11 +13,24 @@ export class NotificationsService {
     private readonly pushQueue: PushQueue,
   ) {}
 
-  async listForUser(userId: string, page: number, limit: number) {
-    const where = {
-      isRead: false,
-      OR: [{ userId }, { userId: null, reads: { none: { userId } } }],
+  private async visibleWhere(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { createdAt: true },
+    });
+    const broadcastFilter = {
+      userId: null,
+      reads: { none: { userId } },
+      ...(user?.createdAt ? { createdAt: { gte: user.createdAt } } : {}),
     };
+    return {
+      isRead: false,
+      OR: [{ userId }, broadcastFilter],
+    };
+  }
+
+  async listForUser(userId: string, page: number, limit: number) {
+    const where = await this.visibleWhere(userId);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.notification.findMany({
         where,
@@ -75,12 +88,8 @@ export class NotificationsService {
   }
 
   async unreadCount(userId: string) {
-    const count = await this.prisma.notification.count({
-      where: {
-        isRead: false,
-        OR: [{ userId }, { userId: null, reads: { none: { userId } } }],
-      },
-    });
+    const where = await this.visibleWhere(userId);
+    const count = await this.prisma.notification.count({ where });
     return { count };
   }
 

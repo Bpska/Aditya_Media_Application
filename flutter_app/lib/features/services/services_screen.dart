@@ -45,8 +45,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final auth = ref.watch(authControllerProvider);
     final streak = auth.user == null ? null : ref.watch(streakProvider);
     final data = streak?.asData?.value;
-    final count = (data?.streak ?? 0).clamp(0, 7);
-    final today = count == 0 ? 0 : count - 1;
+    final todayWeekday = data?.todayWeekday ?? DateTime.now().weekday; // 1=Mon..7=Sun
+    final checkedDays = data?.checkedInWeekdays ?? const <int>{};
     final homeSettings =
         ref.watch(homeSettingsProvider).asData?.value ?? const {};
     final rawModules = homeSettings['modules'];
@@ -220,61 +220,71 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                   Row(
                     children: [
                       for (int i = 0; i < 7; i++)
-                        Expanded(
-                          child: Column(
-                            children: [
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                width: 28,
-                                height: 28,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color:
-                                      i < today ||
-                                          i == today &&
-                                              data?.checkedInToday == true
-                                      ? AppColors.success
-                                      : i == today
-                                      ? AppColors.amber
-                                      : null,
-                                  border: i > today
-                                      ? Border.all(
-                                          color: AppColors.amber.withValues(
-                                            alpha: .4,
+                        Builder(
+                          builder: (_) {
+                            final dayNum = i + 1; // 1=Mon..7=Sun
+                            final isToday = dayNum == todayWeekday;
+                            final isChecked = checkedDays.contains(dayNum);
+                            return Expanded(
+                              child: Column(
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    width: 28,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isChecked
+                                          ? AppColors.success
+                                          : isToday
+                                          ? AppColors.amber
+                                          : null,
+                                      border: !isChecked && !isToday
+                                          ? Border.all(
+                                              color: AppColors.amber.withValues(
+                                                alpha: .4,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                    child: isChecked
+                                        ? const Icon(
+                                            StitchIcons.check,
+                                            size: 16,
+                                            color: AppColors.ink,
+                                          )
+                                        : isToday
+                                        ? const Icon(
+                                            StitchIcons.star,
+                                            size: 16,
+                                            color: AppColors.ink,
+                                          )
+                                        : Text(
+                                            '${i + 1}',
+                                            style: t.labelSmall?.copyWith(
+                                              color: Colors.white.withValues(
+                                                alpha: .75,
+                                              ),
+                                            ),
                                           ),
-                                        )
-                                      : null,
-                                ),
-                                child: i <= today
-                                    ? Icon(
-                                        i < today ||
-                                                data?.checkedInToday == true
-                                            ? StitchIcons.check
-                                            : StitchIcons.star,
-                                        size: 16,
-                                        color: AppColors.ink,
-                                      )
-                                    : Text(
-                                        '${i + 1}',
-                                        style: t.labelSmall?.copyWith(
-                                          color: Colors.white.withValues(
-                                            alpha: .75,
-                                          ),
-                                        ),
-                                      ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                                    style: t.labelSmall?.copyWith(
+                                      color: isToday
+                                          ? AppColors.amber
+                                          : Colors.white.withValues(alpha: .8),
+                                      fontWeight: isToday
+                                          ? FontWeight.w800
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                                style: t.labelSmall?.copyWith(
-                                  color: i == today
-                                      ? AppColors.amber
-                                      : Colors.white.withValues(alpha: .8),
-                                ),
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                     ],
                   ),

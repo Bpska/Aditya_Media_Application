@@ -9,27 +9,33 @@ import {
 
 const LOGO_CID = 'aditya-media-logo@adityamedia.in';
 
+function cleanEnv(raw?: string): string {
+  return (raw ?? '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+}
+
 @Injectable()
 export class AuditionMailerService {
   private readonly logger = new Logger(AuditionMailerService.name);
-  private transporter: Transporter | null = null;
 
-  private getTransporter(): Transporter | null {
-    const user = process.env.SMTP_USER?.trim() || process.env.SMTP_SUPPORT_EMAIL?.trim();
-    const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
+  private buildTransporter(port: number): Transporter | null {
+    const user = cleanEnv(process.env.SMTP_USER) || cleanEnv(process.env.SMTP_SUPPORT_EMAIL);
+    const pass = cleanEnv(process.env.SMTP_PASS).replace(/\s+/g, '');
     if (!user || !pass) return null;
 
-    if (!this.transporter) {
-      const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
-      const port = Number(process.env.SMTP_PORT || 465);
-      this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-      });
-    }
-    return this.transporter;
+    const host = cleanEnv(process.env.SMTP_HOST) || 'smtp.gmail.com';
+    return nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: port === 587,
+      auth: { user, pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
   }
 
   private resolveLocalLogoPath(): string | null {
@@ -51,23 +57,24 @@ export class AuditionMailerService {
       return { sent: false, reason: 'no_email' };
     }
 
-    const transporter = this.getTransporter();
-    if (!transporter) {
+    const primaryPort = Number(cleanEnv(process.env.SMTP_PORT) || 465);
+    const primary = this.buildTransporter(primaryPort);
+    if (!primary) {
       this.logger.warn(
         `Skipping audition email for ${payload.serialNumber}: SMTP_USER / SMTP_PASS not configured.`,
       );
       return { sent: false, reason: 'smtp_unconfigured' };
     }
 
-    const configuredLogo = process.env.ADITYA_MEDIA_LOGO_URL?.trim();
+    const configuredLogo = cleanEnv(process.env.ADITYA_MEDIA_LOGO_URL);
     const localLogo = this.resolveLocalLogoPath();
     const useCid = Boolean(localLogo);
     const logoSrc = useCid
       ? `cid:${LOGO_CID}`
       : configuredLogo || 'https://adityamedia.in/brand-logo.jpeg';
-    const supportEmail = process.env.SMTP_SUPPORT_EMAIL?.trim() || 'contact@adityamedia.in';
-    const senderEmail = process.env.SMTP_USER?.trim() || supportEmail;
-    const from = process.env.SMTP_FROM?.trim() || `Aditya Media Casting <${senderEmail}>`;
+    const supportEmail = cleanEnv(process.env.SMTP_SUPPORT_EMAIL) || 'contact@adityamedia.in';
+    const senderEmail = cleanEnv(process.env.SMTP_USER) || supportEmail;
+    const from = cleanEnv(process.env.SMTP_FROM) || `Aditya Media Casting <${senderEmail}>`;
 
     const rendered = renderAuditionConfirmationEmail({
       ...payload,
@@ -75,27 +82,45 @@ export class AuditionMailerService {
       supportEmail,
     });
 
+    const mailOptions = {
+      from,
+      to: recipient,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      attachments:
+        useCid && localLogo
+          ? [{ filename: 'aditya-media-logo.jpeg', path: localLogo, cid: LOGO_CID }]
+          : undefined,
+    };
+
     try {
-      await transporter.sendMail({
-        from,
-        to: recipient,
-        subject: rendered.subject,
-        text: rendered.text,
-        html: rendered.html,
-        attachments:
-          useCid && localLogo
-            ? [{ filename: 'aditya-media-logo.jpeg', path: localLogo, cid: LOGO_CID }]
-            : undefined,
-      });
+      await primary.sendMail(mailOptions);
       this.logger.log(
-        `Audition confirmation email sent to ${recipient} (${payload.serialNumber}).`,
+        `Audition confirmation email sent to ${recipient} (${payload.serialNumber}) via port ${primaryPort}.`,
       );
       return { sent: true };
-    } catch (err) {
-      this.logger.error(
-        `Failed to send audition confirmation email to ${recipient} (${payload.serialNumber}): ${(err as Error).message}`,
+    } catch (primaryErr) {
+      const fallbackPort = primaryPort === 465 ? 587 : 465;
+      this.logger.warn(
+        `SMTP port ${primaryPort} failed for ${recipient} (${(primaryErr as Error).message}); retrying via port ${fallbackPort}...`,
       );
-      return { sent: false, reason: (err as Error).message };
+      try {
+        const fallback = this.buildTransporter(fallbackPort);
+        if (fallback) {
+          await fallback.sendMail(mailOptions);
+          this.logger.log(
+            `Audition confirmation email sent to ${recipient} (${payload.serialNumber}) via fallback port ${fallbackPort}.`,
+          );
+          return { sent: true };
+        }
+      } catch (fallbackErr) {
+        this.logger.error(
+          `Failed to send audition confirmation email to ${recipient} (${payload.serialNumber}): ${(fallbackErr as Error).message}`,
+        );
+        return { sent: false, reason: (fallbackErr as Error).message };
+      }
+      return { sent: false, reason: (primaryErr as Error).message };
     }
   }
 }

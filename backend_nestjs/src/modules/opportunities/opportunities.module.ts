@@ -207,22 +207,47 @@ export class OpportunitiesService {
       return { created: appRow, isNew: true, opportunity: row, user: applicant };
     });
 
-    const targetEmail = submittedEmail?.trim().toLowerCase() || user?.email;
-    if (isNew && targetEmail) {
-      // Fire asynchronously & swallow errors inside mailer so SMTP hiccups never fail registration
-      void this.mailer.sendAuditionConfirmation({
-        applicantName: user?.name || 'Applicant',
-        applicantEmail: targetEmail,
-        applicantPhone: user?.phone,
-        serialNumber: created.serialNumber,
-        auditionTitle: opportunity?.title || 'Aditya Media Audition',
-        auditionCategory: opportunity?.type === 'casting' ? 'Casting Call' : 'Audition',
-        location: opportunity?.location,
-        registeredAt: created.createdAt,
-      });
+    const extractedFromStatement =
+      statement.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+    const targetEmail =
+      submittedEmail?.trim().toLowerCase() ||
+      user?.email?.trim().toLowerCase() ||
+      extractedFromStatement;
+
+    if (isNew && targetEmail && !user?.email) {
+      await this.db.user
+        .updateMany({ where: { id: userId, email: null }, data: { email: targetEmail } })
+        .catch(() => {});
     }
 
-    return created;
+    let emailSent = false;
+    let emailError: string | null = null;
+    if (isNew && targetEmail) {
+      const mailResult = await Promise.race([
+        this.mailer.sendAuditionConfirmation({
+          applicantName: user?.name || 'Applicant',
+          applicantEmail: targetEmail,
+          applicantPhone: user?.phone,
+          serialNumber: created.serialNumber,
+          auditionTitle: opportunity?.title || 'Aditya Media Audition',
+          auditionCategory: opportunity?.type === 'casting' ? 'Casting Call' : 'Audition',
+          location: opportunity?.location,
+          registeredAt: created.createdAt,
+        }),
+        new Promise<{ sent: boolean; reason: string }>((resolve) =>
+          setTimeout(() => resolve({ sent: false, reason: 'timeout' }), 10_000),
+        ),
+      ]);
+      emailSent = mailResult.sent;
+      emailError = mailResult.sent ? null : (mailResult.reason ?? 'send_failed');
+    }
+
+    return {
+      ...created,
+      emailSent,
+      emailTarget: targetEmail,
+      emailError,
+    };
   }
 
   write(actorId: string, dto: OpportunityDto, id?: string) {

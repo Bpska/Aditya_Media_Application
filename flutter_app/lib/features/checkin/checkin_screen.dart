@@ -145,13 +145,9 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
             Row(
               children: List.generate(7, (i) {
                 final dayNum = i + 1; // 1=Mon..7=Sun
-                final isPast = dayNum < today;
-                final isToday = dayNum == today;
-                final isFuture = dayNum > today;
-                // No per-day history endpoint exists yet, so days earlier
-                // this week are approximated as checked-in (consistent with an
-                // active streak); today reflects the real checkedInToday flag.
-                final checked = isPast || (isToday && s.checkedInToday);
+                final isToday = dayNum == s.todayWeekday;
+                final isFuture = dayNum > s.todayWeekday;
+                final checked = s.checkedInWeekdays.contains(dayNum);
                 return Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: i == 6 ? 0 : AppSpacing.xs),
@@ -163,22 +159,30 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isToday
-                                ? AppColors.amber
-                                : (checked
-                                      ? AppColors.amber.withValues(alpha: 0.4)
+                            color: checked
+                                ? AppColors.success
+                                : (isToday
+                                      ? AppColors.amber
                                       : Colors.transparent),
                             border: Border.all(
-                              color: isFuture
+                              color: checked
+                                  ? AppColors.success
+                                  : isFuture
                                   ? AppColors.n0.withValues(alpha: 0.4)
                                   : AppColors.amber,
                             ),
                           ),
-                          child: checked || isToday
-                              ? Icon(
+                          child: checked
+                              ? const Icon(
                                   Icons.check_rounded,
                                   size: 16,
-                                  color: isToday ? AppColors.ink : AppColors.n0,
+                                  color: AppColors.ink,
+                                )
+                              : isToday
+                              ? const Icon(
+                                  Icons.star_rounded,
+                                  size: 15,
+                                  color: AppColors.ink,
                                 )
                               : null,
                         ),

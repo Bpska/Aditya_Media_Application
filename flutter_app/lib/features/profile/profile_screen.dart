@@ -2,6 +2,8 @@ import '../../core/config/rasi_catalog.dart';
 import '../../core/config/app_language.dart';
 import '../../core/theme/stitch_icons.dart';
 
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,7 @@ import '../../core/network/dio_client.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/design_widgets.dart';
+import '../discover/discover_screens.dart' show castingMineProvider;
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -22,6 +25,16 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(authControllerProvider).user != null) {
+        ref.invalidate(castingMineProvider);
+      }
+    });
+  }
 
   Future<void> _update({
     String? name,
@@ -159,9 +172,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(castingMineProvider);
+          try {
+            await ref.read(castingMineProvider.future);
+          } catch (_) {}
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
+          children: [
           // Paytm-style Royal Blue → Deep Navy Account Card
           Container(
             decoration: BoxDecoration(
@@ -372,6 +393,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               trailing: Icon(Icons.chevron_right_rounded),
             ),
           ),
+          if (user != null) ...[
+            const SizedBox(height: 20),
+            _buildAuditionsSection(
+              context,
+              cardBg: cardBg,
+              dividerColor: dividerColor,
+              isDark: isDark,
+            ),
+          ],
           const SizedBox(height: 20),
           _sectionTitle(context, 'LANGUAGE & DISPLAY'),
           const SizedBox(height: 8),
@@ -691,6 +721,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -877,6 +908,458 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _removeSavedAudition(String opportunityId) async {
+    try {
+      await ref
+          .read(dioClientProvider)
+          .dio
+          .delete('/opportunities/$opportunityId/save');
+      if (mounted) {
+        ref.invalidate(castingMineProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Removed from saved auditions')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DioClient.toApiException(e).message)),
+        );
+      }
+    }
+  }
+
+  (String, Color) _auditionStatusStyle(String raw) {
+    switch (raw.toLowerCase()) {
+      case 'accepted':
+        return ('Accepted', AppColors.success);
+      case 'reviewing':
+        return ('Under Review', const Color(0xFF0B46A8));
+      case 'declined':
+        return ('Declined', AppColors.crimson);
+      default:
+        return ('Submitted', AppColors.amber);
+    }
+  }
+
+  Widget _buildAuditionsSection(
+    BuildContext context, {
+    required Color cardBg,
+    required Color dividerColor,
+    required bool isDark,
+  }) {
+    final t = Theme.of(context).textTheme;
+    final mine = ref.watch(castingMineProvider);
+    final applications =
+        (mine.asData?.value['applications'] as List?) ?? const [];
+    final saved = (mine.asData?.value['saved'] as List?) ?? const [];
+    final appliedIds = {
+      for (final a in applications)
+        if (a is Map && a['opportunityId'] != null)
+          a['opportunityId'].toString(),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionTitle(context, 'MY AUDITIONS'),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => context.push('/opportunities'),
+              child: Text(
+                'Browse All',
+                style: t.labelSmall?.copyWith(
+                  color: AppColors.brown,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (mine.isLoading && applications.isEmpty && saved.isEmpty)
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: const [
+              Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  ),
+                ),
+              ),
+            ],
+          )
+        else ...[
+          // 1. Applied Auditions Card
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                child: Row(
+                  children: [
+                    _iconBadge(
+                      Icons.movie_creation_outlined,
+                      bg: AppColors.brown.withValues(alpha: 0.12),
+                      fg: AppColors.brown,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Applied Auditions',
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.brown.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${applications.length}',
+                        style: t.labelSmall?.copyWith(
+                          color: AppColors.brown,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (applications.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Text(
+                    'You have not applied to any audition yet. Tap Browse All to apply.',
+                    style: t.bodySmall?.copyWith(color: AppColors.muted),
+                  ),
+                )
+              else
+                for (int i = 0; i < applications.length; i++) ...[
+                  Divider(height: 1, color: dividerColor),
+                  Builder(
+                    builder: (_) {
+                      final app =
+                          applications[i] as Map<String, dynamic>;
+                      final opp =
+                          (app['opportunity'] as Map<String, dynamic>?) ??
+                          const {};
+                      final title =
+                          (opp['title'] as String?) ?? 'Acting Audition';
+                      final location = (opp['location'] as String?) ?? '';
+                      final serial =
+                          (app['serialNumber'] as String?)?.trim() ?? '';
+                      final statusRaw =
+                          (app['status'] as String?) ?? 'submitted';
+                      final note =
+                          (app['reviewerNote'] as String?)?.trim() ?? '';
+                      final (statusLabel, statusColor) =
+                          _auditionStatusStyle(statusRaw);
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        style: t.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (location.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          location,
+                                          style: t.bodySmall?.copyWith(
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    statusLabel,
+                                    style: t.labelSmall?.copyWith(
+                                      color: statusColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (serial.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  Clipboard.setData(
+                                    ClipboardData(text: serial),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Copied Serial Number: $serial',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : AppColors.n50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: dividerColor),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Serial: $serial',
+                                        style: t.labelSmall?.copyWith(
+                                          fontFamily: 'monospace',
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? Colors.white
+                                              : AppColors.brownDeep,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.copy_rounded,
+                                        size: 13,
+                                        color: AppColors.muted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (note.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Note: $note',
+                                style: t.bodySmall?.copyWith(
+                                  color: AppColors.muted,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // 2. Saved Auditions Card
+          _groupCard(
+            cardBg: cardBg,
+            borderColor: dividerColor,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                child: Row(
+                  children: [
+                    _iconBadge(
+                      StitchIcons.bookmark_outline,
+                      bg: AppColors.amber.withValues(alpha: 0.16),
+                      fg: AppColors.amber,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Saved Auditions',
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.amber.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${saved.length}',
+                        style: t.labelSmall?.copyWith(
+                          color: AppColors.brown,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (saved.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Text(
+                    'Bookmark auditions on the Auditions page to see them saved here.',
+                    style: t.bodySmall?.copyWith(color: AppColors.muted),
+                  ),
+                )
+              else
+                for (int i = 0; i < saved.length; i++) ...[
+                  Divider(height: 1, color: dividerColor),
+                  Builder(
+                    builder: (_) {
+                      final row = saved[i] as Map<String, dynamic>;
+                      final opp =
+                          (row['opportunity'] as Map<String, dynamic>?) ??
+                          const {};
+                      final oppId =
+                          (row['opportunityId'] ?? opp['id'])?.toString() ?? '';
+                      final title =
+                          (opp['title'] as String?) ?? 'Acting Audition';
+                      final location = (opp['location'] as String?) ?? '';
+                      final deadlineRaw = opp['deadline']?.toString();
+                      final deadline = deadlineRaw != null
+                          ? DateTime.tryParse(deadlineRaw)?.toLocal()
+                          : null;
+                      final alreadyApplied = appliedIds.contains(oppId);
+                      final open =
+                          deadline == null || deadline.isAfter(DateTime.now());
+
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: t.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    [
+                                      if (location.isNotEmpty) location,
+                                      if (deadline != null)
+                                        'Due ${DateFormat('dd MMM').format(deadline)}',
+                                    ].join(' · '),
+                                    style: t.bodySmall?.copyWith(
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!alreadyApplied && open && oppId.isNotEmpty)
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () async {
+                                  final ok = await context.push<bool>(
+                                    '/opportunities/$oppId/apply',
+                                    extra: {
+                                      'title': title,
+                                      'location': location,
+                                    },
+                                  );
+                                  if (ok == true && mounted) {
+                                    ref.invalidate(castingMineProvider);
+                                  }
+                                },
+                                child: Text(
+                                  'Apply',
+                                  style: t.labelSmall?.copyWith(
+                                    color: AppColors.brown,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            else if (alreadyApplied)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: Text(
+                                  'Applied',
+                                  style: t.labelSmall?.copyWith(
+                                    color: AppColors.success,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            if (oppId.isNotEmpty)
+                              IconButton(
+                                tooltip: 'Remove saved audition',
+                                icon: const Icon(
+                                  Icons.bookmark_remove_outlined,
+                                  size: 19,
+                                  color: AppColors.muted,
+                                ),
+                                onPressed: () => _removeSavedAudition(oppId),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

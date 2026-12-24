@@ -17,8 +17,20 @@ function kolkataDateLabel(now = new Date()): Date {
   return label;
 }
 
+function kolkataWeekday(date = new Date()): number {
+  const d = new Date(date.getTime() + kolkataOffsetMs);
+  const utcDay = d.getUTCDay(); // 0=Sun..6=Sat
+  return utcDay === 0 ? 7 : utcDay; // 1=Mon..7=Sun
+}
+
 function startOfToday(now = new Date()): Date {
   return new Date(kolkataDateLabel(now).getTime() - kolkataOffsetMs);
+}
+
+function startOfCurrentWeek(now = new Date()): Date {
+  const today = startOfToday(now);
+  const weekday = kolkataWeekday(now); // 1=Mon..7=Sun
+  return new Date(today.getTime() - (weekday - 1) * dayMs);
 }
 
 @Injectable()
@@ -180,17 +192,34 @@ export class EngagementService {
   }
 
   async streak(userId: string) {
-    const [user, setting, enabledSetting] = await Promise.all([
+    const now = new Date();
+    const today = startOfToday(now);
+    const weekStart = startOfCurrentWeek(now);
+    const [user, setting, enabledSetting, weekLedger] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       this.prisma.appSetting.findUnique({ where: { key: 'points.checkin' } }),
       this.prisma.appSetting.findUnique({ where: { key: 'streak.enabled' } }),
+      this.prisma.pointsLedger.findMany({
+        where: {
+          userId,
+          reason: 'daily_check_in',
+          createdAt: { gte: weekStart },
+        },
+        select: { createdAt: true },
+      }),
     ]);
     const streakEnabled = enabledSetting?.value !== false;
-    const today = startOfToday();
     const yesterday = new Date(today.getTime() - dayMs);
     const checkedInToday = !!user.lastCheckIn && user.lastCheckIn >= today;
     // Streak is broken if the last check-in was before yesterday.
     const alive = !!user.lastCheckIn && user.lastCheckIn >= yesterday;
+    const todayWeekday = kolkataWeekday(now); // 1=Mon..7=Sun
+    const checkedInWeekdays = Array.from(
+      new Set([
+        ...weekLedger.map((r) => kolkataWeekday(r.createdAt)),
+        ...(checkedInToday ? [todayWeekday] : []),
+      ]),
+    ).sort((a, b) => a - b);
     return {
       streak: alive ? user.streakCount : 0,
       checkedInToday,
@@ -198,6 +227,8 @@ export class EngagementService {
       lastCheckIn: user.lastCheckIn,
       rewardPerCheckIn: this.checkInPoints(setting?.value),
       streakEnabled,
+      todayWeekday,
+      checkedInWeekdays,
     };
   }
 
@@ -387,13 +418,16 @@ export class EngagementService {
   }
 
   upcomingEvents() {
-    return this.redis.getOrSet(CACHE_KEYS.eventsUpcoming, 120, () =>
-      this.prisma.event.findMany({
-        where: { startsAt: { gte: new Date() } },
+    return this.redis.getOrSet(CACHE_KEYS.eventsUpcoming, 60, () => {
+      const todayStart = startOfToday();
+      return this.prisma.event.findMany({
+        where: {
+          OR: [{ startsAt: { gte: todayStart } }, { endsAt: { gte: todayStart } }],
+        },
         orderBy: { startsAt: 'asc' },
-        take: 50,
-      }),
-    );
+        take: 100,
+      });
+    });
   }
 
   async rewardsCatalog() {

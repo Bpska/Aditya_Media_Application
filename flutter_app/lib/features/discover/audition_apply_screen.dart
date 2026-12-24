@@ -188,8 +188,17 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
       final serial = unwrapped is Map<String, dynamic>
           ? unwrapped['serialNumber'] as String?
           : null;
+      final emailSent = unwrapped is Map<String, dynamic>
+          ? unwrapped['emailSent'] == true
+          : false;
+      final emailTarget = unwrapped is Map<String, dynamic>
+          ? (unwrapped['emailTarget'] as String?) ?? email
+          : email;
+      final emailSuffix = emailSent && emailTarget.isNotEmpty
+          ? ' • Confirmation email sent to $emailTarget'
+          : '';
       final msg = serial != null && serial.isNotEmpty
-          ? '${AppLanguage.text(context, 'Application submitted')} ($serial)${email.isNotEmpty ? ' • Confirmation email sent to $email' : ''}'
+          ? '${AppLanguage.text(context, 'Application submitted')} ($serial)$emailSuffix'
           : AppLanguage.text(context, 'Application submitted');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
