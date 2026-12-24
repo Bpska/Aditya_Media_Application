@@ -5,7 +5,7 @@ import {
   LayoutDashboard, FileText, MessageSquareWarning, Gift, Bell, Settings, LogOut,
   BarChart3, HelpCircle, Sun, MapPin, Clapperboard, Users, Lock, Unlock, HeartPulse, Trash2,
   Calendar, Tv, Flame, ShieldCheck, Shield, Sparkle, Scale, Image as ImageIcon,
-  CreditCard, Wallet, ChevronDown,
+  CreditCard, Wallet, ChevronDown, Globe, LayoutGrid, Video, BookOpen, Trophy, Link2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import InstallButton from './InstallButton';
@@ -16,10 +16,22 @@ type NavGroup = { label: string; items: NavItem[] };
 
 const GROUPS: NavGroup[] = [
   {
+    label: 'Website',
+    items: [
+      { area: 'website', href: '/website?tab=hero', label: 'Hero & Sections', icon: Globe },
+      { area: 'website', href: '/website?tab=images', label: 'Page Images', icon: ImageIcon },
+      { area: 'website', href: '/website?tab=achievements', label: 'Achievements', icon: Trophy },
+      { area: 'website', href: '/website?tab=services', label: 'Services', icon: LayoutGrid },
+      { area: 'articles', href: '/articles?kind=blog', label: 'Website Blogs', icon: FileText },
+      { area: 'website', href: '/website?tab=videos', label: 'Media', icon: Video },
+      { area: 'website', href: '/website?tab=links', label: 'Links & Nav', icon: Link2 },
+      { area: 'website', href: '/website?tab=content', label: 'About & FAQs', icon: BookOpen },
+    ],
+  },
+  {
     label: 'Content',
     items: [
       { area: 'opportunities', href: '/opportunities', label: 'Auditions', icon: Clapperboard },
-      { area: 'articles', href: '/articles?kind=blog', label: 'Website Blogs', icon: FileText },
       { area: 'articles', href: '/articles?kind=post', label: 'App Blogs & Posts', icon: FileText },
       { area: 'articles', href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
       { area: 'moderation', href: '/moderation', label: 'Moderation', icon: MessageSquareWarning },
@@ -29,10 +41,10 @@ const GROUPS: NavGroup[] = [
     label: 'Community',
     items: [
       { area: 'villages', href: '/villages', label: 'Villages', icon: MapPin },
-      { area: 'events', href: '/events', label: 'Events', icon: Calendar },
+      { area: 'events', href: '/events', label: 'Our Events', icon: Calendar },
       { area: 'greetings', href: '/greetings', label: 'Greetings', icon: Sparkle },
       { area: 'astrology', href: '/astrology', label: 'Rasi & Panchang', icon: Sun },
-      { area: 'settings', href: '/health', label: 'Ama Sarira (Health)', icon: HeartPulse },
+      { area: 'health', href: '/health', label: 'Ama Sarira (Health)', icon: HeartPulse },
       { area: 'quizzes', href: '/quizzes', label: 'Quizzes', icon: HelpCircle },
       { area: 'rewards', href: '/rewards', label: 'Rewards', icon: Gift },
     ],
@@ -66,7 +78,13 @@ const GROUPS: NavGroup[] = [
 
 const LOCK_KEY = 'am_sidebar_locked';
 
-export default function Sidebar({ role }: { role: string }) {
+export default function Sidebar({
+  role,
+  permissions,
+}: {
+  role: string;
+  permissions?: string[] | null;
+}) {
   const path = usePathname();
   const router = useRouter();
   const [locked, setLocked] = useState(true);
@@ -74,11 +92,11 @@ export default function Sidebar({ role }: { role: string }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     for (const group of GROUPS) {
-      if (group.items.some((i) => path.startsWith(i.href))) {
+      if (group.items.some((i) => path.startsWith(i.href.split('?')[0]))) {
         initial[group.label] = true;
       }
     }
-    if (!Object.keys(initial).length) initial.Content = true;
+    if (!Object.keys(initial).length) initial.Website = true;
     return initial;
   });
 
@@ -122,18 +140,17 @@ export default function Sidebar({ role }: { role: string }) {
 
   const visibleGroups = GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => can(role, i.area)),
+    items: g.items.filter((i) => can(role, i.area, permissions)),
   })).filter((g) => g.items.length > 0);
 
-  const showOverview = can(role, 'overview');
+  const showOverview = can(role, 'overview', permissions);
 
   return (
     <aside
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-surface transition-[width] duration-200 ease-out ${
-        collapsed ? 'w-16' : 'w-64'
-      }`}
+      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-surface transition-[width] duration-200 ease-out ${collapsed ? 'w-16' : 'w-64'
+        }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -153,9 +170,8 @@ export default function Sidebar({ role }: { role: string }) {
           onClick={toggleLocked}
           aria-label={locked ? 'Unlock sidebar (auto-hide on mouse leave)' : 'Lock sidebar open'}
           title={locked ? 'Locked open — click to auto-hide ( [ )' : 'Auto-hide — click to lock open ( [ )'}
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors ${
-            locked ? 'bg-amber-50 text-amber-text' : 'text-muted hover:bg-subtle hover:text-ink'
-          }`}
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors ${locked ? 'bg-amber-50 text-amber-text' : 'text-muted hover:bg-subtle hover:text-ink'
+            }`}
         >
           {locked ? <Lock size={15} aria-hidden /> : <Unlock size={15} aria-hidden />}
         </button>
@@ -228,11 +244,10 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
     <Link
       href={item.href}
       title={item.label}
-      className={`group relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
-        active
-          ? 'bg-amber-50 text-amber-text'
-          : 'text-muted hover:translate-x-0.5 hover:bg-subtle hover:text-ink'
-      }`}
+      className={`group relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-all duration-150 ${active
+        ? 'bg-amber-50 text-amber-text'
+        : 'text-muted hover:translate-x-0.5 hover:bg-subtle hover:text-ink'
+        }`}
     >
       {active && <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-amber" aria-hidden />}
       <Icon size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-105" aria-hidden />

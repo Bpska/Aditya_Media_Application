@@ -25,6 +25,7 @@ class QuizScreen extends ConsumerStatefulWidget {
 
 class _QuizScreenState extends ConsumerState<QuizScreen> {
   bool _started = false;
+  String? _selectedCategory;
   int? _selected;
   QuizAnswerResult? _result;
   int _index = 0;
@@ -246,7 +247,15 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                                 const SizedBox(height: 18),
                                 InkWell(
                                   borderRadius: BorderRadius.circular(999),
-                                  onTap: () => setState(() => _started = true),
+                                  onTap: () => setState(() {
+                                    _index = 0;
+                                    _selected = null;
+                                    _result = null;
+                                    _done = false;
+                                    _earned = 0;
+                                    _correct = 0;
+                                    _started = true;
+                                  }),
                                   child: LiquidGlass(
                                     dark: true,
                                     blur: false,
@@ -287,6 +296,43 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                       ),
                     ),
                   ),
+                  if (quiz.asData?.value case final allQs?
+                      when allQs.any((q) => (q.categoryName ?? '').isNotEmpty)) ...[
+                    const SizedBox(height: 18),
+                    SectionHeading(AppLanguage.text(context, 'Quiz Categories')),
+                    const SizedBox(height: 10),
+                    Builder(
+                      builder: (context) {
+                        final counts = <String, int>{};
+                        for (final item in allQs) {
+                          final cat = (item.categoryName ?? '').trim();
+                          if (cat.isNotEmpty) {
+                            counts[cat] = (counts[cat] ?? 0) + 1;
+                          }
+                        }
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: Text('All (${allQs.length})'),
+                              selected: _selectedCategory == null,
+                              onSelected: (_) =>
+                                  setState(() => _selectedCategory = null),
+                            ),
+                            for (final entry in counts.entries)
+                              ChoiceChip(
+                                label: Text('${entry.key} (${entry.value})'),
+                                selected: _selectedCategory == entry.key,
+                                onSelected: (_) => setState(
+                                  () => _selectedCategory = entry.key,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   SectionHeading(AppLanguage.text(context, 'Leaderboard')),
                   const SizedBox(height: 10),
@@ -439,7 +485,16 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 message: e.toString(),
                 onRetry: () => ref.invalidate(quizQuestionsProvider),
               ),
-              data: (questions) {
+              data: (allQuestions) {
+                final questions = _selectedCategory == null
+                    ? allQuestions
+                    : allQuestions
+                          .where(
+                            (item) =>
+                                (item.categoryName ?? '').trim() ==
+                                _selectedCategory,
+                          )
+                          .toList();
                 if (questions.isEmpty) {
                   return DesignEmpty(
                     'No quiz published today',
@@ -547,13 +602,40 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                                   ),
                                 ],
                               ),
-                              child: Text(
-                                q.question,
-                                style: t.headlineSmall?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.35,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if ((q.categoryName ?? '').trim().isNotEmpty) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.16,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        q.categoryName!.trim(),
+                                        style: t.labelSmall?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  Text(
+                                    q.question,
+                                    style: t.headlineSmall?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 16),

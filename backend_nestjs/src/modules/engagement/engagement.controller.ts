@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { IsInt, Max, Min } from 'class-validator';
 
 class AnswerDto {
@@ -19,6 +19,15 @@ export class EngagementController {
   @ApiOperation({ summary: 'Published Home hero configuration' })
   home() {
     return this.engagement.homeSettings();
+  }
+
+  @Public()
+  @Get('website')
+  @ApiOperation({
+    summary: 'Published Website CMS configuration (Hero, Services, Videos, FAQs, About)',
+  })
+  website() {
+    return this.engagement.websiteConfig();
   }
 
   @Public()
@@ -64,6 +73,12 @@ export class EngagementController {
   }
 
   @Public()
+  @Get('quiz/categories')
+  quizCategories() {
+    return this.engagement.quizCategories();
+  }
+
+  @Public()
   @Get('quiz/today')
   quizToday() {
     return this.engagement.quizToday();
@@ -71,8 +86,8 @@ export class EngagementController {
 
   @Public()
   @Get('quiz/today/questions')
-  quizQuestions() {
-    return this.engagement.quizQuestions();
+  quizQuestions(@Query('categoryId') categoryId?: string) {
+    return this.engagement.quizQuestions(undefined, categoryId);
   }
 
   @Public()

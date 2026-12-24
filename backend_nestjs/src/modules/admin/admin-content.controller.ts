@@ -11,9 +11,9 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { AdminContentService } from './admin-content.service';
-import { AdminListDto } from './dto/admin.dto';
+import { AdminListDto, AdminQuizListDto } from './dto/admin.dto';
 import {
   BroadcastDto,
   CreatePollDto,
@@ -23,6 +23,7 @@ import {
   LegalPageDto,
   PanchangDto,
   PromoteDto,
+  QuizCategoryDto,
   RewardDto,
   SaveAstrologyDto,
   SetPollActiveDto,
@@ -36,6 +37,11 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 class ShortStatusDto {
   @IsIn(['draft', 'published', 'archived']) status!: 'draft' | 'published' | 'archived';
+}
+class StaffNoticeDto {
+  @IsString() @IsNotEmpty() @MaxLength(100) title!: string;
+  @IsString() @IsNotEmpty() @MaxLength(400) body!: string;
+  @IsOptional() @IsUUID() recipientId?: string;
 }
 const uuid = new ParseUUIDPipe();
 
@@ -77,7 +83,46 @@ export class AdminContentController {
     return this.s.deletePoll(a, id);
   }
 
-  @Roles('editor', 'admin', 'superadmin') @Get('quizzes') quizzes(@Query() q: AdminListDto) {
+  @Roles('editor', 'admin', 'superadmin') @Get('quiz-categories') quizCategories() {
+    return this.s.quizCategories();
+  }
+  @Roles('editor', 'admin', 'superadmin') @Post('quiz-categories') createQuizCategory(
+    @CurrentUser('id') a: string,
+    @Body() d: QuizCategoryDto,
+  ) {
+    return this.s.saveQuizCategory(a, d);
+  }
+  @Roles('editor', 'admin', 'superadmin') @Patch('quiz-categories/:id') updateQuizCategory(
+    @CurrentUser('id') a: string,
+    @Param('id', uuid) id: string,
+    @Body() d: QuizCategoryDto,
+  ) {
+    return this.s.saveQuizCategory(a, d, id);
+  }
+  @Roles('admin', 'superadmin') @Delete('quiz-categories/:id') delQuizCategory(
+    @CurrentUser('id') a: string,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.s.deleteQuizCategory(a, id);
+  }
+
+  @Roles('editor', 'admin', 'superadmin')
+  @Get('quizzes/recycle-bin')
+  quizRecycleBin(@Query() q: AdminListDto) {
+    return this.s.quizRecycleBin(q);
+  }
+  @Roles('editor', 'admin', 'superadmin')
+  @Post('quizzes/recycle-bin/:id/restore')
+  restoreQuiz(@CurrentUser('id') a: string, @Param('id', uuid) id: string) {
+    return this.s.restoreQuizFromRecycleBin(a, id);
+  }
+  @Roles('admin', 'superadmin')
+  @Delete('quizzes/recycle-bin/:id')
+  purgeQuiz(@CurrentUser('id') a: string, @Param('id', uuid) id: string) {
+    return this.s.purgeQuizFromRecycleBin(a, id);
+  }
+
+  @Roles('editor', 'admin', 'superadmin') @Get('quizzes') quizzes(@Query() q: AdminQuizListDto) {
     return this.s.quizzes(q);
   }
   @Roles('editor', 'admin', 'superadmin') @Post('quizzes') createQuiz(
@@ -188,12 +233,45 @@ export class AdminContentController {
   @Roles('superadmin') @Get('settings') settings() {
     return this.s.settings();
   }
+  @Roles('editor', 'admin', 'superadmin') @Get('panel-appearance') panelAppearance() {
+    return this.s.panelAppearance();
+  }
+  @Roles('editor', 'admin', 'superadmin') @Get('staff-notices') staffNotices(
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.s.staffNotices(userId);
+  }
+  @Roles('editor', 'admin', 'superadmin') @Patch('staff-notices/read') readStaffNotices(
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.s.readStaffNotices(userId);
+  }
+  @Roles('editor', 'admin', 'superadmin') @Patch('staff-notices/:id/read') readStaffNotice(
+    @CurrentUser('id') userId: string,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.s.readStaffNotices(userId, id);
+  }
+  @Roles('admin', 'superadmin') @Get('staff-notice-recipients') staffNoticeRecipients() {
+    return this.s.staffNoticeRecipients();
+  }
+  @Roles('admin', 'superadmin') @Post('staff-notices') sendStaffNotice(
+    @CurrentUser('id') actor: string,
+    @Body() d: StaffNoticeDto,
+  ) {
+    return this.s.sendStaffNotice(actor, d);
+  }
   @Roles('superadmin') @Put('settings/:key') saveSetting(
     @CurrentUser('id') a: string,
     @Param('key') key: string,
     @Body() d: SettingDto,
   ) {
     return this.s.saveSetting(a, key, d.value);
+  }
+  @Roles('editor', 'admin', 'superadmin') @Get('my-permissions') myPermissions(
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.s.myPermissions(userId);
   }
   @Roles('superadmin') @Get('staff') staff() {
     return this.s.staff();

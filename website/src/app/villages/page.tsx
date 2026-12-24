@@ -32,19 +32,19 @@ export default function VillagesPage() {
   }, [search]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="interior-heading mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-ink sm:text-3xl"><T k="Odisha Village Directory" /></h1>
           <p className="mt-1 text-sm text-muted"><T k="Search Odisha villages by name, PIN code, district, or police station." /></p>
         </div>
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-placeholder" />
+        <div className="relative w-full max-w-md">
+          <Search className="pointer-events-none absolute left-4 top-4 h-4 w-4 text-placeholder" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("Search village, PIN or district…")}
-            className="w-full rounded-md border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-amber focus:ring-2 focus:ring-amber-50"
+            className="w-full rounded-full border border-line bg-white py-3.5 pl-11 pr-3 text-sm outline-none focus:border-amber focus:ring-2 focus:ring-subtle"
           />
         </div>
       </div>
@@ -64,11 +64,11 @@ export default function VillagesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((v) => (
-            <div key={v.id} className="rounded-xl border border-line bg-white p-5 shadow-sm">
+            <div key={v.id} className="editorial-card p-6">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-base font-semibold text-ink">{v.name}</h2>
                 {v.pin && (
-                  <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-text">
+                  <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-text">
                     {v.pin}
                   </span>
                 )}

@@ -58,3 +58,7 @@ lib/
 
 `google_fonts` fetches Latin faces at runtime. For crisp Odia/Devanagari, bundle
 **Noto Sans Oriya** and **Noto Sans Devanagari** and point `app_typography.dart` at them.
+
+
+websit mobile view .
+ques section in the admin panel shildyl ,notification .remove insurance , website full re design 

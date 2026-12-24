@@ -21,9 +21,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const events = (await apiGet<EventItem[]>('/engagement/events/upcoming')) ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-8 rounded-2xl bg-gradient-to-br from-[#001B5E] via-[#002A8F] to-[#002E9E] p-6 text-white shadow-md sm:p-8">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#00BAF2]">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="interior-dark mb-8 text-white shadow-md">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-bright">
           <Calendar className="h-4 w-4" /><T k="Cultural Calendar" />
         </span>
         <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl"><T k="Jatra & Cultural Events" /></h1>
@@ -34,17 +34,16 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
       {events.length === 0 ? (
         <div className="rounded-2xl border border-line bg-white p-12 text-center shadow-xs">
-          <Calendar className="mx-auto h-9 w-9 text-[#00BAF2]" />
-          <p className="mt-3 text-base font-bold text-ink"><T k="No upcoming events scheduled" /></p>
-          <p className="mt-1 text-sm text-muted"><T k="Events published from the Admin Events panel will appear here." /></p>
+          <Calendar className="mx-auto h-9 w-9 text-amber" />
+          <p className="mt-3 text-2xl font-bold text-ink"><T k="No upcoming events scheduled" /></p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="calendar-list">
           {events.map((ev) => {
             const start = new Date(ev.startsAt);
             return (
-              <div key={ev.id} className="editorial-card flex gap-4 p-5">
-                <div className="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-[#EAF4FF] text-[#002E9E]">
+              <div key={ev.id} className="flex items-center gap-6 border-b border-line py-6">
+                <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl bg-subtle text-brown">
                   <span className="text-[11px] font-bold uppercase">
                     {start.toLocaleDateString(locale, { month: 'short', timeZone: 'Asia/Kolkata' })}
                   </span>
@@ -53,7 +52,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-bold text-ink">{ev.title}</h2>
                   <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#00BAF2]" />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-amber" />
                     <span>{[ev.venue, ev.district].filter(Boolean).join(', ') || tSite(lang, 'Odisha')}</span>
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-placeholder">

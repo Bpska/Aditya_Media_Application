@@ -1,9 +1,13 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Keyboard, LogOut, Moon, Search, Sun, User as UserIcon } from 'lucide-react';
+import { Keyboard, LogOut, Moon, Search, Sun, User as UserIcon } from 'lucide-react';
 import { dispatchSearch } from '@/lib/useUrlSearch';
 import CommandPalette from './CommandPalette';
+import { usePanelAppearance } from './PanelAppearance';
+import { PanelClock, PanelTimer, TIMER_STORAGE_KEY } from './PanelTime';
+import StaffNoticeBell from './StaffNoticeBell';
+import { can } from '@/lib/rbac';
 
 function titleFromPath(path: string) {
   const seg = path.split('/').filter(Boolean)[0] ?? 'overview';
@@ -25,6 +29,7 @@ export default function Topbar({ role }: { role: string }) {
   const [dark, setDark] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const title = titleFromPath(path);
+  const { appearance } = usePanelAppearance();
 
   useEffect(() => {
     try {
@@ -66,19 +71,21 @@ export default function Topbar({ role }: { role: string }) {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' });
+    try { sessionStorage.removeItem(TIMER_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
     router.replace('/login');
   }
 
   return (
     <>
-      <header className="liquid-glass sticky top-0 z-30 flex items-center justify-between gap-4 border-x-0 border-t-0 border-b border-line px-6 py-3">
+      <header className="panel-topbar liquid-glass top-0 z-30 flex items-center justify-between gap-2 border-x-0 border-t-0 border-b border-line px-3 py-3 sm:gap-4 sm:px-6">
         <div className="min-w-0">
           <p className="text-xs text-placeholder">Admin / <span className="text-muted">{title}</span></p>
           <h1 className="truncate text-lg font-semibold text-ink">{title}</h1>
+          {appearance.showClock && <PanelClock />}
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <form onSubmit={submitSearch} className="relative hidden min-[700px]:block">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <form onSubmit={submitSearch} className="relative hidden min-[1100px]:block">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-placeholder" aria-hidden />
             <input
               ref={searchRef}
@@ -112,22 +119,15 @@ export default function Topbar({ role }: { role: string }) {
           <button
             type="button"
             onClick={() => setHelpSignal((n) => n + 1)}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:bg-subtle hover:text-ink"
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:bg-subtle hover:text-ink sm:grid"
             aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts (?)"
           >
             <Keyboard size={18} aria-hidden />
           </button>
 
-          <button
-            type="button"
-            onClick={() => router.push('/notifications')}
-            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:bg-subtle hover:text-ink"
-            aria-label="Notifications"
-            title="Notifications"
-          >
-            <Bell size={18} aria-hidden />
-          </button>
+          {appearance.showTimer && <PanelTimer minutes={appearance.timerMinutes} />}
+          <StaffNoticeBell canSend={can(role, 'notifications')} />
 
           <div className="relative">
             <button

@@ -11,6 +11,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
   Max,
@@ -26,13 +27,22 @@ export class SetPollActiveDto {
   @IsBoolean() isActive!: boolean;
 }
 
+export class QuizCategoryDto {
+  @IsString() @MaxLength(100) name!: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(999) sortOrder?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
 export class CreateQuizDto {
+  @IsOptional() @IsUUID() categoryId?: string | null;
   @IsString() @MaxLength(300) question!: string;
   @IsArray() @ArrayMinSize(2) @ArrayMaxSize(6) @IsString({ each: true }) options!: string[];
   @Type(() => Number) @IsInt() @Min(0) @Max(5) answerIndex!: number;
   @Type(() => Number) @IsInt() @Min(1) @Max(100) points = 10;
   @IsDateString() forDate!: string;
-  @IsOptional() @IsInt() @Min(0) @Max(999) sortOrder?: number;
+  @IsOptional() @IsDateString() scheduledAt?: string | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(999) sortOrder?: number;
   @IsOptional() @IsBoolean() isPublished?: boolean;
 }
 
@@ -91,6 +101,8 @@ export class PanchangDto {
 
 export class EventDto {
   @IsString() @MaxLength(200) title!: string;
+  @IsOptional() @IsString() @MaxLength(80) category?: string;
+  @IsOptional() @IsString() @MaxLength(600) description?: string;
   @IsOptional() @IsString() district?: string;
   @IsOptional() @IsString() venue?: string;
   @IsDateString() startsAt!: string;

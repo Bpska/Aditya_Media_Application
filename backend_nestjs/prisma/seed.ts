@@ -22,32 +22,35 @@ async function main() {
     throw new Error('SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required');
   }
 
-  await prisma.$transaction(async (tx) => {
-    const existing = await tx.user.findFirst({
-      where: { role: 'superadmin' },
-      select: { id: true },
-    });
-    if (existing) return;
+  await prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: { role: 'superadmin' },
+        select: { id: true },
+      });
+      if (existing) return;
 
-    const phone = process.env.SEED_ADMIN_PHONE?.trim();
-    if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) {
-      throw new Error('SEED_ADMIN_PHONE must be a valid international phone number');
-    }
-    if (Buffer.byteLength(adminPassword, 'utf8') > 72) {
-      throw new Error('SEED_ADMIN_PASSWORD exceeds the bcrypt 72-byte limit');
-    }
+      const phone = process.env.SEED_ADMIN_PHONE?.trim();
+      if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) {
+        throw new Error('SEED_ADMIN_PHONE must be a valid international phone number');
+      }
+      if (Buffer.byteLength(adminPassword, 'utf8') > 72) {
+        throw new Error('SEED_ADMIN_PASSWORD exceeds the bcrypt 72-byte limit');
+      }
 
-    await tx.user.create({
-      data: {
-        phone,
-        email: adminEmail,
-        passwordHash: await bcrypt.hash(adminPassword, 12),
-        name: 'Aditya Admin',
-        role: 'superadmin',
-        languagePref: 'od',
-      },
-    });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      await tx.user.create({
+        data: {
+          phone,
+          email: adminEmail,
+          passwordHash: await bcrypt.hash(adminPassword, 12),
+          name: 'Aditya Admin',
+          role: 'superadmin',
+          languagePref: 'od',
+        },
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 
   // Categories
   const categories = [
@@ -135,9 +138,24 @@ async function main() {
 
   await prisma.greetingTemplate.createMany({
     data: [
-      { key: 'rath', label: 'Rath Yatra', greeting: 'Wishing you joy, prosperity, and divine blessings!', sortOrder: 0 },
-      { key: 'raja', label: 'Raja', greeting: 'May this Raja bring warmth, laughter, and celebration!', sortOrder: 1 },
-      { key: 'premiere', label: 'Premiere', greeting: 'Join us tonight for a grand stage performance!', sortOrder: 2 },
+      {
+        key: 'rath',
+        label: 'Rath Yatra',
+        greeting: 'Wishing you joy, prosperity, and divine blessings!',
+        sortOrder: 0,
+      },
+      {
+        key: 'raja',
+        label: 'Raja',
+        greeting: 'May this Raja bring warmth, laughter, and celebration!',
+        sortOrder: 1,
+      },
+      {
+        key: 'premiere',
+        label: 'Premiere',
+        greeting: 'Join us tonight for a grand stage performance!',
+        sortOrder: 2,
+      },
     ],
     skipDuplicates: true,
   });

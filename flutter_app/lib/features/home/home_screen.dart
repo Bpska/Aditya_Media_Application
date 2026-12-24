@@ -76,6 +76,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(homeSettingsProvider).asData?.value ?? const {};
+    final rawModules = settings['modules'];
+    final modules = rawModules is Map
+        ? rawModules.cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final rawHomeSec = settings['homeSections'];
+    final homeSec = rawHomeSec is Map
+        ? rawHomeSec.cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final showKalyanBima = modules['kalyanBima'] == true;
+    final showAuditions = modules['auditions'] != false;
+    final showHealth = modules['health'] != false;
+    final showEvents = modules['events'] != false;
+    final showQuiz = modules['quiz'] != false;
+    final showRasi = modules['rasi'] != false;
+    final showRewards = modules['rewards'] != false;
+    final showGreetings = modules['greetings'] != false;
+    final showCommunity = modules['community'] != false;
+    final showBlogs = modules['blogs'] != false;
+    final showHeroSection = homeSec['showHero'] != false;
+    final showQuickActionsSection = homeSec['showQuickActions'] != false;
+    final showAuditionHighlightSection =
+        showAuditions && homeSec['showAuditionHighlight'] != false;
+    final showFeatureCardsSection = homeSec['showFeatureCards'] != false;
+    final showQuickLinksSection = homeSec['showQuickLinks'] != false;
+    final showGreetingBannerSection =
+        showGreetings && homeSec['showGreetingBanner'] != false;
+    final showReferBannerSection =
+        showRewards && homeSec['showReferBanner'] != false;
+    final showCommunityStripSection =
+        showCommunity && homeSec['showCommunityStrip'] != false;
+    final showLatestNewsSection =
+        showBlogs && homeSec['showLatestNews'] != false;
+    final announcement = (settings['announcement'] as String?)?.trim() ?? '';
+    final announcementLink =
+        (settings['announcementLink'] as String?)?.trim() ?? '';
+    final heroActionLabel =
+        (settings['home.heroActionLabel'] as String?)?.trim();
     final openAuditions = settings['openAuditions'] as int?;
     final configuredHeight = (settings['home.heroHeight'] as num?)?.toDouble();
     final heroHeight = configuredHeight == null
@@ -132,7 +169,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: HomeHeader(
         unreadCount: unreadCount,
         greeting: greetingText,
-        onBellTap: () => context.push('/notifications'),
+        onBellTap: () async {
+          await context.push('/notifications');
+          if (mounted) {
+            ref.invalidate(unreadNotificationsProvider);
+            ref.invalidate(notificationsProvider);
+          }
+        },
         onProfileTap: () => context.push('/profile'),
       ),
       body: RefreshIndicator(
@@ -144,6 +187,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           scrollCacheExtent: const ScrollCacheExtent.pixels(280),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
           children: [
+            if (announcement.isNotEmpty) ...[
+              DesignCard(
+                color: isDark
+                    ? const Color(0xFF1F2D4A)
+                    : const Color(0xFFFFF7E6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                onTap: announcementLink.isEmpty
+                    ? null
+                    : () async {
+                        if (announcementLink.startsWith('http://') ||
+                            announcementLink.startsWith('https://')) {
+                          await launchUrl(
+                            Uri.parse(announcementLink),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        } else if (announcementLink.startsWith('/') &&
+                            context.mounted) {
+                          context.push(announcementLink);
+                        }
+                      },
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.campaign_outlined,
+                      size: 20,
+                      color: AppColors.amber,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        announcement,
+                        style: t.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    if (announcementLink.isNotEmpty)
+                      const Icon(
+                        StitchIcons.chevron_right,
+                        size: 18,
+                        color: AppColors.amber,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (showHeroSection) ...[
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
@@ -192,14 +287,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
+            ],
+            if (showQuickActionsSection && (showRasi || showQuiz || showRewards)) ...[
             DesignCard(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               child: Row(
                 children: [
                   for (final (icon, label, route) in [
-                    (Icons.wb_sunny_outlined, 'Rasi Phal', '/astrology'),
-                    (Icons.quiz_outlined, 'Daily Quiz', '/quiz'),
-                    (Icons.redeem_rounded, 'Rewards', '/rewards'),
+                    if (showRasi)
+                      (Icons.wb_sunny_outlined, 'Rasi Phal', '/astrology'),
+                    if (showQuiz)
+                      (Icons.quiz_outlined, 'Daily Quiz', '/quiz'),
+                    if (showRewards)
+                      (Icons.redeem_rounded, 'Rewards', '/rewards'),
                   ])
                     Expanded(
                       child: TextButton(
@@ -223,7 +323,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
+            ],
             // Glossy glassmorphic Audition Highlight Card
+            if (showAuditionHighlightSection) ...[
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
@@ -328,7 +430,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(width: 8),
                     DesignButton(
-                      AppLanguage.text(context, 'Apply Now'),
+                      (heroActionLabel != null && heroActionLabel.isNotEmpty)
+                          ? heroActionLabel
+                          : AppLanguage.text(context, 'Apply Now'),
                       compact: true,
                       height: 34,
                       onPressed: () => context.push('/opportunities'),
@@ -338,52 +442,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            // Symmetrical 2-card row: Acting Calls & Kalyan Bima Insurance
+            ],
+            // Symmetrical 2-card row controlled by Admin Department toggles
+            if (showFeatureCardsSection &&
+                (showAuditions || showKalyanBima || showHealth)) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _feature(
-                    context,
-                    Icons.movie_creation_outlined,
-                    AppLanguage.text(context, 'Acting Calls'),
-                    openAuditions == null
-                        ? AppLanguage.text(context, 'Explore auditions')
-                        : '$openAuditions ${AppLanguage.text(context, 'Auditions')}',
-                    '/opportunities',
-                    AppColors.brown,
+                if (showAuditions)
+                  Expanded(
+                    child: _feature(
+                      context,
+                      Icons.movie_creation_outlined,
+                      AppLanguage.text(context, 'Acting Calls'),
+                      openAuditions == null
+                          ? AppLanguage.text(context, 'Explore auditions')
+                          : '$openAuditions ${AppLanguage.text(context, 'Auditions')}',
+                      '/opportunities',
+                      AppColors.brown,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _feature(
-                    context,
-                    StitchIcons.verified_user,
-                    AppLanguage.text(context, 'Kalyan Bima Insurance'),
-                    maxCover > 0
-                        ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
-                        : AppLanguage.text(context, 'View coverage and plans'),
-                    '/insurance',
-                    AppColors.crimson,
+                if (showAuditions && (showKalyanBima || showHealth))
+                  const SizedBox(width: 12),
+                if (showKalyanBima || showHealth)
+                  Expanded(
+                    child: showKalyanBima
+                        ? _feature(
+                            context,
+                            StitchIcons.verified_user,
+                            AppLanguage.text(context, 'Kalyan Bima Insurance'),
+                            maxCover > 0
+                                ? 'Up to ₹${NumberFormat.decimalPattern('en_IN').format(maxCover)}'
+                                : AppLanguage.text(
+                                    context,
+                                    'View coverage and plans',
+                                  ),
+                            '/insurance',
+                            AppColors.crimson,
+                          )
+                        : _feature(
+                            context,
+                            Icons.medical_services_outlined,
+                            AppLanguage.text(context, 'Our Health'),
+                            AppLanguage.text(context, 'Ama Sarira & Doctor'),
+                            '/medical-consultancy',
+                            AppColors.success,
+                          ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 12),
+            ],
+            if (showQuickLinksSection) ...[
             Row(
               children: [
                 for (final item in [
-                  (StitchIcons.newspaper, 'News', '/blogs', AppColors.crimson),
+                  if (showBlogs)
+                    (StitchIcons.newspaper, 'News', '/blogs', AppColors.crimson),
                   (
                     Icons.grid_view_outlined,
                     'Services',
                     '/services',
                     AppColors.brown,
                   ),
-                  (StitchIcons.event, 'Calendar', '/events', AppColors.brown),
+                  if (showEvents)
+                    (StitchIcons.event, 'Our Events', '/events', AppColors.brown),
                   (StitchIcons.person, 'Profile', '/profile', AppColors.brown),
                 ]) ...[
-                  if (item.$2 != 'News') const SizedBox(width: 8),
+                  if (item.$3 != (showBlogs ? '/blogs' : '/services'))
+                    const SizedBox(width: 8),
                   Expanded(
                     child: DesignCard(
                       padding: const EdgeInsets.symmetric(
@@ -409,6 +536,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            ],
+            if (showGreetingBannerSection) ...[
             DesignCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               onTap: () => context.push('/greeting-card'),
@@ -460,6 +589,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            ],
+            if (showReferBannerSection) ...[
             DesignCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               onTap: () => context.push(
@@ -515,6 +646,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            ],
+            if (showCommunityStripSection) ...[
             SectionHeading(
               AppLanguage.text(context, 'Community'),
               action: AppLanguage.text(context, 'See All'),
@@ -589,6 +722,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 16),
+            ],
+            if (showLatestNewsSection) ...[
             SectionHeading(
               AppLanguage.text(context, 'Latest News'),
               action: AppLanguage.text(context, 'View All'),
@@ -760,6 +895,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   'Explore news and stories from our editorial team.',
                 ),
               ),
+            ],
           ],
         ),
       ),

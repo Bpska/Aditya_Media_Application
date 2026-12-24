@@ -35,15 +35,15 @@ export default async function ArticlePage({ params, searchParams }: {
   const isBlog = article.kind === 'blog';
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link href={{ pathname: isBlog ? '/blog' : '/', query: isSiteLang(queryLang) ? { lang: queryLang } : {} }} className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-bold text-[#002E9E] transition-colors hover:border-[#00BAF2]">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <Link href={{ pathname: isBlog ? '/blog' : '/', query: isSiteLang(queryLang) ? { lang: queryLang } : {} }} className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-bold text-brown transition-colors hover:border-amber">
         <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
         <T k={isBlog ? 'Back to Blog' : 'Back to Newsroom'} />
       </Link>
 
-      <article className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-10">
+      <article className="reading-page">
         <div className="mb-4 flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="rounded-full bg-[#EAF4FF] px-3 py-1 font-bold text-[#002E9E]">
+          <span className="rounded-full bg-subtle px-3 py-1 font-bold text-brown">
             {articleCategory(article.category, lang) ?? tSite(lang, isBlog ? 'Blog' : 'News')}
           </span>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold uppercase text-slate-600">
@@ -65,9 +65,9 @@ export default async function ArticlePage({ params, searchParams }: {
           </span>
         </div>
 
-        <h1 lang={articleLang} className="text-2xl font-extrabold leading-tight text-ink sm:text-4xl">{article.title}</h1>
+        <h1 lang={articleLang} className="article-title font-extrabold text-ink">{article.title}</h1>
         {article.summary && (
-          <p lang={articleLang} className="mt-4 whitespace-pre-line rounded-r-xl border-l-4 border-[#00BAF2] bg-[#F4F8FF] px-4 py-3 text-base font-medium leading-relaxed text-slate-700">
+          <p lang={articleLang} className="mt-4 whitespace-pre-line rounded-r-xl border-l-4 border-amber bg-[#F4F8FF] px-4 py-3 text-base font-medium leading-relaxed text-slate-700">
             {article.summary}
           </p>
         )}
@@ -79,7 +79,7 @@ export default async function ArticlePage({ params, searchParams }: {
           <audio aria-label={tSite(lang, 'Listen to this article')} className="mt-6 w-full" controls preload="none" src={article.audioMedia.cdnUrl} />
         )}
 
-        <div lang={articleLang} className="mt-7 space-y-4 text-base leading-relaxed text-ink sm:leading-8">
+        <div lang={articleLang} className="mx-auto mt-9 max-w-prose space-y-6 text-lg leading-8 text-ink">
           {article.body.trim().split(/\r?\n(?:[^\S\r\n]*\r?\n)+/).map((paragraph, index) => (
             <p key={index} className="whitespace-pre-wrap">{paragraph}</p>
           ))}
@@ -88,7 +88,7 @@ export default async function ArticlePage({ params, searchParams }: {
 
       <section className="mt-8 rounded-2xl border border-line bg-white p-4 shadow-xs sm:p-6">
         <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-          <MessageSquare className="h-4 w-4 shrink-0 text-[#00BAF2]" />
+          <MessageSquare className="h-4 w-4 shrink-0 text-amber" />
           <T k="Reader Notes ({count})" values={{ count: numberFormat.format(commentsRes?.total ?? comments.length) }} />
         </h2>
         {comments.length === 0 ? (

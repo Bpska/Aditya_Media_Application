@@ -44,6 +44,7 @@ export class EngagementService {
                 'website.heroDesktopImages',
                 'website.heroMobileImages',
                 'auditions.open',
+                'app.modules',
               ],
             },
           },
@@ -56,12 +57,30 @@ export class EngagementService {
       const auditionsSetting = rows.find((r) => r.key === 'auditions.open')?.value;
       const auditionsOpen = auditionsSetting !== false;
       const openAuditions = auditionsOpen ? rawOpenAuditions : 0;
+      const rawModules = rows.find((r) => r.key === 'app.modules')?.value;
+      const m =
+        rawModules && typeof rawModules === 'object' && !Array.isArray(rawModules)
+          ? (rawModules as Record<string, unknown>)
+          : {};
+      const modules = {
+        kalyanBima: m.kalyanBima === true,
+        auditions: m.auditions !== false,
+        health: m.health !== false,
+        events: m.events !== false,
+        quiz: m.quiz !== false,
+        greetings: m.greetings !== false,
+        rasi: m.rasi !== false,
+        villages: m.villages !== false,
+        rewards: m.rewards !== false,
+        subscriptions: m.subscriptions !== false,
+      };
       return {
         ...Object.fromEntries(
           rows
             .filter(
               ({ key, value }) =>
                 key !== 'auditions.open' &&
+                key !== 'app.modules' &&
                 (typeof value === 'number' ||
                   (typeof value === 'string' && value.trim()) ||
                   (Array.isArray(value) && value.length > 0)),
@@ -70,7 +89,66 @@ export class EngagementService {
         ),
         openAuditions,
         auditionsOpen,
+        modules,
       };
+    });
+  }
+
+  async websiteConfig() {
+    return this.redis.getOrSet('website:config', 30, async () => {
+      const rows = await this.prisma.appSetting.findMany({
+        where: {
+          key: {
+            in: [
+              'website.heroDesktopImages',
+              'website.heroMobileImages',
+              'website.heroTitle',
+              'website.heroSubtitle',
+              'website.pageImages',
+              'website.mediaBranches',
+              'website.sections',
+              'website.stats',
+              'website.achievements',
+              'website.services',
+              'website.featuredVideos',
+              'website.faqs',
+              'website.about',
+              'website.links',
+              'website.pageCopy',
+              'website.logoUrl',
+              'support.whatsapp',
+              'support.email',
+            ],
+          },
+        },
+        select: { key: true, value: true },
+      });
+      const config = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+      if (Array.isArray(config['website.mediaBranches'])) {
+        config['website.mediaBranches'] = config['website.mediaBranches'].flatMap((branch) => {
+          if (
+            !branch ||
+            typeof branch !== 'object' ||
+            Array.isArray(branch) ||
+            branch.published !== true
+          )
+            return [];
+          const posts = Array.isArray(branch.posts) ? branch.posts : [];
+          return [
+            {
+              ...branch,
+              posts: posts.filter(
+                (post) =>
+                  post &&
+                  typeof post === 'object' &&
+                  !Array.isArray(post) &&
+                  post.published === true,
+              ),
+            },
+          ];
+        });
+      }
+      return config;
     });
   }
 
@@ -201,15 +279,54 @@ export class EngagementService {
     return kolkataDateLabel();
   }
 
+  quizCategories() {
+    const now = new Date();
+    return this.prisma.quizCategory.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        _count: {
+          select: {
+            quizzes: {
+              where: {
+                deletedAt: null,
+                forDate: this.quizDate(),
+                isPublished: true,
+                OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
   async quizToday() {
     const [first] = await this.quizQuestions(1);
     return first ?? null;
   }
 
-  quizQuestions(take?: number) {
+  quizQuestions(take?: number, categoryId?: string) {
+    const now = new Date();
     return this.prisma.quiz.findMany({
-      where: { forDate: this.quizDate(), isPublished: true },
-      select: { id: true, question: true, options: true, points: true },
+      where: {
+        deletedAt: null,
+        forDate: this.quizDate(),
+        isPublished: true,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+        ...(categoryId ? { categoryId } : {}),
+      },
+      select: {
+        id: true,
+        question: true,
+        options: true,
+        points: true,
+        categoryId: true,
+        category: { select: { id: true, name: true } },
+      },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       take,
     });
@@ -237,7 +354,14 @@ export class EngagementService {
       // Publication and edits use the same database row lock.
       await tx.$queryRaw`SELECT id FROM quizzes WHERE id = ${quizId}::uuid FOR SHARE`;
       const quiz = await tx.quiz.findUnique({ where: { id: quizId } });
-      if (!quiz || !quiz.isPublished || quiz.forDate.valueOf() !== this.quizDate().valueOf()) {
+      const now = new Date();
+      if (
+        !quiz ||
+        quiz.deletedAt ||
+        !quiz.isPublished ||
+        (quiz.scheduledAt && quiz.scheduledAt > now) ||
+        quiz.forDate.valueOf() !== this.quizDate().valueOf()
+      ) {
         throw new NotFoundException('Quiz is not available today');
       }
       if (chosen >= quiz.options.length) throw new BadRequestException('Choose a valid option');

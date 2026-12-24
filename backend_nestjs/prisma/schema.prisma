@@ -138,6 +138,7 @@ model User {
   articleLikes ArticleLike[]
   savedShorts ShortBookmark[]
   notifications  Notification[]
+  staffNotices    StaffNotice[]
   chatSessions   ChatSession[]
   corrections    VillageCorrection[]
   insurancePolicies InsurancePolicy[]
@@ -520,20 +521,42 @@ model PollVote {
   @@map("poll_votes")
 }
 
-model Quiz {
+model QuizCategory {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  quizzes Quiz[]
+
+  @@index([isActive, sortOrder])
+  @@map("quiz_categories")
+}
+
+model Quiz {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId  String?   @db.Uuid
   question    String
   options     String[]
   answerIndex Int
-  points      Int      @default(10)
-  forDate     DateTime @db.Date
-  sortOrder   Int      @default(0)
-  isPublished Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  points      Int       @default(10)
+  forDate     DateTime  @db.Date
+  scheduledAt DateTime?
+  sortOrder   Int       @default(0)
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
 
+  category QuizCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   attempts QuizAttempt[]
 
   @@index([forDate])
+  @@index([categoryId])
+  @@index([deletedAt])
+  @@index([scheduledAt])
   @@map("quizzes")
 }
 
@@ -554,15 +577,18 @@ model QuizAttempt {
 }
 
 model Event {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title     String
-  district  String?
-  venue     String?
-  startsAt  DateTime
-  endsAt    DateTime?
-  createdAt DateTime @default(now())
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  category    String    @default("Jatra Event")
+  description String?
+  district    String?
+  venue       String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  createdAt   DateTime  @default(now())
 
   @@index([startsAt])
+  @@index([category])
   @@map("events")
 }
 
@@ -671,6 +697,20 @@ model NotificationRead {
   @@id([notificationId, userId])
   @@index([userId])
   @@map("notification_reads")
+}
+
+model StaffNotice {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String    @db.Uuid
+  title       String
+  body        String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+  @@map("staff_notices")
 }
 
 // ============================================================

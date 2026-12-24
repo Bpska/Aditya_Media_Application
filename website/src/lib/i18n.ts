@@ -14,6 +14,25 @@ export function normalizeLang(raw?: string | null): SiteLang {
 }
 
 const DICT: Record<string, { en?: string; od: string; hi: string }> = {
+  'Aditya Media · Odisha': { od: 'ଆଦିତ୍ୟ ମିଡିଆ · ଓଡ଼ିଶା', hi: 'आदित्य मीडिया · ओडिशा' },
+  'Stories from Odisha.': { od: 'ଓଡ଼ିଶାର କାହାଣୀ।', hi: 'ओडिशा की कहानियाँ।' },
+  'Made for you.': { od: 'ଆପଣଙ୍କ ପାଇଁ।', hi: 'आपके लिए।' },
+  'Media branches': { od: 'ମିଡିଆ ଶାଖା', hi: 'मीडिया शाखाएँ' },
+  'Story': { od: 'କାହାଣୀ', hi: 'कहानी' },
+  'Open video': { od: 'ଭିଡିଓ ଖୋଲନ୍ତୁ', hi: 'वीडियो खोलें' },
+  'Browse the video archive': { od: 'ପୁରୁଣା ଭିଡିଓ ଦେଖନ୍ତୁ', hi: 'पुराने वीडियो देखें' },
+  'Explore Odisha news, community stories, music and performances from our media branches.': {
+    od: 'ଆମ ମିଡିଆ ଶାଖାରୁ ଓଡ଼ିଶାର ଖବର, ସ୍ଥାନୀୟ କାହାଣୀ, ସଙ୍ଗୀତ ଓ କାର୍ଯ୍ୟକ୍ରମ ଦେଖନ୍ତୁ।',
+    hi: 'हमारी मीडिया शाखाओं से ओडिशा की खबरें, स्थानीय कहानियाँ, संगीत और कार्यक्रम देखें।',
+  },
+  'New videos and stories will appear here once published.': {
+    od: 'ପ୍ରକାଶ ପାଇବା ପରେ ନୂଆ ଭିଡିଓ ଓ କାହାଣୀ ଏଠାରେ ଦେଖିପାରିବେ।',
+    hi: 'प्रकाशित होने के बाद नए वीडियो और कहानियाँ यहाँ दिखाई देंगी।',
+  },
+  'New media branches will appear here once published.': {
+    od: 'ପ୍ରକାଶ ପାଇବା ପରେ ନୂଆ ମିଡିଆ ଶାଖା ଏଠାରେ ଦେଖିପାରିବେ।',
+    hi: 'प्रकाशित होने के बाद नई मीडिया शाखाएँ यहाँ दिखाई देंगी।',
+  },
   'Aditya': { od: 'ଆଦିତ୍ୟ', hi: 'आदित्य' },
   'Media': { od: 'ମିଡିଆ', hi: 'मीडिया' },
   'Aditya Entertainment Presents New Sambalpuri Song Mann karuchhe thei thei // Aseema panda / Ruku suna': {
@@ -202,6 +221,7 @@ const DICT: Record<string, { en?: string; od: string; hi: string }> = {
   "Daily Streak Rewards & Free Dainika Quiz": { od: "ଲଗାତାର ଦୈନିକ ବ୍ୟବହାରର ପୁରସ୍କାର ଓ ମାଗଣା ଦୈନିକ କୁଇଜ୍", hi: "लगातार दैनिक उपयोग के पुरस्कार और मुफ़्त दैनिक क्विज़" },
   "100% Odia & English Bilingual Experience": { od: "ସମ୍ପୂର୍ଣ୍ଣ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଅନୁଭବ", hi: "पूरी तरह ओड़िया और अंग्रेज़ी में उपलब्ध" },
   "Frequently Asked Questions": { od: "ବାରମ୍ବାର ପଚରାଯାଉଥିବା ପ୍ରଶ୍ନ", hi: "अक्सर पूछे जाने वाले सवाल" },
+  "Odisha Media": { od: "ଓଡ଼ିଶା ମିଡିଆ", hi: "ओडिशा मीडिया" },
   "Odisha · Jatra · News": { od: "ଓଡ଼ିଶା · ଯାତ୍ରା · ଖବର", hi: "ओडिशा · यात्रा · ख़बरें" },
   "GET IT ON": { od: "ଏଠାରୁ ପାଆନ୍ତୁ", hi: "यहाँ से पाएँ" },
   "Live auditions, Odia audio news, daily Rasi Phal, Kalyan Bima & Puraskara rewards.": { od: "ସକ୍ରିୟ ଅଡିସନ୍, ଓଡ଼ିଆ ଅଡିଓ ଖବର, ଦୈନିକ ରାଶିଫଳ, କଲ୍ୟାଣ ବୀମା ଓ ପୁରସ୍କାର।", hi: "सक्रिय ऑडिशन, ओड़िया ऑडियो समाचार, दैनिक राशिफल, कल्याण बीमा और पुरस्कार।" },

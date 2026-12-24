@@ -14,18 +14,21 @@ export class NotificationsService {
   ) {}
 
   async listForUser(userId: string, page: number, limit: number) {
+    const where = {
+      isRead: false,
+      OR: [{ userId }, { userId: null, reads: { none: { userId } } }],
+    };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.notification.findMany({
-        where: { OR: [{ userId }, { userId: null }] },
+        where,
         skip: skip(page, limit),
         take: limit,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        include: { reads: { where: { userId }, select: { readAt: true } } },
       }),
-      this.prisma.notification.count({ where: { OR: [{ userId }, { userId: null }] } }),
+      this.prisma.notification.count({ where }),
     ]);
     return paginate(
-      items.map(({ reads, ...item }) => ({ ...item, isRead: item.isRead || reads.length > 0 })),
+      items.map((item) => ({ ...item, isRead: false })),
       total,
       page,
       limit,
@@ -45,20 +48,22 @@ export class NotificationsService {
     });
     if (!notification) throw new NotFoundException('Notification not found');
     if (notification.userId !== null) {
-      return this.prisma.notification.updateMany({ where: { id, userId }, data: { isRead: true } });
+      // Personal notification: automatically delete once read.
+      const deleted = await this.prisma.notification.deleteMany({ where: { id, userId } });
+      return { count: deleted.count, deleted: true };
     }
+    // Broadcast notification: hide for this user without deleting it for other users.
     await this.prisma.notificationRead.createMany({
       data: [{ notificationId: id, userId }],
       skipDuplicates: true,
     });
-    return { count: 1 };
+    return { count: 1, deleted: true };
   }
 
   async markAllRead(userId: string) {
     const [personal, broadcasts] = await this.prisma.$transaction([
-      this.prisma.notification.updateMany({
-        where: { userId, isRead: false },
-        data: { isRead: true },
+      this.prisma.notification.deleteMany({
+        where: { userId },
       }),
       this.prisma.$executeRaw`
         INSERT INTO notification_reads ("notificationId", "userId")
@@ -66,7 +71,7 @@ export class NotificationsService {
         ON CONFLICT ("notificationId", "userId") DO NOTHING
       `,
     ]);
-    return { count: personal.count + broadcasts };
+    return { count: personal.count + broadcasts, deleted: true };
   }
 
   async unreadCount(userId: string) {

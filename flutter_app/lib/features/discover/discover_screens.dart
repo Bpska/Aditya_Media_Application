@@ -1,6 +1,7 @@
 import '../../core/theme/stitch_icons.dart';
 import '../../data/models/article_model.dart';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +24,7 @@ class _Opportunity {
   String get location => data['location'] as String;
   DateTime get deadline => DateTime.parse(data['deadline'] as String);
   String get subtitle =>
-      '$location · ${DateFormat.MMMd().format(deadline.toLocal())}';
+      '$location Â· ${DateFormat.MMMd().format(deadline.toLocal())}';
 }
 
 final _castingPage = FutureProvider.autoDispose
@@ -402,13 +403,41 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
                       ],
                     ),
                   if (_filter == 3 && applications.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text('My applications', style: t.titleLarge),
-                    for (final row in applications)
-                      ListTile(
-                        title: Text(row['opportunity']['title'] as String),
-                        subtitle: Text(row['status'] as String),
-                      ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Text(
+                          'My Applications',
+                          style: t.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.brown.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            '${applications.length}',
+                            style: t.labelSmall?.copyWith(
+                              color: AppColors.brown,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    for (final rawRow in applications)
+                      if (rawRow is Map<String, dynamic>) ...[
+                        _AuditionApplicationPassCard(application: rawRow),
+                        const SizedBox(height: 12),
+                      ],
                   ],
                 ],
               ),
@@ -420,15 +449,300 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
   }
 }
 
+class _AuditionApplicationPassCard extends StatelessWidget {
+  const _AuditionApplicationPassCard({required this.application});
+  final Map<String, dynamic> application;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final opp = application['opportunity'] is Map<String, dynamic>
+        ? application['opportunity'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final title = (opp['title'] as String?)?.trim().isNotEmpty == true
+        ? (opp['title'] as String).trim()
+        : 'Acting Audition';
+    final location = (opp['location'] as String?)?.trim() ?? '';
+    final statusRaw = (application['status'] as String?)?.trim() ?? 'submitted';
+    final serial = (application['serialNumber'] as String?)?.trim() ?? '';
+    final statement = (application['statement'] as String?)?.trim() ?? '';
+    final reviewerNote = (application['reviewerNote'] as String?)?.trim() ?? '';
+    final createdAt = DateTime.tryParse(
+      application['createdAt']?.toString() ?? '',
+    )?.toLocal();
+
+    final (statusLabel, statusBg, statusFg) = switch (statusRaw.toLowerCase()) {
+      'selected' || 'approved' => (
+        'Selected',
+        const Color(0xFFDCFCE7),
+        const Color(0xFF166534),
+      ),
+      'shortlisted' => (
+        'Shortlisted',
+        const Color(0xFFE0F2FE),
+        const Color(0xFF075985),
+      ),
+      'rejected' => (
+        'Not Selected',
+        const Color(0xFFFEE2E2),
+        const Color(0xFF991B1B),
+      ),
+      _ => (
+        'Submitted',
+        const Color(0xFFFEF3C7),
+        const Color(0xFF92400E),
+      ),
+    };
+
+    // Parse "Key: Value" lines from structured audition statement
+    final details = <(String, String)>[];
+    if (statement.isNotEmpty) {
+      for (final rawLine in statement.split('\n')) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+        final colon = line.indexOf(':');
+        if (colon > 0 && colon < 40) {
+          final k = line.substring(0, colon).trim();
+          final v = line.substring(colon + 1).trim();
+          if (k.isNotEmpty && v.isNotEmpty) {
+            details.add((k, v));
+          }
+        }
+      }
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.outline),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.brown.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Official Audition Pass Header
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF001F54), Color(0xFF003B8E)],
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ADITYA MEDIA Â· AUDITION PASS',
+                        style: t.labelSmall?.copyWith(
+                          color: const Color(0xFF7DD3FC),
+                          letterSpacing: 0.9,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        title,
+                        style: t.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (location.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 13,
+                              color: Colors.white70,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                location,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.bodySmall?.copyWith(
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: t.labelSmall?.copyWith(
+                      color: statusFg,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Serial Number Ticket Bar
+          if (serial.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: const Color(0xFFF0F7FF),
+              child: Row(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SERIAL NUMBER',
+                        style: t.labelSmall?.copyWith(
+                          color: AppColors.muted,
+                          fontSize: 10,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        serial,
+                        style: t.titleMedium?.copyWith(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF002970),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  IconButton.filledTonal(
+                    tooltip: 'Copy Serial Number',
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: serial));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Copied $serial')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 17),
+                  ),
+                ],
+              ),
+            ),
+
+          // Structured Application Details
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (details.isNotEmpty) ...[
+                  for (int i = 0; i < details.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 12, color: AppColors.outline),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 118,
+                          child: Text(
+                            details[i].$1,
+                            style: t.bodySmall?.copyWith(
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            details[i].$2,
+                            style: t.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ] else if (statement.isNotEmpty) ...[
+                  Text(statement, style: t.bodySmall),
+                ],
+                if (reviewerNote.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.amber.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Casting Team Note',
+                          style: t.labelSmall?.copyWith(
+                            color: AppColors.brown,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(reviewerNote, style: t.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
+                if (createdAt != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Applied on ${DateFormat('dd MMM yyyy, hh:mm a').format(createdAt)}',
+                    style: t.labelSmall?.copyWith(color: AppColors.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 const _suggestions = [
   (
     'Lead Actor Audition 2026',
-    'Acting Opportunities · Dec 15',
+    'Acting Opportunities Â· Dec 15',
     '/opportunities',
   ),
-  ('Kalinga Gananatya — Stage Climax', 'Jatra Shorts · 12.4K views', '/shorts'),
-  ('Kalyan Bima Insurance', 'Up to ₹10,00,000 artist cover', '/insurance'),
-  ('Simha (Leo) Daily Horoscope', 'Rasi Phal · Panchang', '/astrology'),
+  ('Kalinga Gananatya â€” Stage Climax', 'Jatra Shorts Â· 12.4K views', '/shorts'),
+  ('Kalyan Bima Insurance', 'Up to â‚¹10,00,000 artist cover', '/insurance'),
+  ('Simha (Leo) Daily Horoscope', 'Rasi Phal Â· Panchang', '/astrology'),
 ];
 
 final articleSearchProvider = FutureProvider.autoDispose
@@ -701,7 +1015,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
 final notificationsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-      if (ref.watch(authControllerProvider).isGuest) return [];
+      if (ref.watch(authControllerProvider).user == null) return [];
       final res = await ref
           .watch(dioClientProvider)
           .dio
@@ -731,9 +1045,15 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _busy = false;
+  final Set<String> _dismissedIds = {};
+
   Future<void> _mark({String? notificationId}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (notificationId == null && _busy) return;
+    if (notificationId != null) {
+      setState(() => _dismissedIds.add(notificationId));
+    } else {
+      setState(() => _busy = true);
+    }
     try {
       final client = ref.read(dioClientProvider).dio;
       await client.patch(
@@ -747,12 +1067,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       }
     } catch (e) {
       if (mounted) {
+        if (notificationId != null) {
+          setState(() => _dismissedIds.remove(notificationId));
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(DioClient.toApiException(e).toString())),
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && notificationId == null) setState(() => _busy = false);
     }
   }
 
@@ -798,9 +1121,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         'Notifications',
         actions: [
           InkWell(
-            onTap: _busy || !data.hasValue ? null : () => _mark(),
+            onTap: _busy || !(data.asData?.value.isNotEmpty ?? false)
+                ? null
+                : () => _mark(),
             child: Text(
-              'Mark all read',
+              'Clear all',
               style: t.labelSmall?.copyWith(color: AppColors.crimson),
             ),
           ),
@@ -816,12 +1141,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             onPressed: () => ref.invalidate(notificationsProvider),
           ),
         ),
-        data: (items) {
+        data: (rawItems) {
+          final items = rawItems
+              .where((n) => !_dismissedIds.contains(n['id']?.toString()))
+              .toList();
           if (items.isEmpty) {
             return const Center(
               child: DesignEmpty(
-                'You’re all caught up',
-                'New updates will appear here.',
+                "You're all caught up",
+                'New updates will appear here. Read notifications are automatically removed.',
                 icon: StitchIcons.notifications_none,
               ),
             );
@@ -830,11 +1158,31 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(notificationsProvider);
+              ref.invalidate(unreadNotificationsProvider);
               await ref.read(notificationsProvider.future);
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_delete_outlined,
+                        size: 15,
+                        color: AppColors.muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Tap any notification to read — it will be removed automatically.',
+                          style: t.bodySmall?.copyWith(color: AppColors.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 for (final group in ['TODAY', 'EARLIER'])
                   Builder(
                     builder: (c) {
@@ -880,43 +1228,139 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                     Builder(
                                       builder: (c) {
                                         final n = groupItems[i];
+                                        final id = n['id']?.toString() ?? '$i';
+                                        final title =
+                                            n['title']?.toString() ?? '';
+                                        final body =
+                                            n['body']?.toString() ?? '';
+                                        final created = _age(n['createdAt']);
                                         final symbol = _symbol(n);
-                                        return InkWell(
-                                          onTap: () async {
-                                            await _mark(
-                                              notificationId: n['id'] as String,
-                                            );
-                                            if (!context.mounted) return;
-                                            showModalBottomSheet(
-                                              context: context,
-                                              showDragHandle: true,
-                                              builder: (c) => SafeArea(
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    24,
-                                                  ),
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text(
-                                                        n['title'] ?? '',
-                                                        style: t.headlineSmall,
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 12,
-                                                      ),
-                                                      Text(n['body'] ?? ''),
-                                                    ],
+                                        return Dismissible(
+                                          key: ValueKey('notif-$id'),
+                                          direction:
+                                              DismissDirection.endToStart,
+                                          background: Container(
+                                            alignment: Alignment.centerRight,
+                                            padding: const EdgeInsets.only(
+                                              right: 20,
+                                            ),
+                                            color: AppColors.crimson,
+                                            child: const Icon(
+                                              Icons.delete_outline,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          onDismissed: (_) {
+                                            if (id.isNotEmpty) {
+                                              _mark(notificationId: id);
+                                            }
+                                          },
+                                          child: InkWell(
+                                            onTap: () async {
+                                              if (id.isNotEmpty) {
+                                                // Auto-delete immediately as soon as user opens/reads it.
+                                                _mark(notificationId: id);
+                                              }
+                                              await showModalBottomSheet<void>(
+                                                context: context,
+                                                showDragHandle: true,
+                                                builder: (sheetCtx) => SafeArea(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.fromLTRB(
+                                                          24,
+                                                          8,
+                                                          24,
+                                                          24,
+                                                        ),
+                                                    child: Column(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Container(
+                                                              width: 38,
+                                                              height: 38,
+                                                              decoration:
+                                                                  const BoxDecoration(
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                    color: AppColors
+                                                                        .n50,
+                                                                  ),
+                                                              child: Icon(
+                                                                symbol.$1,
+                                                                color:
+                                                                    symbol.$2,
+                                                                size: 20,
+                                                              ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 12,
+                                                            ),
+                                                            Expanded(
+                                                              child: Column(
+                                                                crossAxisAlignment:
+                                                                    CrossAxisAlignment
+                                                                        .start,
+                                                                children: [
+                                                                  Text(
+                                                                    title,
+                                                                    style: t
+                                                                        .titleMedium
+                                                                        ?.copyWith(
+                                                                          fontWeight:
+                                                                              FontWeight.w700,
+                                                                        ),
+                                                                  ),
+                                                                  if (created
+                                                                      .isNotEmpty)
+                                                                    Text(
+                                                                      created,
+                                                                      style: t
+                                                                          .bodySmall
+                                                                          ?.copyWith(
+                                                                            color:
+                                                                                AppColors.muted,
+                                                                          ),
+                                                                    ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 14,
+                                                        ),
+                                                        Text(
+                                                          body,
+                                                          style: t.bodyMedium,
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 20,
+                                                        ),
+                                                        SizedBox(
+                                                          width:
+                                                              double.infinity,
+                                                          child: DesignButton(
+                                                            'Done',
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                  sheetCtx,
+                                                                ).pop(),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                            );
-                                          },
-                                          child: Padding(
+                                              );
+                                            },
+                                            child: Padding(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 16,
                                               vertical: 12,
@@ -984,6 +1428,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                                 ],
                                               ],
                                             ),
+                                          ),
                                           ),
                                         );
                                       },
@@ -1161,9 +1606,9 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
             ],
             if (state.hasMore && !state.isLoading)
               TextButton(onPressed: state.isLoadingMore ? null : () => ref.read(contentFeedProvider(_query).notifier).loadMore(),
-                child: Text(state.isLoadingMore ? 'Loading…' : 'Load more')),
+                child: Text(state.isLoadingMore ? 'Loadingâ€¦' : 'Load more')),
             if (state.error != null && filtered.isNotEmpty)
-              TextButton(onPressed: () => ref.read(contentFeedProvider(_query).notifier).load(), child: const Text('Connection interrupted · Retry')),
+              TextButton(onPressed: () => ref.read(contentFeedProvider(_query).notifier).load(), child: const Text('Connection interrupted Â· Retry')),
             if (!state.isLoading && filtered.isEmpty)
               DesignEmpty(
                 'No stories available',

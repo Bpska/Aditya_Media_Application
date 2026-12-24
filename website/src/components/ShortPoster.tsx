@@ -7,7 +7,7 @@ export default function ShortPoster({ posterUrl }: { posterUrl?: string | null }
   const [loadedSrc, setLoadedSrc] = useState<string>();
 
   return (
-    <div className="aspect-[16/10] overflow-hidden bg-[#E6F4FF] bg-[url('/hero/hero-3.jpg')] bg-cover bg-center">
+    <div className="aspect-[16/10] overflow-hidden bg-subtle bg-[url('/editorial/odisha-stage.webp')] bg-cover bg-center">
       {src && (
         // eslint-disable-next-line @next/next/no-img-element
         <img

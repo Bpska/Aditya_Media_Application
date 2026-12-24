@@ -1,4 +1,14 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  MaxLength,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class AdminListDto {
@@ -10,6 +20,13 @@ export class AdminListDto {
 
 export class AdminArticleListDto extends AdminListDto {
   @IsOptional() @IsIn(['post', 'blog']) kind?: 'post' | 'blog';
+}
+
+export class AdminQuizListDto extends AdminListDto {
+  @IsOptional() @IsUUID() categoryId?: string;
+  @IsOptional()
+  @IsIn(['all', 'published', 'scheduled', 'draft'])
+  state?: 'all' | 'published' | 'scheduled' | 'draft';
 }
 
 export class SetUserStatusDto {

@@ -1,3 +1,4 @@
+import '../../core/config/app_language.dart';
 import '../../core/theme/stitch_icons.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,8 +19,10 @@ class EventCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
-  int _filter = 0;
+  String _selectedCategory = 'All';
+  int _districtFilter = 0;
   Set<String> _reminders = {};
+
   @override
   void initState() {
     super.initState();
@@ -47,8 +50,8 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
         SnackBar(
           content: Text(
             _reminders.contains(id)
-                ? 'Show saved to your reminders.'
-                : 'Show removed from reminders.',
+                ? 'Event saved to your reminders.'
+                : 'Event removed from reminders.',
           ),
         ),
       );
@@ -60,9 +63,19 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
     final events = ref.watch(upcomingEventsProvider);
     final t = Theme.of(context).textTheme;
     final districts = ['All', 'Cuttack', 'Puri', 'Bhubaneswar'];
+
+    final allEvents = events.asData?.value ?? const [];
+    final categories = <String>{
+      'All',
+      'Jatra Event',
+      for (final e in allEvents)
+        if (e.category.trim().isNotEmpty) e.category.trim(),
+    }.toList();
+
     return Scaffold(
       appBar: DesignHeader(
-        'Jatra Event Calendar',
+        AppLanguage.text(context, 'Our Events'),
+        subtitle: AppLanguage.text(context, 'Jatra & customized community events'),
         actions: [
           IconButton(
             tooltip: 'Show saved events',
@@ -74,37 +87,57 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                   shrinkWrap: true,
                   padding: const EdgeInsets.all(24),
                   children: [
-                    Text('Saved Shows', style: t.headlineSmall),
-                    for (final e in events.asData?.value ?? [])
+                    Text('Saved Events', style: t.headlineSmall),
+                    const SizedBox(height: 8),
+                    for (final e in allEvents)
                       if (_reminders.contains(e.id))
                         ListTile(
+                          contentPadding: EdgeInsets.zero,
                           title: Text(e.title),
                           subtitle: Text(
-                            DateFormat('MMM d, h:mm a')
-                                .format(e.startsAt.toLocal()),
+                            '${e.category} · ${DateFormat('MMM d, h:mm a').format(e.startsAt.toLocal())}',
                           ),
                         ),
                     if (_reminders.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Tap the bell beside a show to save it.'),
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Text('Tap the bell beside any event to save it.'),
                       ),
                   ],
                 ),
               ),
             ),
-            icon: const Icon(StitchIcons.tune),
+            icon: const Icon(StitchIcons.notifications_active),
           ),
         ],
       ),
       body: Column(
         children: [
+          // Event Category filter chips (All, Jatra Event, + Custom Event categories)
+          SizedBox(
+            height: 48,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              itemCount: categories.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, idx) {
+                final cat = categories[idx];
+                final active = _selectedCategory == cat;
+                return ChoiceChip(
+                  label: Text(cat),
+                  selected: active,
+                  onSelected: (_) => setState(() => _selectedCategory = cat),
+                );
+              },
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: DesignTabs(
               labels: districts,
-              selected: _filter,
-              onSelected: (i) => setState(() => _filter = i),
+              selected: _districtFilter,
+              onSelected: (i) => setState(() => _districtFilter = i),
             ),
           ),
           Expanded(
@@ -115,25 +148,33 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                 onRetry: () => ref.invalidate(upcomingEventsProvider),
               ),
               data: (all) {
-                final list = all
-                    .where(
-                      (e) =>
-                          _filter == 0 ||
-                          e.district?.toLowerCase() ==
-                              districts[_filter].toLowerCase(),
-                    )
-                    .toList();
+                final list = all.where((e) {
+                  final catOk =
+                      _selectedCategory == 'All' ||
+                      e.category.toLowerCase() ==
+                          _selectedCategory.toLowerCase();
+                  final distOk =
+                      _districtFilter == 0 ||
+                      e.district?.toLowerCase() ==
+                          districts[_districtFilter].toLowerCase();
+                  return catOk && distOk;
+                }).toList();
+
                 if (list.isEmpty) {
                   return DesignEmpty(
-                    'No upcoming shows here',
-                    'New stage schedules for this district will be announced soon.',
+                    'No upcoming events here',
+                    'New Jatra & community events will be announced soon.',
                     icon: StitchIcons.event_busy,
                     action: DesignButton(
-                      'Show All Districts',
-                      onPressed: () => setState(() => _filter = 0),
+                      'Show All Events',
+                      onPressed: () => setState(() {
+                        _selectedCategory = 'All';
+                        _districtFilter = 0;
+                      }),
                     ),
                   );
                 }
+
                 return RefreshIndicator(
                   onRefresh: () async {
                     ref.invalidate(upcomingEventsProvider);
@@ -144,8 +185,9 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                     children: [
                       for (final e in list) ...[
                         DesignCard(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(14),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
                                 width: 56,
@@ -159,14 +201,16 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                                   children: [
                                     Text(
                                       DateFormat('MMM')
-                                          .format(e.startsAt)
+                                          .format(e.startsAt.toLocal())
                                           .toUpperCase(),
                                       style: t.labelSmall?.copyWith(
                                         color: AppColors.amber,
                                       ),
                                     ),
                                     Text(
-                                      DateFormat('dd').format(e.startsAt),
+                                      DateFormat('dd').format(
+                                        e.startsAt.toLocal(),
+                                      ),
                                       style: t.headlineSmall?.copyWith(
                                         color: Colors.white,
                                       ),
@@ -179,17 +223,55 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(e.title, style: t.titleMedium),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.amber.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        e.category,
+                                        style: t.labelSmall?.copyWith(
+                                          color: AppColors.brown,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 10.5,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      e.title,
+                                      style: t.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${e.venue ?? e.district ?? ''} · ${DateFormat('h:mm a').format(e.startsAt.toLocal())}',
-                                      style: t.bodySmall,
+                                      '${[e.venue, e.district].where((v) => v != null && v.trim().isNotEmpty).join(', ')} · ${DateFormat('h:mm a').format(e.startsAt.toLocal())}',
+                                      style: t.bodySmall?.copyWith(
+                                        color: AppColors.muted,
+                                      ),
                                     ),
+                                    if (e.description != null &&
+                                        e.description!.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        e.description!.trim(),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: t.bodySmall,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Save show reminder',
+                                tooltip: 'Save event reminder',
                                 style: IconButton.styleFrom(
                                   backgroundColor: AppColors.n50,
                                   foregroundColor: AppColors.muted,

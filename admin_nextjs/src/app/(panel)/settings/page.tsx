@@ -46,7 +46,7 @@ function SettingsSection({ title, description, children }: { title: string; desc
 function AppConfig() {
   const [vals, setVals] = useState<Record<string, unknown>>({});
   const [msg, setMsg] = useState<Record<string, { k: 'ok' | 'error'; t: string }>>({});
-  useEffect(() => { api<Record<string, unknown>>('admin/settings').then(setVals).catch(() => {}); }, []);
+  useEffect(() => { api<Record<string, unknown>>('admin/settings').then(setVals).catch(() => { }); }, []);
   async function save(key: string, type: string) {
     const raw = vals[key];
     const value = type === 'number' ? Number(raw ?? 0) : type === 'bool' ? !!raw : String(raw ?? '');
@@ -78,6 +78,53 @@ function AppConfig() {
   const heroImages = parseBannerList(vals['home.heroImages']);
   const webDesktopHero = parseBannerList(vals['website.heroDesktopImages']);
   const webMobileHero = parseBannerList(vals['website.heroMobileImages']);
+
+  const APP_DEPARTMENTS = [
+    { key: 'kalyanBima', label: 'Kalyan Bima Insurance', hint: 'Insurance policy cards & plans inside Services' },
+    { key: 'auditions', label: 'Acting Auditions', hint: 'Audition listings & application form' },
+    { key: 'health', label: 'Ama Sarira (Medical & Doctor)', hint: 'Body parts, guidelines, diseases & doctor consult' },
+    { key: 'events', label: 'Our Events', hint: 'Jatra events & customized community events' },
+    { key: 'quiz', label: 'Daily Quiz', hint: 'Category-wise daily quiz & leaderboard' },
+    { key: 'greetings', label: 'Greeting Card Studio', hint: 'Festival poster & greeting generator' },
+    { key: 'rasi', label: 'Rasi Phal & Panchang', hint: 'Daily horoscope & sunrise/sunset timings' },
+    { key: 'villages', label: 'Village Directory', hint: 'Odisha 30-district village & PIN search' },
+    { key: 'rewards', label: 'Rewards & Referrals', hint: 'Points wallet, streaks & referral rewards' },
+    { key: 'subscriptions', label: 'Subscriptions & Plus', hint: 'Membership & Plus plans' },
+  ] as const;
+
+  const rawModules =
+    vals['app.modules'] && typeof vals['app.modules'] === 'object' && !Array.isArray(vals['app.modules'])
+      ? (vals['app.modules'] as Record<string, boolean>)
+      : {};
+  const modulesState: Record<string, boolean> = {
+    kalyanBima: rawModules.kalyanBima === true,
+    auditions: rawModules.auditions !== false,
+    health: rawModules.health !== false,
+    events: rawModules.events !== false,
+    quiz: rawModules.quiz !== false,
+    greetings: rawModules.greetings !== false,
+    rasi: rawModules.rasi !== false,
+    villages: rawModules.villages !== false,
+    rewards: rawModules.rewards !== false,
+    subscriptions: rawModules.subscriptions !== false,
+  };
+
+  async function toggleDepartment(depKey: string, enabled: boolean) {
+    const next = { ...modulesState, [depKey]: enabled };
+    setVals((v) => ({ ...v, 'app.modules': next }));
+    try {
+      await api('admin/settings/app.modules', { method: 'PUT', body: JSON.stringify({ value: next }) });
+      setMsg((m) => ({
+        ...m,
+        'app.modules': {
+          k: 'ok',
+          t: `${APP_DEPARTMENTS.find((d) => d.key === depKey)?.label ?? depKey} ${enabled ? 'enabled' : 'disabled'}`,
+        },
+      }));
+    } catch (e) {
+      setMsg((m) => ({ ...m, 'app.modules': { k: 'error', t: (e as Error).message } }));
+    }
+  }
 
   async function saveImageList(key: SliderKey, nextList: HeroBannerItem[]) {
     const payload = nextList.map((item) =>
@@ -149,6 +196,55 @@ function AppConfig() {
 
   return (
     <div className="grid grid-cols-2 gap-6 max-[900px]:grid-cols-1">
+      <div className="col-span-2 max-[900px]:col-span-1">
+        <SettingsSection
+          title="App Departments & Modules (Enable / Disable)"
+          description="Turn any mobile app department On or Off instantly (e.g. disable Kalyan Bima Insurance, Subscriptions, or any other section). Changes take effect live in the mobile app."
+        >
+          <div className="py-4">
+            {msg['app.modules'] && (
+              <div className="mb-3">
+                <Notice kind={msg['app.modules'].k}>{msg['app.modules'].t}</Notice>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
+              {APP_DEPARTMENTS.map((dep) => {
+                const enabled = modulesState[dep.key];
+                return (
+                  <label
+                    key={dep.key}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-colors ${enabled
+                      ? 'border-line bg-surface'
+                      : 'border-red-200 bg-red-50/50'
+                      }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink">{dep.label}</p>
+                      <p className="text-xs text-muted">{dep.hint}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${enabled
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-red-100 text-red-700'
+                          }`}
+                      >
+                        {enabled ? 'Enabled' : 'Disabled'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#002970]"
+                        checked={enabled}
+                        onChange={(e) => void toggleDepartment(dep.key, e.target.checked)}
+                      />
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </SettingsSection>
+      </div>
       <SettingsSection title="Rewards & points" description="Default point values awarded across the app.">
         {points.map(row)}
       </SettingsSection>
@@ -196,7 +292,7 @@ function AppConfig() {
               value={null}
               ratioHint="Recommended ratio: 16:9 landscape (1280×720 px)"
               onChoose={(image) => addSliderImage(image.cdnUrl)}
-              onClear={() => {}}
+              onClear={() => { }}
             />
           </div>
         </div>
@@ -244,7 +340,7 @@ function AppConfig() {
               value={null}
               ratioHint="Exact Desktop Hero ratio: 8:3 widescreen (1920×720 px)"
               onChoose={(image) => addToList('website.heroDesktopImages', webDesktopHero, image.cdnUrl)}
-              onClear={() => {}}
+              onClear={() => { }}
             />
           </div>
         </div>
@@ -291,7 +387,7 @@ function AppConfig() {
               value={null}
               ratioHint="Exact Mobile Hero ratio: 4:3 mobile banner (1200×900 px)"
               onChoose={(image) => addToList('website.heroMobileImages', webMobileHero, image.cdnUrl)}
-              onClear={() => {}}
+              onClear={() => { }}
             />
           </div>
         </div>

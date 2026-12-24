@@ -28,9 +28,9 @@ export default function BlogCard({
         pathname: `/articles/${encodeURIComponent(article.slug)}`,
         query: localeQuery,
       }}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DCEEFF] bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#00BAF2] hover:shadow-md"
+      className="story-link group flex min-w-0 flex-col"
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-[#EEF6FF]">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-subtle">
         {coverSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -40,7 +40,7 @@ export default function BlogCard({
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#002970] to-[#00BAF2] p-4 text-center">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brown to-amber p-4 text-center">
             <span className="line-clamp-2 text-xs font-bold text-white/90">
               {article.title}
             </span>
@@ -48,9 +48,9 @@ export default function BlogCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col pt-4">
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="rounded-full bg-[#EAF4FF] px-2.5 py-1 text-[#002E9E]">
+          <span className="rounded-full bg-subtle px-2.5 py-1 text-brown">
             {articleCategory(article.category, lang) ?? tSite(lang, 'Blog')}
           </span>
           <span className="text-slate-500">{tSite(lang, langLabel)}</span>
@@ -58,7 +58,7 @@ export default function BlogCard({
 
         <h3
           lang={HTML_LANG[article.language]}
-          className="mt-3 line-clamp-2 text-base font-bold leading-snug text-[#002970] transition-colors group-hover:text-[#00BAF2] sm:text-lg"
+          className="mt-3 line-clamp-2 text-base font-bold leading-snug text-ink transition-colors group-hover:text-brown sm:text-xl"
         >
           {article.title}
         </h3>

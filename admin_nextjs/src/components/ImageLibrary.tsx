@@ -21,8 +21,11 @@ export function imagePreviewUrl(url: string) {
   return url;
 }
 
+// The media API accepts 888,000 base64 characters.
+const MAX_IMAGE_BYTES = 666_000;
+
 async function compressImage(file: File): Promise<{ blob: Blob; filename: string; compressed: boolean }> {
-  if (file.size <= 1200 * 1024) {
+  if (file.size <= MAX_IMAGE_BYTES) {
     return { blob: file, filename: file.name, compressed: false };
   }
   const url = URL.createObjectURL(file);
@@ -33,27 +36,26 @@ async function compressImage(file: File): Promise<{ blob: Blob; filename: string
       el.onerror = () => reject(new Error('Could not decode image for compression'));
       el.src = url;
     });
-    const maxDim = 1920;
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    const width = Math.max(1, Math.round(img.width * scale));
-    const height = Math.max(1, Math.round(img.height * scale));
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { blob: file, filename: file.name, compressed: false };
-    ctx.drawImage(img, 0, 0, width, height);
+    if (!ctx) throw new Error('Could not prepare this image for upload');
 
     const outType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
     const ext = outType === 'image/webp' ? '.webp' : '.jpg';
     const baseName = file.name.replace(/\.[^.]+$/, '');
-    for (const quality of [0.88, 0.78, 0.65, 0.50]) {
-      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, outType, quality));
-      if (blob && (blob.size <= 1500 * 1024 || quality === 0.50)) {
-        return { blob, filename: `${baseName}${ext}`, compressed: true };
+    for (const maxDim of [1920, 1280, 960]) {
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.88, 0.74, 0.6]) {
+        const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, outType, quality));
+        if (blob && blob.size <= MAX_IMAGE_BYTES) {
+          return { blob, filename: `${baseName}${ext}`, compressed: true };
+        }
       }
     }
-    return { blob: file, filename: file.name, compressed: false };
+    throw new Error(`"${file.name}" could not be reduced to the upload limit. Choose a smaller image.`);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -114,9 +116,6 @@ export function ImageLibrary({ onChoose }: { onChoose?: (image: LibraryImage) =>
         const current = files[i];
         setProgress(files.length > 1 ? `Uploading ${i + 1}/${files.length}…` : 'Uploading…');
         const { blob, filename } = await compressImage(current);
-        if (blob.size > 20 * 1024 * 1024) {
-          throw new Error(`"${current.name}" is still over 20 MB after compression.`);
-        }
         lastItem = await api<LibraryImage>('media/images', {
           method: 'POST',
           body: JSON.stringify({ filename: filename.slice(0, 140), data: await asBase64(blob) }),

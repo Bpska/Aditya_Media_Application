@@ -55,20 +55,31 @@ class QuizModel {
     required this.question,
     required this.options,
     required this.points,
+    this.categoryId,
+    this.categoryName,
   });
   final String id;
   final String question;
   final List<String> options;
   final int points;
+  final String? categoryId;
+  final String? categoryName;
 
-  factory QuizModel.fromJson(Map<String, dynamic> json) => QuizModel(
-    id: json['id'] as String? ?? '',
-    question: json['question'] as String? ?? '',
-    options: ((json['options'] as List?) ?? [])
-        .map((e) => e as String)
-        .toList(),
-    points: (json['points'] as int?) ?? 10,
-  );
+  factory QuizModel.fromJson(Map<String, dynamic> json) {
+    final cat = json['category'];
+    return QuizModel(
+      id: json['id'] as String? ?? '',
+      question: json['question'] as String? ?? '',
+      options: ((json['options'] as List?) ?? [])
+          .map((e) => e as String)
+          .toList(),
+      points: (json['points'] as int?) ?? 10,
+      categoryId:
+          (json['categoryId'] as String?) ??
+          (cat is Map<String, dynamic> ? cat['id'] as String? : null),
+      categoryName: cat is Map<String, dynamic> ? cat['name'] as String? : null,
+    );
+  }
 }
 
 /// Result of answering a quiz: which option was correct and points earned.
@@ -97,6 +108,8 @@ class JatraEventModel {
   JatraEventModel({
     required this.id,
     required this.title,
+    required this.category,
+    this.description,
     required this.district,
     required this.venue,
     required this.startsAt,
@@ -104,6 +117,8 @@ class JatraEventModel {
   });
   final String id;
   final String title;
+  final String category;
+  final String? description;
   final String? district;
   final String? venue;
   final DateTime startsAt;
@@ -113,6 +128,10 @@ class JatraEventModel {
       JatraEventModel(
         id: json['id'] as String? ?? '',
         title: json['title'] as String? ?? '',
+        category: (json['category'] as String?)?.trim().isNotEmpty == true
+            ? (json['category'] as String).trim()
+            : 'Jatra Event',
+        description: json['description'] as String?,
         district: json['district'] as String?,
         venue: json['venue'] as String?,
         startsAt:

@@ -1,40 +1,119 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_language.dart';
 import '../../core/responsive/responsive.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/liquid_glass.dart';
+import '../home/home_screen.dart' show homeSettingsProvider;
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
   final Widget child;
-  static const _tabs = ['/home', '/shorts', '/astrology', '/services'];
-  static const _items = [
-    (Icons.home_outlined, Icons.home_outlined, 'Home'),
-    (Icons.forum_outlined, Icons.forum_outlined, 'Community'),
-    (Icons.wb_sunny_outlined, Icons.wb_sunny_outlined, 'Rasi'),
-    (Icons.grid_view_outlined, Icons.grid_view_outlined, 'Services'),
+  static const _allTabs = [
+    (route: '/home', key: 'home', icon: Icons.home_outlined, label: 'Home'),
+    (
+      route: '/shorts',
+      key: 'community',
+      icon: Icons.forum_outlined,
+      label: 'Community',
+    ),
+    (
+      route: '/astrology',
+      key: 'rasi',
+      icon: Icons.wb_sunny_outlined,
+      label: 'Rasi',
+    ),
+    (
+      route: '/services',
+      key: 'services',
+      icon: Icons.grid_view_outlined,
+      label: 'Services',
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(homeSettingsProvider).asData?.value ?? const {};
+    if (settings['maintenance'] == true) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: AppColors.brown.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.build_circle_outlined,
+                    size: 38,
+                    color: AppColors.brown,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  AppLanguage.text(context, 'Scheduled Maintenance'),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppLanguage.text(
+                    context,
+                    'Aditya Media is currently undergoing maintenance. Please check back shortly.',
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.muted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: () => ref.invalidate(homeSettingsProvider),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(AppLanguage.text(context, 'Retry')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final rawModules = settings['modules'];
+    final modules = rawModules is Map
+        ? rawModules.cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final visibleTabs = _allTabs.where((tab) {
+      if (tab.key == 'community') return modules['community'] != false;
+      if (tab.key == 'rasi') return modules['rasi'] != false;
+      return true;
+    }).toList();
+
     final location = GoRouterState.of(context).uri.path;
-    final index = location.startsWith('/shorts')
-        ? 1
-        : location == '/astrology'
-        ? 2
-        : location == '/home'
-        ? 0
-        : location == '/blogs'
-        ? 1
-        : 3;
+    final matchedIndex = visibleTabs.indexWhere((tab) {
+      if (tab.route == '/shorts') {
+        return location.startsWith('/shorts') || location == '/blogs';
+      }
+      return location == tab.route;
+    });
+    final index = matchedIndex >= 0 ? matchedIndex : visibleTabs.length - 1;
 
     void go(int i) {
-      if (location == _tabs[i]) return;
+      final target = visibleTabs[i].route;
+      if (location == target) return;
       HapticFeedback.selectionClick();
-      context.go(_tabs[i]);
+      context.go(target);
     }
 
     final theme = Theme.of(context);
@@ -48,11 +127,11 @@ class AppShell extends StatelessWidget {
                 onDestinationSelected: go,
                 labelType: NavigationRailLabelType.all,
                 destinations: [
-                  for (final item in _items)
+                  for (final item in visibleTabs)
                     NavigationRailDestination(
-                      icon: Icon(item.$1),
-                      selectedIcon: Icon(item.$2),
-                      label: Text(AppLanguage.text(context, item.$3)),
+                      icon: Icon(item.icon),
+                      selectedIcon: Icon(item.icon),
+                      label: Text(AppLanguage.text(context, item.label)),
                     ),
                 ],
               ),
@@ -106,7 +185,9 @@ class AppShell extends StatelessWidget {
     // - Outer stadium pill with translucent frosted glass refracting content underneath
     // - Full-height sliding glass bubble around the ENTIRE active tab (icon + label inside)
     // - Crisp white specular border on the active bubble, clean outline icons throughout
-    final alignmentX = -1.0 + (2.0 * index / (_items.length - 1));
+    final alignmentX = visibleTabs.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * index / (visibleTabs.length - 1));
 
     return PopScope(
       canPop: false,
@@ -161,7 +242,7 @@ class AppShell extends StatelessWidget {
                 height: 58,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final tabWidth = constraints.maxWidth / _items.length;
+                    final tabWidth = constraints.maxWidth / visibleTabs.length;
                     return Stack(
                       children: [
                         // Sliding full-tab glass bubble (encloses BOTH icon & label)
@@ -209,14 +290,14 @@ class AppShell extends StatelessWidget {
                         // Foreground 4 tab targets (outline icon + label inside)
                         Row(
                           children: [
-                            for (int i = 0; i < _items.length; i++)
+                            for (int i = 0; i < visibleTabs.length; i++)
                               Expanded(
                                 child: Semantics(
                                   selected: i == index,
                                   button: true,
                                   label: AppLanguage.text(
                                     context,
-                                    _items[i].$3,
+                                    visibleTabs[i].label,
                                   ),
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -226,9 +307,7 @@ class AppShell extends StatelessWidget {
                                           MainAxisAlignment.center,
                                       children: [
                                         Icon(
-                                          i == index
-                                              ? _items[i].$2
-                                              : _items[i].$1,
+                                          visibleTabs[i].icon,
                                           size: 22,
                                           color: i == index
                                               ? (isDark
@@ -244,7 +323,7 @@ class AppShell extends StatelessWidget {
                                         Text(
                                           AppLanguage.text(
                                             context,
-                                            _items[i].$3,
+                                            visibleTabs[i].label,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,

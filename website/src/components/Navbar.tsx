@@ -6,6 +6,7 @@ import { Menu, Smartphone, X } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useSiteLang } from './LanguageProvider';
 import { SITE_LOCALE, type SiteLang } from '@/lib/i18n';
+import type { WebsiteCmsLinks } from '@/lib/api';
 
 const LANGUAGES: [SiteLang, string][] = [
   ['od', 'ଓଡ଼ିଆ'],
@@ -13,16 +14,21 @@ const LANGUAGES: [SiteLang, string][] = [
   ['hi', 'हिन्दी'],
 ];
 
-const LINKS = [
+const DEFAULT_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/services', label: 'Services' },
-  { href: '/videos', label: 'Video Gallery' },
+  { href: '/media', label: 'Media' },
   { href: '/blog', label: 'Blog' },
   { href: '/about', label: 'About & App' },
-  { href: '/terms', label: 'Terms' },
+  { href: '/events', label: 'Events' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ links, logoUrl }: { links?: WebsiteCmsLinks; logoUrl?: string }) {
+  const navLinks =
+    Array.isArray(links?.navLinks) && links.navLinks.length > 0
+      ? links.navLinks
+      : DEFAULT_LINKS;
+  const appUrl = links?.appDownloadUrl?.trim() || '/about#download';
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [todayLabel, setTodayLabel] = useState('');
@@ -46,12 +52,12 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40">
-      {/* Top Paytm Light Sky Utility Bar */}
-      <div className="border-b border-[#D2EBFF] bg-[#E8F6FF] text-[11px] text-[#002970]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-y-1 px-4 sm:justify-between sm:px-6 sm:py-1.5">
+      {/* Location and language settings */}
+      <div className="site-utility border-b border-line text-[11px] text-brown">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-y-1 px-4 sm:justify-between sm:px-6 sm:py-1.5">
           <div className="hidden items-center gap-3 sm:flex">
-            <span className="font-bold text-[#002970]">{t('Bhubaneswar, Odisha')}</span>
-            <span className="text-[#002970]/40">•</span>
+            <span className="font-bold text-brown">{t('Bhubaneswar, Odisha')}</span>
+            <span className="text-brown/40">•</span>
             <span className="text-slate-600">{todayLabel}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -63,8 +69,8 @@ export default function Navbar() {
                     type="button"
                     onClick={() => setLang(code)}
                     aria-pressed={lang === code}
-                    className={`min-h-9 px-2 transition-colors hover:text-[#00BAF2] sm:min-h-0 sm:px-0 ${
-                      lang === code ? 'font-bold text-[#002970] underline underline-offset-4' : ''
+                    className={`min-h-9 px-2 transition-colors hover:text-amber sm:min-h-0 sm:px-0 ${
+                      lang === code ? 'font-bold text-brown underline underline-offset-4' : ''
                     }`}
                   >
                     {label}
@@ -73,8 +79,8 @@ export default function Navbar() {
               ))}
             </span>
             <Link
-              href="/about#download"
-              className="hidden items-center gap-1 font-bold text-[#009FD4] hover:text-[#002970] sm:inline-flex"
+              href={appUrl}
+              className="hidden items-center gap-1 font-bold text-amber-hover hover:text-brown sm:inline-flex"
             >
               <Smartphone className="h-3 w-3" /> {t('Android App')}
             </Link>
@@ -84,22 +90,23 @@ export default function Navbar() {
 
       {/* Main Liquid Glass Navigation Bar */}
       <div className="liquid-nav">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <BrandLogo />
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <BrandLogo logoUrl={logoUrl} />
 
-          <nav className="hidden items-center gap-1 lg:flex" aria-label={t("Main navigation")}>
-            {LINKS.map(({ href, label }) => {
-              const active = href === '/' ? path === '/' : path.startsWith(href);
+          <nav className="nav-links hidden items-center gap-5 lg:flex" aria-label={t("Main navigation")}>
+            {navLinks.map(({ href, label }) => {
+              const active =
+                href === '/'
+                  ? path === '/'
+                  : href === '/media'
+                    ? path.startsWith('/media') || path.startsWith('/videos')
+                    : path.startsWith(href);
               return (
                 <Link
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#00BAF2] text-white shadow-xs'
-                      : 'text-[#002970] hover:bg-[#E8F6FF] hover:text-[#00BAF2]'
-                  }`}
+                  className="py-3 text-sm font-semibold"
                 >
                   {t(label)}
                 </Link>
@@ -108,16 +115,27 @@ export default function Navbar() {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              href="/about#download"
-              className="hidden items-center gap-1.5 rounded-full bg-[#002970] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#00BAF2] sm:inline-flex"
-            >
-              {t('Get Android App')}
-            </Link>
+            {appUrl.startsWith('http') ? (
+              <a
+                href={appUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hidden items-center gap-1.5 rounded-lg bg-brown px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-amber sm:inline-flex"
+              >
+                <Smartphone size={16} aria-hidden /> {t('Get Android App')}
+              </a>
+            ) : (
+              <Link
+                href={appUrl}
+                className="hidden items-center gap-1.5 rounded-lg bg-brown px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-amber sm:inline-flex"
+              >
+                <Smartphone size={16} aria-hidden /> {t('Get Android App')}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-[#D2EBFF] bg-white text-[#002970] lg:hidden"
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-brown lg:hidden"
               aria-label={t("Toggle menu")}
               aria-expanded={open}
               aria-controls="mobile-navigation"
@@ -130,12 +148,12 @@ export default function Navbar() {
         {open && (
           <nav
             id="mobile-navigation"
-            className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-[#D2EBFF] bg-white px-4 py-3 lg:hidden"
+            className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-line bg-white px-4 py-3 lg:hidden"
             aria-label={t("Mobile navigation")}
           >
             <div className="grid gap-1">
-              {LINKS.map(({ href, label }) => {
-                const active = href === '/' ? path === '/' : path.startsWith(href);
+              {navLinks.map(({ href, label }) => {
+                const active = href === '/' ? path === '/' : path.startsWith(href) || (href === '/media' && path.startsWith('/videos'));
                 return (
                   <Link
                     key={href}
@@ -143,7 +161,7 @@ export default function Navbar() {
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setOpen(false)}
                     className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                      active ? 'bg-[#002E9E] text-white' : 'text-[#002970] hover:bg-[#E8F6FF]'
+                      active ? 'bg-brown text-white' : 'text-brown hover:bg-subtle'
                     }`}
                   >
                     {t(label)}
@@ -151,7 +169,7 @@ export default function Navbar() {
                 );
               })}
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8F6FF] pt-3 text-xs font-semibold text-[#002970]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-3 text-xs font-semibold text-brown">
               <span>{t('Language:')}</span>
               <div className="flex items-center gap-2">
                 {LANGUAGES.map(([code, label]) => (
@@ -165,8 +183,8 @@ export default function Navbar() {
                     }}
                     className={`min-h-10 rounded-full px-2.5 py-1 transition-colors ${
                       lang === code
-                        ? 'bg-[#00BAF2] text-white'
-                        : 'bg-[#E8F6FF] text-[#002970] hover:bg-[#00BAF2] hover:text-white'
+                        ? 'bg-amber text-white'
+                        : 'bg-subtle text-brown hover:bg-amber hover:text-white'
                     }`}
                   >
                     {label}
@@ -175,9 +193,9 @@ export default function Navbar() {
               </div>
             </div>
             <Link
-              href="/about#download"
+              href={appUrl}
               onClick={() => setOpen(false)}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#002970] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00BAF2]"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-brown px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-amber"
             >
               <Smartphone className="h-3.5 w-3.5" /> {t('Get Android App')}
             </Link>

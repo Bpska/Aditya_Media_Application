@@ -10,6 +10,7 @@ import '../../widgets/design_widgets.dart';
 import '../../providers/rewards_provider.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
+import '../home/home_screen.dart' show homeSettingsProvider;
 
 class ServicesScreen extends ConsumerStatefulWidget {
   const ServicesScreen({super.key});
@@ -46,56 +47,82 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final data = streak?.asData?.value;
     final count = (data?.streak ?? 0).clamp(0, 7);
     final today = count == 0 ? 0 : count - 1;
+    final homeSettings =
+        ref.watch(homeSettingsProvider).asData?.value ?? const {};
+    final rawModules = homeSettings['modules'];
+    final modules = rawModules is Map
+        ? rawModules.cast<String, dynamic>()
+        : const <String, dynamic>{};
+    bool isEnabled(String key, {bool defaultValue = true}) {
+      final v = modules[key];
+      return v is bool ? v : defaultValue;
+    }
+
     final tools = [
-      (
-        Icons.medical_services_outlined,
-        'Medical & Doctor Consultancy',
-        'Health updates & direct doctor consult',
-        '/medical-consultancy',
-        AppColors.success,
-      ),
-      (
-        StitchIcons.quiz,
-        'Daily Quiz',
-        '100% free daily quiz & leaderboard',
-        '/quiz',
-        AppColors.amber,
-      ),
-      (
-        StitchIcons.celebration,
-        'Greeting Card Studio',
-        'Create & share festival wishes',
-        '/greeting-card',
-        AppColors.amber,
-      ),
-      (
-        StitchIcons.verified_user,
-        'Kalyan Bima Insurance',
-        'Manage coverage & policy card',
-        '/insurance',
-        AppColors.crimson,
-      ),
-      (
-        Icons.workspace_premium_outlined,
-        'Subscriptions & Plus',
-        'Try a membership plan in demo mode',
-        '/subscriptions',
-        AppColors.amber,
-      ),
-      (
-        StitchIcons.emoji_events,
-        'Rewards',
-        'Wallet, daily streak and invite & refer',
-        '/rewards',
-        AppColors.amber,
-      ),
-      (
-        Icons.place_outlined,
-        'Village Directory',
-        'Find villages across Odisha',
-        '/villages',
-        AppColors.brown,
-      ),
+      if (isEnabled('health'))
+        (
+          Icons.medical_services_outlined,
+          'Medical & Doctor Consultancy',
+          'Health updates & direct doctor consult',
+          '/medical-consultancy',
+          AppColors.success,
+        ),
+      if (isEnabled('events'))
+        (
+          StitchIcons.event,
+          'Our Events',
+          'Jatra shows & customized community events',
+          '/events',
+          AppColors.brown,
+        ),
+      if (isEnabled('quiz'))
+        (
+          StitchIcons.quiz,
+          'Daily Quiz',
+          '100% free daily quiz & leaderboard',
+          '/quiz',
+          AppColors.amber,
+        ),
+      if (isEnabled('greetings'))
+        (
+          StitchIcons.celebration,
+          'Greeting Card Studio',
+          'Create & share festival wishes',
+          '/greeting-card',
+          AppColors.amber,
+        ),
+      if (isEnabled('kalyanBima', defaultValue: false))
+        (
+          StitchIcons.verified_user,
+          'Kalyan Bima Insurance',
+          'Manage coverage & policy card',
+          '/insurance',
+          AppColors.crimson,
+        ),
+      if (isEnabled('subscriptions'))
+        (
+          Icons.workspace_premium_outlined,
+          'Subscriptions & Plus',
+          'Try a membership plan in demo mode',
+          '/subscriptions',
+          AppColors.amber,
+        ),
+      if (isEnabled('rewards'))
+        (
+          StitchIcons.emoji_events,
+          'Rewards',
+          'Wallet, daily streak and invite & refer',
+          '/rewards',
+          AppColors.amber,
+        ),
+      if (isEnabled('villages'))
+        (
+          Icons.place_outlined,
+          'Village Directory',
+          'Find villages across Odisha',
+          '/villages',
+          AppColors.brown,
+        ),
     ];
     return Scaffold(
       appBar: DesignHeader(
@@ -151,6 +178,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
+          ref.invalidate(homeSettingsProvider);
           if (auth.user != null) {
             ref.invalidate(streakProvider);
             try {
@@ -164,6 +192,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: designListPadding,
           children: [
+            if (homeSettings['streakEnabled'] != false &&
+                isEnabled('rewards')) ...[
             DesignCard(
               color: AppColors.brown,
               child: Column(
@@ -302,6 +332,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               ),
             ),
             const SizedBox(height: 22),
+            ],
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
