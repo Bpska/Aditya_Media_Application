@@ -396,6 +396,7 @@ Future<void> mount(
                   'Konark Gananatya',
                   'Tulsi Gananatya',
                 ][i],
+                category: 'Jatra Event',
                 district: ['Cuttack', 'Puri', 'Cuttack'][i],
                 venue: [
                   'Bali Jatra Ground, Cuttack',

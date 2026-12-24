@@ -247,7 +247,9 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
                     children: [
                       Container(
                         height: 8,
-                        margin: EdgeInsets.only(right: i == 6 ? 0 : AppSpacing.xs),
+                        margin: EdgeInsets.only(
+                          right: i == 6 ? 0 : AppSpacing.xs,
+                        ),
                         decoration: BoxDecoration(
                           color: done
                               ? AppColors.success
@@ -264,7 +266,9 @@ class _StreakCardState extends ConsumerState<_StreakCard> {
                         ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
                         style: t.labelSmall?.copyWith(
                           fontSize: 10,
-                          fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: isToday
+                              ? FontWeight.w800
+                              : FontWeight.w500,
                           color: isToday ? AppColors.brown : AppColors.muted,
                         ),
                       ),

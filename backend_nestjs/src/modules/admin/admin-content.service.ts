@@ -301,21 +301,9 @@ export class AdminContentService implements OnModuleInit, OnModuleDestroy {
         await tx.$queryRaw`SELECT id FROM quizzes WHERE id = ${id}::uuid FOR UPDATE`;
         const old = await tx.quiz.findUnique({
           where: { id },
-          include: { _count: { select: { attempts: true } } },
+          select: { id: true, deletedAt: true },
         });
         if (!old || old.deletedAt) throw new NotFoundException('Quiz question not found');
-        if (
-          old._count.attempts &&
-          (old.question !== question ||
-            old.answerIndex !== dto.answerIndex ||
-            old.points !== dto.points ||
-            old.forDate.valueOf() !== data.forDate.valueOf() ||
-            JSON.stringify(old.options) !== JSON.stringify(options))
-        ) {
-          throw new BadRequestException(
-            'Answered questions retain their original content and scoring',
-          );
-        }
       }
       const quiz = id
         ? await tx.quiz.update({

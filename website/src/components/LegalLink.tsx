@@ -1,19 +1,26 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { PUBLIC_API } from '@/lib/api';
-import { useSiteLang } from './LanguageProvider';
+import Link from 'next/link';
 
-export default function LegalLink({ page, children, className }: {
+const ROUTES: Record<'privacy' | 'terms' | 'delete-account', string> = {
+  privacy: '/privacy',
+  terms: '/terms',
+  'delete-account': '/delete-account',
+};
+
+export default function LegalLink({
+  page,
+  children,
+  className,
+}: {
   page: 'privacy' | 'terms' | 'delete-account';
   children: ReactNode;
   className?: string;
 }) {
-  const { lang } = useSiteLang();
-
   return (
-    <a href={`${PUBLIC_API}/legal/${page}?lang=${lang}`} target="_blank" rel="noreferrer" className={className}>
+    <Link href={ROUTES[page]} className={className}>
       {children}
-    </a>
+    </Link>
   );
 }

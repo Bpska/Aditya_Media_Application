@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -53,7 +54,14 @@ class _LegalScreenState extends ConsumerState<LegalScreen> {
       final res = await ref
           .read(dioClientProvider)
           .dio
-          .get('/legal/json', queryParameters: {'slug': slug, 'lang': lang});
+          .get(
+            '/legal/json',
+            queryParameters: {'slug': slug, 'lang': lang},
+            options: Options(
+              headers: const {'no-auth': true},
+              receiveTimeout: const Duration(seconds: 8),
+            ),
+          );
       final data = DioClient.unwrap(res) as Map<String, dynamic>;
       if (!mounted) return;
       _cache[slug] = (
