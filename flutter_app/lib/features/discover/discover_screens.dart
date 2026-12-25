@@ -51,11 +51,11 @@ final _castingPage = FutureProvider.autoDispose
       return const {'items': [], 'totalPages': 0, 'auditionsOpen': true};
     });
 
-final castingMineProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
+final castingMineProvider = FutureProvider<Map<String, dynamic>>((
   ref,
 ) async {
   final auth = ref.watch(authControllerProvider);
-  if (auth.status != AuthStatus.authenticated) {
+  if (auth.user == null) {
     return const {'saved': [], 'applications': []};
   }
   final response = await ref
@@ -63,7 +63,7 @@ final castingMineProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
       .dio
       .get(
         '/opportunities/mine',
-        options: Options(receiveTimeout: const Duration(seconds: 10)),
+        options: Options(receiveTimeout: const Duration(seconds: 12)),
       );
   final data = DioClient.unwrap(response);
   if (data is Map<String, dynamic>) return data;
@@ -80,6 +80,7 @@ class OpportunitiesScreen extends ConsumerStatefulWidget {
 class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
   int _filter = 1;
   int _page = 1;
+  final Set<String> _busySaveIds = {};
 
   void _invalidate() {
     ref.invalidate(castingMineProvider);
@@ -113,9 +114,16 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
     String action, {
     String? statement,
   }) async {
-    if (ref.read(authControllerProvider).status != AuthStatus.authenticated) {
+    if (ref.read(authControllerProvider).user == null) {
       context.push('/login');
       return;
+    }
+    if ((action == 'save' || action == 'remove') &&
+        _busySaveIds.contains(row.id)) {
+      return;
+    }
+    if (action == 'save' || action == 'remove') {
+      setState(() => _busySaveIds.add(row.id));
     }
     try {
       final client = ref.read(dioClientProvider).dio;
@@ -127,7 +135,7 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
             data: {'statement': statement},
           );
         case 'save':
-          await client.put('$path/save');
+          await client.put('$path/save', data: const <String, dynamic>{});
         case 'remove':
           await client.delete('$path/save');
       }
@@ -140,12 +148,16 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
       if (action == 'submit') {
         _message('Application submitted');
       } else if (action == 'save') {
-        _message('Saved! View it in Profile → My Auditions');
+        _message('Audition saved! View it in Profile → My Auditions');
       } else if (action == 'remove') {
         _message('Removed from saved auditions');
       }
     } catch (error) {
       if (mounted) _message(DioClient.toApiException(error).message);
+    } finally {
+      if (mounted && (action == 'save' || action == 'remove')) {
+        setState(() => _busySaveIds.remove(row.id));
+      }
     }
   }
 
@@ -413,21 +425,31 @@ class _OpportunitiesScreenState extends ConsumerState<OpportunitiesScreen> {
                                         maximumSize: const Size(38, 38),
                                         padding: EdgeInsets.zero,
                                       ),
-                                      onPressed: () => _change(
-                                        row,
-                                        savedIds.contains(row.id)
-                                            ? 'remove'
-                                            : 'save',
-                                      ),
-                                      icon: Icon(
-                                        savedIds.contains(row.id)
-                                            ? Icons.bookmark_rounded
-                                            : StitchIcons.bookmark_outline,
-                                        size: 20,
-                                        color: savedIds.contains(row.id)
-                                            ? AppColors.amber
-                                            : AppColors.brown,
-                                      ),
+                                      onPressed: _busySaveIds.contains(row.id)
+                                          ? null
+                                          : () => _change(
+                                              row,
+                                              savedIds.contains(row.id)
+                                                  ? 'remove'
+                                                  : 'save',
+                                            ),
+                                      icon: _busySaveIds.contains(row.id)
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Icon(
+                                              savedIds.contains(row.id)
+                                                  ? Icons.bookmark_rounded
+                                                  : StitchIcons.bookmark_outline,
+                                              size: 20,
+                                              color: savedIds.contains(row.id)
+                                                  ? AppColors.amber
+                                                  : AppColors.brown,
+                                            ),
                                     ),
                                   ],
                                 ),

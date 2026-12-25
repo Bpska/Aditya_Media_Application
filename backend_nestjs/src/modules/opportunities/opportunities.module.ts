@@ -125,10 +125,10 @@ export class OpportunitiesService {
   }
 
   async mine(userId: string) {
-    const [saved, applications] = await this.db.$transaction([
+    const [saved, rawApplications] = await this.db.$transaction([
       this.db.savedOpportunity.findMany({
         where: { userId, opportunity: { status: 'published' } },
-        select: { opportunityId: true, opportunity: true },
+        select: { createdAt: true, opportunityId: true, opportunity: true },
         orderBy: { createdAt: 'desc' },
       }),
       this.db.castingApplication.findMany({
@@ -138,14 +138,41 @@ export class OpportunitiesService {
           serialNumber: true,
           status: true,
           statement: true,
-          reviewerNote: true,
           createdAt: true,
           opportunityId: true,
-          opportunity: { select: { title: true, location: true, type: true, deadline: true } },
+          opportunity: {
+            select: { id: true, title: true, location: true, type: true, deadline: true },
+          },
         },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
+
+    const appIds = rawApplications.map((a) => a.id);
+    const notesByAppId = new Map<string, string>();
+    if (appIds.length > 0) {
+      const logs = await this.db.auditLog.findMany({
+        where: { entity: 'casting_application', entityId: { in: appIds } },
+        orderBy: { createdAt: 'desc' },
+        select: { entityId: true, meta: true },
+      });
+      for (const log of logs) {
+        if (!log.entityId || notesByAppId.has(log.entityId)) continue;
+        const note =
+          log.meta && typeof log.meta === 'object' && !Array.isArray(log.meta)
+            ? (log.meta as Record<string, unknown>).note
+            : null;
+        if (typeof note === 'string' && note.trim()) {
+          notesByAppId.set(log.entityId, note.trim());
+        }
+      }
+    }
+
+    const applications = rawApplications.map((app) => ({
+      ...app,
+      reviewerNote: notesByAppId.get(app.id) ?? null,
+    }));
+
     return { saved, applications };
   }
 
