@@ -20,7 +20,7 @@ export default function TermsPage() {
           <T k="Terms & Conditions" />
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          <T k="Aditya Media · Bhubaneswar, Odisha, India · Effective: 2026" /> · GSTIN: <span className="font-mono font-semibold text-brown">21AANCR5316E1ZN</span>
+          <T k="Aditya Media · Bhubaneswar, Odisha, India · Effective: 2026" />
         </p>
       </div>
 

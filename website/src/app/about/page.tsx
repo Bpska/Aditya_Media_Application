@@ -16,7 +16,6 @@ export default async function AboutPage() {
   const description =
     about?.description?.trim() ||
     "Aditya Media brings together hyper-local news in Odia, English, and Hindi, open acting auditions, community updates, Ama Sarira health guides, Odisha's 30-district village PIN directory, and daily Vedic Panchang & Rasi Phal.";
-  const gstin = about?.gstin?.trim() || '21AANCR5316E1ZN';
   const appDownloadUrl = cfg?.['website.links']?.appDownloadUrl?.trim() || undefined;
   const logoUrl = mediaUrl(cfg?.['website.logoUrl']) ?? undefined;
 
@@ -33,9 +32,6 @@ export default async function AboutPage() {
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <PlayStoreBadge href={appDownloadUrl} />
-            <span className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-sky-100">
-              GSTIN: <span className="font-mono font-bold text-white">{gstin}</span>
-            </span>
           </div>
         </div>
         <WebsiteArtwork config={cfg} placement="about" className="md:w-[42%]" />

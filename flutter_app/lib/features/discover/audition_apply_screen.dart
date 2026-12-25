@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_controller.dart';
 import '../../widgets/design_widgets.dart';
+import 'discover_screens.dart' show castingMineProvider;
 
 enum AuditionFieldType { text, multiline, phone, email, select, documentSlot }
 
@@ -184,6 +185,7 @@ class _AuditionApplyScreenState extends ConsumerState<AuditionApplyScreen> {
         },
       );
       if (!mounted) return;
+      ref.invalidate(castingMineProvider);
       final unwrapped = DioClient.unwrap(res);
       final serial = unwrapped is Map<String, dynamic>
           ? unwrapped['serialNumber'] as String?

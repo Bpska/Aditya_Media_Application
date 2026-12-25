@@ -389,7 +389,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: const ListTile(
               leading: Icon(Icons.history_rounded),
               title: Text('Recent Activity'),
-              subtitle: Text('Saved and liked articles and videos'),
+              subtitle: Text('Applied auditions, saved & liked items'),
               trailing: Icon(Icons.chevron_right_rounded),
             ),
           ),
@@ -1072,6 +1072,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           (app['serialNumber'] as String?)?.trim() ?? '';
                       final statusRaw =
                           (app['status'] as String?) ?? 'submitted';
+                      final appliedDate = DateTime.tryParse(
+                        app['createdAt']?.toString() ?? '',
+                      )?.toLocal();
                       final note =
                           (app['reviewerNote'] as String?)?.trim() ?? '';
                       final (statusLabel, statusColor) =
@@ -1095,10 +1098,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      if (location.isNotEmpty) ...[
+                                      if (location.isNotEmpty ||
+                                          appliedDate != null) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          location,
+                                          [
+                                            if (location.isNotEmpty) location,
+                                            if (appliedDate != null)
+                                              'Applied ${DateFormat('dd MMM yyyy').format(appliedDate)}',
+                                          ].join(' · '),
                                           style: t.bodySmall?.copyWith(
                                             color: AppColors.muted,
                                           ),
