@@ -76,6 +76,51 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Non-blocking cursor-based prefix invalidation using SCAN (#1, #34).
+   * Safe under production load and compatible with ACLs that disable `KEYS`.
+   */
+  async delByPrefix(prefix: string): Promise<number> {
+    let cursor = '0';
+    let deleted = 0;
+    try {
+      do {
+        const [nextCursor, keys] = await this.client.scan(
+          cursor,
+          'MATCH',
+          `${prefix}*`,
+          'COUNT',
+          100,
+        );
+        cursor = nextCursor;
+        if (keys.length > 0) {
+          deleted += await this.client.del(...keys);
+        }
+      } while (cursor !== '0');
+    } catch (err) {
+      this.logger.warn(`Redis SCAN/DEL failed for "${prefix}*": ${(err as Error).message}`);
+    }
+    return deleted;
+  }
+
+  /** O(1) stateless cross-replica cache namespace version lookup (#1, #34). */
+  async getVersion(namespace: string): Promise<string> {
+    try {
+      return (await this.client.get(`cache:ver:${namespace}`)) ?? '1';
+    } catch {
+      return '1';
+    }
+  }
+
+  /** Atomically bumps a cache namespace version across all stateless API replicas. */
+  async bumpVersion(namespace: string): Promise<void> {
+    try {
+      await this.client.incr(`cache:ver:${namespace}`);
+    } catch (err) {
+      this.logger.warn(`Redis bumpVersion failed for "${namespace}": ${(err as Error).message}`);
+    }
+  }
+
   async onModuleDestroy() {
     try {
       await this.client.quit();

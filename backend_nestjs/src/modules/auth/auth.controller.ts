@@ -1,4 +1,5 @@
 import { Body, Controller, Post, Put, HttpCode, HttpStatus } from '@nestjs/common';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -8,6 +9,24 @@ import { RefreshDto } from './dto/refresh.dto';
 import { PasswordLoginDto, StaffOtpDto } from './dto/password-login.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+
+class RequestPasswordResetDto {
+  @IsEmail()
+  @MaxLength(160)
+  email!: string;
+}
+
+class ConfirmPasswordResetDto {
+  @IsString()
+  @MinLength(32)
+  @MaxLength(128)
+  token!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  newPassword!: string;
+}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -100,5 +119,23 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   logoutWithRefresh(@Body() dto: RefreshDto) {
     return this.auth.logoutWithRefresh(dto.refreshToken);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password-reset/request')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a single-use password reset token' })
+  requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+    return this.auth.requestPasswordReset(dto.email);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Consume a single-use password reset token once' })
+  confirmPasswordReset(@Body() dto: ConfirmPasswordResetDto) {
+    return this.auth.confirmPasswordReset(dto.token, dto.newPassword);
   }
 }

@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CircuitBreaker } from '../../../common/resilience/circuit-breaker';
 
 const ACCEPTED_STATUSES = new Set(['SUCCESS', 'OK', 'SENT', 'ACCEPTED', 'QUEUED', 'TRUE', '200']);
 
@@ -15,6 +16,12 @@ export function isRenflairPhone(phone: string) {
 @Injectable()
 export class RenflairProvider {
   private readonly logger = new Logger(RenflairProvider.name);
+  private readonly breaker = new CircuitBreaker({
+    name: 'whatsapp-renflair',
+    failureThreshold: 5,
+    resetTimeoutMs: 20_000,
+    callTimeoutMs: 12_500,
+  });
 
   constructor(private readonly config: ConfigService) {}
 
@@ -40,18 +47,23 @@ export class RenflairProvider {
 
     let rawBody: string;
     try {
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(12000),
-        headers: { Accept: 'application/json, text/plain, */*' },
+      rawBody = await this.breaker.execute(async () => {
+        const response = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(12000),
+          headers: { Accept: 'application/json, text/plain, */*' },
+        });
+        const text = (await response.text()).trim();
+        if (!response.ok) {
+          this.logger.error(
+            `Renflair HTTP ${response.status} for +91******${cleanPhone.slice(-4)}`,
+          );
+          throw new Error(`Renflair HTTP ${response.status}`);
+        }
+        return text;
       });
-      rawBody = (await response.text()).trim();
-      if (!response.ok) {
-        this.logger.error(`Renflair HTTP ${response.status} for +91******${cleanPhone.slice(-4)}`);
-        throw new Error(`Renflair HTTP ${response.status}`);
-      }
     } catch (err) {
       this.logger.error(
         `Renflair network failure for +91******${cleanPhone.slice(-4)}: ${(err as Error).message}`,

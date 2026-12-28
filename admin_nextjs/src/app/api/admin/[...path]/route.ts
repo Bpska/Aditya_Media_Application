@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { API, getTokens } from '@/lib/session';
+import { getPublicOrigin } from '@/lib/request-url';
 
 /**
  * Browser -> this proxy -> NestJS. Tokens stay in httpOnly cookies and never
@@ -32,12 +33,9 @@ function isPathSafe(path: string[]): boolean {
 
 function hasSameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get('origin');
-  const host = req.headers.get('host');
-  if (!origin || !host || /[\s/\\@?#]/.test(host)) return false;
+  if (!origin) return false;
   try {
-    // Next may build nextUrl using the listening hostname. The Host header
-    // retains the authority the browser used for this same-origin request.
-    return origin === new URL(req.nextUrl.protocol + '//' + host).origin;
+    return origin === getPublicOrigin(req);
   } catch {
     return false;
   }
@@ -52,9 +50,18 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const { at } = await getTokens();
   if (!at) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
-  // CSRF: writes must come from this same origin.
-  if (req.method !== 'GET' && !hasSameOrigin(req)) {
-    return NextResponse.json({ message: 'Bad origin' }, { status: 403 });
+  // CSRF (#13): state-mutating requests must originate from this exact host,
+  // carry a safe Sec-Fetch-Site header, and include our custom X-Requested-With header.
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const fetchSite = req.headers.get('sec-fetch-site');
+    const customHeader = req.headers.get('x-requested-with');
+    if (
+      !hasSameOrigin(req) ||
+      (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') ||
+      customHeader !== 'AdityaAdmin'
+    ) {
+      return NextResponse.json({ message: 'CSRF validation failed' }, { status: 403 });
+    }
   }
 
   let body: string | undefined;

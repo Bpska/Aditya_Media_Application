@@ -21,13 +21,17 @@ const DEFAULT_LINKS = [
   { href: '/blog', label: 'Blog' },
   { href: '/about', label: 'About & App' },
   { href: '/events', label: 'Events' },
+  { href: '/privacy', label: 'Privacy Policy' },
 ];
 
 export default function Navbar({ links, logoUrl }: { links?: WebsiteCmsLinks; logoUrl?: string }) {
-  const navLinks =
+  const rawLinks =
     Array.isArray(links?.navLinks) && links.navLinks.length > 0
       ? links.navLinks
       : DEFAULT_LINKS;
+  const navLinks = rawLinks.some((item) => item.href === '/privacy')
+    ? rawLinks
+    : [...rawLinks, { href: '/privacy', label: 'Privacy Policy' }];
   const appUrl = links?.appDownloadUrl?.trim() || '/about#download';
   const path = usePathname();
   const [open, setOpen] = useState(false);

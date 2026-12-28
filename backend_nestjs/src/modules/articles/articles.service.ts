@@ -30,8 +30,9 @@ export class ArticlesService {
 
     const version = (await this.redis.get<string>('feed:version')) ?? 'initial';
     return this.redis.getOrSet(`feed:list:${version}:${JSON.stringify(q)}`, 60, async () => {
-      const [items, total] = await this.prisma.$transaction([
-        this.prisma.article.findMany({
+      const db = this.prisma.read;
+      const [items, total] = await Promise.all([
+        db.article.findMany({
           where,
           include: {
             category: true,
@@ -46,7 +47,7 @@ export class ArticlesService {
               ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }, { id: 'asc' }]
               : [{ publishedAt: 'desc' }, { id: 'asc' }],
         }),
-        this.prisma.article.count({ where }),
+        db.article.count({ where }),
       ]);
       return paginate(
         items.map(({ _count, ...item }) => ({ ...item, likeCount: _count.likes })),
@@ -103,28 +104,33 @@ export class ArticlesService {
   }
 
   async bySlug(slug: string) {
-    const legacyId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(slug);
-    const article = await this.prisma.article.findFirst({
-      where: {
-        status: 'published',
-        deletedAt: null,
-        ...(legacyId ? { OR: [{ slug }, { id: slug }] } : { slug }),
-      },
-      include: {
-        category: true,
-        coverMedia: true,
-        audioMedia: true,
-        author: { select: { id: true, name: true, avatarUrl: true } },
-        _count: { select: { likes: true } },
-      },
+    const version = (await this.redis.get<string>('feed:version')) ?? 'initial';
+    const detail = await this.redis.getOrSet(`feed:slug:${version}:${slug}`, 60, async () => {
+      const legacyId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(slug);
+      const article = await this.prisma.read.article.findFirst({
+        where: {
+          status: 'published',
+          deletedAt: null,
+          ...(legacyId ? { OR: [{ slug }, { id: slug }] } : { slug }),
+        },
+        include: {
+          category: true,
+          coverMedia: true,
+          audioMedia: true,
+          author: { select: { id: true, name: true, avatarUrl: true } },
+          _count: { select: { likes: true } },
+        },
+      });
+      if (!article) return null;
+      const { _count, ...rest } = article;
+      return { ...rest, likeCount: _count.likes };
     });
-    if (!article) throw new NotFoundException('Article not found');
-    // Fire-and-forget view count (debounced-ish via Redis).
+    if (!detail) throw new NotFoundException('Article not found');
+    // Fire-and-forget view count increment on primary DB
     this.prisma.article
-      .update({ where: { id: article.id }, data: { viewCount: { increment: 1 } } })
+      .update({ where: { id: detail.id }, data: { viewCount: { increment: 1 } } })
       .catch(() => undefined);
-    const { _count, ...detail } = article;
-    return { ...detail, likeCount: _count.likes };
+    return detail;
   }
 
   private async checkCover(id: string | null | undefined) {
@@ -187,6 +193,7 @@ export class ArticlesService {
       where: { id },
       data: { deletedAt: new Date(), status: 'archived' },
     });
+    await this.redis.set('feed:version', `${Date.now()}-${Math.random()}`);
     return { success: true };
   }
 }

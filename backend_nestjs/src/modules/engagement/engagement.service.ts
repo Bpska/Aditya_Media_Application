@@ -42,8 +42,9 @@ export class EngagementService {
 
   async homeSettings() {
     return this.redis.getOrSet('home:settings', 60, async () => {
+      const db = this.prisma.read;
       const [rows, rawOpenAuditions] = await Promise.all([
-        this.prisma.appSetting.findMany({
+        db.appSetting.findMany({
           where: {
             key: {
               in: [
@@ -62,7 +63,7 @@ export class EngagementService {
           },
           select: { key: true, value: true },
         }),
-        this.prisma.castingOpportunity.count({
+        db.castingOpportunity.count({
           where: { type: 'audition', status: 'published', deadline: { gt: new Date() } },
         }),
       ]);
@@ -108,7 +109,7 @@ export class EngagementService {
 
   async websiteConfig() {
     return this.redis.getOrSet('website:config', 30, async () => {
-      const rows = await this.prisma.appSetting.findMany({
+      const rows = await this.prisma.read.appSetting.findMany({
         where: {
           key: {
             in: [
@@ -165,24 +166,34 @@ export class EngagementService {
   }
 
   async supportContacts() {
-    const rows = await this.prisma.appSetting.findMany({
-      where: { key: { in: ['support.whatsapp', 'support.email'] } },
-      select: { key: true, value: true },
+    return this.redis.getOrSet('engagement:support-contacts', 120, async () => {
+      const rows = await this.prisma.read.appSetting.findMany({
+        where: { key: { in: ['support.whatsapp', 'support.email'] } },
+        select: { key: true, value: true },
+      });
+      return Object.fromEntries(
+        rows
+          .filter(({ value }) => typeof value === 'string' && value)
+          .map(({ key, value }) => [key, value]),
+      );
     });
-    return Object.fromEntries(
-      rows
-        .filter(({ value }) => typeof value === 'string' && value)
-        .map(({ key, value }) => [key, value]),
-    );
   }
 
   async greetingTemplates() {
-    const items = await this.prisma.greetingTemplate.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true, key: true, label: true, greeting: true, imageUrl: true, sortOrder: true },
-    });
-    return items;
+    return this.redis.getOrSet('engagement:greetings', 120, () =>
+      this.prisma.read.greetingTemplate.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          key: true,
+          label: true,
+          greeting: true,
+          imageUrl: true,
+          sortOrder: true,
+        },
+      }),
+    );
   }
 
   private checkInPoints(value: unknown): number {
@@ -310,28 +321,32 @@ export class EngagementService {
     return kolkataDateLabel();
   }
 
-  quizCategories() {
-    const now = new Date();
-    return this.prisma.quizCategory.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        _count: {
-          select: {
-            quizzes: {
-              where: {
-                deletedAt: null,
-                forDate: this.quizDate(),
-                isPublished: true,
-                OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+  async quizCategories() {
+    const ver = await this.redis.getVersion('quizzes');
+    const dateKey = this.quizDate().toISOString().slice(0, 10);
+    return this.redis.getOrSet(`quiz:categories:${ver}:${dateKey}`, 30, () => {
+      const now = new Date();
+      return this.prisma.read.quizCategory.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          _count: {
+            select: {
+              quizzes: {
+                where: {
+                  deletedAt: null,
+                  forDate: this.quizDate(),
+                  isPublished: true,
+                  OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+                },
               },
             },
           },
         },
-      },
+      });
     });
   }
 
@@ -340,44 +355,54 @@ export class EngagementService {
     return first ?? null;
   }
 
-  quizQuestions(take?: number, categoryId?: string) {
-    const now = new Date();
-    return this.prisma.quiz.findMany({
-      where: {
-        deletedAt: null,
-        forDate: this.quizDate(),
-        isPublished: true,
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
-        ...(categoryId ? { categoryId } : {}),
+  async quizQuestions(take?: number, categoryId?: string) {
+    const ver = await this.redis.getVersion('quizzes');
+    const dateKey = this.quizDate().toISOString().slice(0, 10);
+    return this.redis.getOrSet(
+      `quiz:questions:${ver}:${dateKey}:t${take ?? 'all'}:c${categoryId ?? 'all'}`,
+      30,
+      () => {
+        const now = new Date();
+        return this.prisma.read.quiz.findMany({
+          where: {
+            deletedAt: null,
+            forDate: this.quizDate(),
+            isPublished: true,
+            OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+            ...(categoryId ? { categoryId } : {}),
+          },
+          select: {
+            id: true,
+            question: true,
+            options: true,
+            points: true,
+            categoryId: true,
+            category: { select: { id: true, name: true } },
+          },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          take,
+        });
       },
-      select: {
-        id: true,
-        question: true,
-        options: true,
-        points: true,
-        categoryId: true,
-        category: { select: { id: true, name: true } },
-      },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      take,
-    });
+    );
   }
 
   async quizLeaderboard() {
-    const users = await this.prisma.user.findMany({
-      where: { status: 'active', deletedAt: null },
-      select: { id: true, name: true, streakCount: true, points: true, myRasi: true },
-      orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
-      take: 20,
+    return this.redis.getOrSet('quiz:leaderboard', 30, async () => {
+      const users = await this.prisma.read.user.findMany({
+        where: { status: 'active', deletedAt: null },
+        select: { id: true, name: true, streakCount: true, points: true, myRasi: true },
+        orderBy: [{ streakCount: 'desc' }, { points: 'desc' }],
+        take: 20,
+      });
+      return users.map((u, idx) => ({
+        rank: idx + 1,
+        id: u.id,
+        name: u.name?.trim() || 'Aditya Member',
+        streakCount: u.streakCount,
+        points: u.points,
+        myRasi: u.myRasi,
+      }));
     });
-    return users.map((u, idx) => ({
-      rank: idx + 1,
-      id: u.id,
-      name: u.name?.trim() || 'Aditya Member',
-      streakCount: u.streakCount,
-      points: u.points,
-      myRasi: u.myRasi,
-    }));
   }
 
   answerQuiz(quizId: string, userId: string, chosen: number) {
@@ -420,7 +445,7 @@ export class EngagementService {
   upcomingEvents() {
     return this.redis.getOrSet(CACHE_KEYS.eventsUpcoming, 60, () => {
       const todayStart = startOfToday();
-      return this.prisma.event.findMany({
+      return this.prisma.read.event.findMany({
         where: {
           OR: [{ startsAt: { gte: todayStart } }, { endsAt: { gte: todayStart } }],
         },
@@ -431,11 +456,13 @@ export class EngagementService {
   }
 
   async rewardsCatalog() {
-    return this.prisma.reward.findMany({
-      where: { isActive: true, stock: { gt: 0 } },
-      orderBy: { costPoints: 'asc' },
-      take: 50,
-    });
+    return this.redis.getOrSet('rewards:catalog', 30, () =>
+      this.prisma.read.reward.findMany({
+        where: { isActive: true, stock: { gt: 0 } },
+        orderBy: { costPoints: 'asc' },
+        take: 50,
+      }),
+    );
   }
 
   async redeemReward(userId: string, rewardId: string) {

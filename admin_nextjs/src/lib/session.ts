@@ -2,7 +2,13 @@ import { cookies } from 'next/headers';
 
 export const API = process.env.API_BASE_URL ?? 'http://localhost:5100/api/v1';
 const secure = process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true';
-const base = { httpOnly: true, sameSite: 'strict' as const, secure, path: '/' };
+const base = {
+  httpOnly: true,
+  sameSite: 'strict' as const,
+  secure,
+  path: '/',
+  priority: 'high' as const,
+};
 
 export type Tokens = { accessToken: string; refreshToken: string; sessionExpiresAt: string };
 export type Me = { id: string; phone: string; role: string };
@@ -20,7 +26,9 @@ export async function setSession(t: Tokens, me: Me) {
 }
 export async function clearSession() {
   const c = await cookies();
-  for (const k of ['am_at', 'am_rt', 'am_role']) c.delete(k);
+  for (const k of ['am_at', 'am_rt', 'am_role']) {
+    c.set(k, '', { ...base, maxAge: 0, expires: new Date(0) });
+  }
 }
 export async function getTokens() {
   const c = await cookies();

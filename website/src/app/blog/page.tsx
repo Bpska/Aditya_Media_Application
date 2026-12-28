@@ -56,7 +56,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       ) : items.length === 0 ? (
         <p className="mt-8 text-sm text-slate-500"><T k="No blog posts published yet." /></p>
       ) : (
-        <div className="story-grid mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="story-grid virtual-list mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((a) => (
             <BlogCard key={a.id} article={a} lang={lang} localeQuery={localeQuery} />
           ))}

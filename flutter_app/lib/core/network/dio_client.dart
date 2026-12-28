@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 
 import '../config/env.dart';
@@ -16,13 +19,131 @@ class DioClient {
         headers: {'content-type': 'application/json'},
       ),
     );
+    dio.interceptors.add(_dedupAndCacheInterceptor());
     dio.interceptors.add(_authInterceptor());
+    dio.interceptors.add(_backoffRetryInterceptor());
   }
 
   late final Dio dio;
   final TokenStorage _tokens;
   final Future<void> Function()? onLogout;
   Future<bool>? _refreshInFlight;
+  final Map<String, Completer<Response<dynamic>>> _inFlightGets = {};
+  final Map<String, ({DateTime expiresAt, Response<dynamic> response})>
+  _getCache = {};
+  static final Random _jitterRng = Random();
+
+  /// Deduplicates concurrent identical GET calls (#4) & caches GET responses
+  /// briefly in memory (#1) while invalidating cache on any write request.
+  Interceptor _dedupAndCacheInterceptor() {
+    return InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        final method = options.method.toUpperCase();
+        if (method != 'GET') {
+          _getCache.clear();
+          return handler.next(options);
+        }
+        if (options.extra['bypassDedup'] == true) {
+          return handler.next(options);
+        }
+        final key = options.uri.toString();
+        final cached = _getCache[key];
+        if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+          return handler.resolve(cached.response);
+        }
+        final pending = _inFlightGets[key];
+        if (pending != null) {
+          try {
+            return handler.resolve(await pending.future);
+          } on DioException catch (e) {
+            return handler.reject(e);
+          }
+        }
+        final completer = Completer<Response<dynamic>>();
+        _inFlightGets[key] = completer;
+        options.extra['_dedupKey'] = key;
+        return handler.next(options);
+      },
+      onResponse: (response, handler) {
+        final dedupKey = response.requestOptions.extra['_dedupKey'] as String?;
+        if (dedupKey != null) {
+          final completer = _inFlightGets.remove(dedupKey);
+          if (completer != null && !completer.isCompleted) {
+            completer.complete(response);
+          }
+        }
+        if (response.requestOptions.method.toUpperCase() == 'GET' &&
+            response.statusCode == 200) {
+          final key = response.requestOptions.uri.toString();
+          _getCache[key] = (
+            expiresAt: DateTime.now().add(const Duration(seconds: 3)),
+            response: response,
+          );
+          if (_getCache.length > 120) {
+            _getCache.remove(_getCache.keys.first);
+          }
+        }
+        handler.next(response);
+      },
+      onError: (error, handler) {
+        final dedupKey = error.requestOptions.extra['_dedupKey'] as String?;
+        if (dedupKey != null) {
+          final completer = _inFlightGets.remove(dedupKey);
+          if (completer != null && !completer.isCompleted) {
+            completer.completeError(error);
+          }
+        }
+        handler.next(error);
+      },
+    );
+  }
+
+  /// Retries idempotent GET requests with exponential backoff + jitter (#23)
+  /// on transient network timeouts or 502/503/504 errors.
+  Interceptor _backoffRetryInterceptor() {
+    return InterceptorsWrapper(
+      onError: (error, handler) async {
+        final req = error.requestOptions;
+        if (req.method.toUpperCase() != 'GET') {
+          return handler.next(error);
+        }
+        final status = error.response?.statusCode;
+        final transient =
+            error.type == DioExceptionType.connectionTimeout ||
+            error.type == DioExceptionType.receiveTimeout ||
+            error.type == DioExceptionType.connectionError ||
+            status == 502 ||
+            status == 503 ||
+            status == 504;
+        final attempt = (req.extra['retryAttempt'] as int?) ?? 0;
+        if (!transient || attempt >= 2) {
+          return handler.next(error);
+        }
+        final baseMs = 250 * (1 << attempt);
+        final jitterMs = _jitterRng.nextInt(120);
+        await Future<void>.delayed(Duration(milliseconds: baseMs + jitterMs));
+        try {
+          final retried = await dio.request<dynamic>(
+            req.path,
+            data: req.data,
+            queryParameters: req.queryParameters,
+            options: Options(
+              method: req.method,
+              headers: req.headers,
+              extra: {
+                ...req.extra,
+                'retryAttempt': attempt + 1,
+                'bypassDedup': true,
+              },
+            ),
+          );
+          return handler.resolve(retried);
+        } on DioException catch (e) {
+          return handler.next(e);
+        }
+      },
+    );
+  }
 
   Interceptor _authInterceptor() {
     return InterceptorsWrapper(

@@ -4,6 +4,8 @@ import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
+import { CircuitBreaker } from '../../common/resilience/circuit-breaker';
+import { latencySnapshot, prometheusText } from '../../common/observability/metrics';
 
 @ApiTags('health')
 @Controller('health')
@@ -22,6 +24,20 @@ export class HealthController {
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Public()
+  @Get('latency')
+  @ApiOperation({ summary: 'Rolling P50/P95/P99 latency and circuit breaker states' })
+  latency() {
+    return { ...latencySnapshot(), circuits: CircuitBreaker.snapshots() };
+  }
+
+  @Public()
+  @Get('metrics')
+  @ApiOperation({ summary: 'Prometheus metrics' })
+  metrics(@Res() res: Response) {
+    res.type('text/plain; version=0.0.4').send(prometheusText());
   }
 
   @Public()

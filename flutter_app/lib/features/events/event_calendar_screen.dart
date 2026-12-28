@@ -393,6 +393,7 @@ class _EventCalendarScreenState extends ConsumerState<EventCalendarScreen> {
                     await ref.read(upcomingEventsProvider.future);
                   },
                   child: ListView.separated(
+                    key: const PageStorageKey<String>('events_calendar_scroll'),
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),

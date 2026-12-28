@@ -5,6 +5,7 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { NextResponse, type NextRequest } from 'next/server';
 import { API, getTokens } from '@/lib/session';
 import { isStaff } from '@/lib/rbac';
+import { getPublicOrigin } from '@/lib/request-url';
 
 const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
 
@@ -63,6 +64,16 @@ function streamToBackend(
 }
 
 export async function POST(req: NextRequest) {
+  const origin = req.headers.get('origin');
+  const fetchSite = req.headers.get('sec-fetch-site');
+  if (
+    !origin ||
+    origin !== getPublicOrigin(req) ||
+    (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none')
+  ) {
+    return NextResponse.json({ message: 'CSRF validation failed' }, { status: 403 });
+  }
+
   const { at, role } = await getTokens();
   if (!at || !isStaff(role)) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });

@@ -1173,8 +1173,14 @@ export class AdminContentService implements OnModuleInit, OnModuleDestroy {
       update: { value: v },
       create: { key, value: v },
     });
-    await this.redis.del('home:settings');
-    await this.redis.del('website:config');
+    await Promise.all([
+      this.redis.del('home:settings'),
+      this.redis.del('website:config'),
+      this.redis.del('auditions:open'),
+      this.redis.del('rbac:staff-permissions'),
+      this.redis.del('engagement:support-contacts'),
+      this.redis.bumpVersion('opportunities'),
+    ]);
     await this.audit(actor, 'setting.save', 'setting', key, { value: v });
     return { key, value };
   }

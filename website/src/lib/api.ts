@@ -14,32 +14,65 @@ export function mediaUrl(src?: string | null): string | null {
   return trimmed;
 }
 
-export async function apiGet<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${SERVER_API}${path}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3500),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return (json?.data ?? json) as T;
-  } catch {
+// In-flight GET deduplication + short TTL SWR cache to eliminate duplicate requests
+const inFlightGets = new Map<string, Promise<unknown>>();
+const shortResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+
+async function fetchWithRetryAndDedup<T>(
+  url: string,
+  timeoutMs: number,
+  ttlMs = 3_000,
+): Promise<T | null> {
+  const now = Date.now();
+  const cached = shortResponseCache.get(url);
+  if (cached && cached.expiresAt > now) {
+    return cached.data as T;
+  }
+  const existing = inFlightGets.get(url);
+  if (existing) return (await existing) as T | null;
+
+  const task = (async (): Promise<T | null> => {
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetch(url, {
+          next: { revalidate: 15 },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const unwrapped = (json?.data ?? json) as T;
+          shortResponseCache.set(url, { expiresAt: Date.now() + ttlMs, data: unwrapped });
+          return unwrapped;
+        }
+        if (!RETRYABLE_STATUS.has(res.status) || attempt === maxAttempts - 1) {
+          return null;
+        }
+      } catch {
+        if (attempt === maxAttempts - 1) return null;
+      }
+      // Exponential backoff + jitter (200ms, 450ms...)
+      const backoff = Math.min(1200, 200 * 2 ** attempt) + Math.floor(Math.random() * 80);
+      await new Promise((r) => setTimeout(r, backoff));
+    }
     return null;
+  })();
+
+  inFlightGets.set(url, task);
+  try {
+    return await task;
+  } finally {
+    inFlightGets.delete(url);
   }
 }
 
+export async function apiGet<T>(path: string): Promise<T | null> {
+  return fetchWithRetryAndDedup<T>(`${SERVER_API}${path}`, 4000, 4000);
+}
+
 export async function clientGet<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${PUBLIC_API}${path}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return (json?.data ?? json) as T;
-  } catch {
-    return null;
-  }
+  return fetchWithRetryAndDedup<T>(`${PUBLIC_API}${path}`, 8000, 5000);
 }
 
 export type WebsiteCmsService = {

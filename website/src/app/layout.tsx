@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import KeyboardNavAndScroll from '@/components/KeyboardNavAndScroll';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { HTML_LANG } from '@/lib/i18n';
 import { getRequestLanguage } from '@/lib/request-language';
@@ -92,6 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={HTML_LANG[lang]} className={`${dmSans.variable} ${notoOriya.variable} ${outfit.variable} ${playfair.variable}`}>
       <body className="flex min-h-screen flex-col bg-page text-ink antialiased selection:bg-amber/25 selection:text-brown-deep">
         <LanguageProvider initialLang={lang}>
+          <KeyboardNavAndScroll />
           <a className="skip-link" href="#site-content">Skip to content</a>
           <Navbar links={links} logoUrl={logoUrl} />
           <main id="site-content" className="site-main min-w-0 flex-1">{children}</main>

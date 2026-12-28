@@ -33,6 +33,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisService } from '../../common/redis/redis.service';
+import { clampPagination } from '../../common/utils/pagination';
 import { AdminListDto } from '../admin/dto/admin.dto';
 import { AuditionMailerService } from './audition-mailer.service';
 
@@ -76,50 +78,87 @@ class ToggleOpportunityStatusDto {
 export class OpportunitiesService {
   constructor(
     private readonly db: PrismaService,
+    private readonly redis: RedisService,
     private readonly mailer: AuditionMailerService,
   ) {}
 
   private async isAuditionsOpen(): Promise<boolean> {
-    const row = await this.db.appSetting.findUnique({
-      where: { key: 'auditions.open' },
-      select: { value: true },
+    return this.redis.getOrSet('auditions:open', 30, async () => {
+      const row = await this.db.read.appSetting.findUnique({
+        where: { key: 'auditions.open' },
+        select: { value: true },
+      });
+      return row?.value !== false;
     });
-    return row?.value !== false;
   }
 
   async list(query: OpportunityQuery, isPublic: boolean) {
-    const { page, limit, type, search, status } = query;
+    const { page, limit } = clampPagination(query.page, query.limit);
+    const { type, search, status } = query;
     if (isPublic && !(await this.isAuditionsOpen())) {
-      return { items: [], total: 0, page, limit, totalPages: 0, auditionsOpen: false };
+      return {
+        items: [],
+        total: 0,
+        page,
+        limit,
+        totalPages: 0,
+        hasMore: false,
+        auditionsOpen: false,
+      };
     }
     if (!isPublic && status && !publicationStates.some((state) => state === status)) {
       throw new BadRequestException('Invalid publication status');
     }
-    const where: Prisma.CastingOpportunityWhereInput = {
-      type,
-      status: isPublic ? ContentStatus.published : (status as ContentStatus | undefined),
-      deadline: isPublic ? { gt: new Date() } : undefined,
-      OR: search?.trim()
-        ? [
-            { title: { contains: search.trim(), mode: 'insensitive' } },
-            { location: { contains: search.trim(), mode: 'insensitive' } },
-          ]
-        : undefined,
+    const loader = async () => {
+      const where: Prisma.CastingOpportunityWhereInput = {
+        type,
+        status: isPublic ? ContentStatus.published : (status as ContentStatus | undefined),
+        deadline: isPublic ? { gt: new Date() } : undefined,
+        OR: search?.trim()
+          ? [
+              { title: { contains: search.trim(), mode: 'insensitive' } },
+              { location: { contains: search.trim(), mode: 'insensitive' } },
+            ]
+          : undefined,
+      };
+      const reader = isPublic ? this.db.read : this.db;
+      const [items, total] = await Promise.all([
+        reader.castingOpportunity.findMany({
+          where,
+          orderBy: [{ deadline: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        reader.castingOpportunity.count({ where }),
+      ]);
+      const totalPages = Math.ceil(total / limit);
+      return {
+        items,
+        total,
+        page,
+        limit,
+        totalPages,
+        hasMore: page < totalPages && total > 0,
+        auditionsOpen: true,
+      };
     };
-    const [items, total] = await this.db.$transaction([
-      this.db.castingOpportunity.findMany({
-        where,
-        orderBy: [{ deadline: 'asc' }, { id: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      this.db.castingOpportunity.count({ where }),
-    ]);
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit), auditionsOpen: true };
+
+    if (!isPublic || search?.trim()) {
+      return loader();
+    }
+    const ver = await this.redis.getVersion('opportunities');
+    return this.redis.getOrSet(
+      `opportunities:list:${ver}:t${type ?? 'all'}:p${page}:l${limit}`,
+      30,
+      loader,
+    );
   }
 
   async detail(id: string) {
-    const row = await this.db.castingOpportunity.findFirst({ where: { id, status: 'published' } });
+    const ver = await this.redis.getVersion('opportunities');
+    const row = await this.redis.getOrSet(`opportunities:detail:${ver}:${id}`, 45, () =>
+      this.db.read.castingOpportunity.findFirst({ where: { id, status: 'published' } }),
+    );
     if (!row) throw new NotFoundException('Opportunity not found');
     return row;
   }
@@ -247,43 +286,37 @@ export class OpportunitiesService {
         .catch(() => {});
     }
 
-    let emailSent = false;
-    let emailError: string | null = null;
+    let emailQueued = false;
     if (isNew && targetEmail) {
-      const mailResult = await Promise.race([
-        this.mailer.sendAuditionConfirmation({
-          applicantName: user?.name || 'Applicant',
-          applicantEmail: targetEmail,
-          applicantPhone: user?.phone,
-          serialNumber: created.serialNumber,
-          auditionTitle: opportunity?.title || 'Aditya Media Audition',
-          auditionCategory: opportunity?.type === 'casting' ? 'Casting Call' : 'Audition',
-          location: opportunity?.location,
-          registeredAt: created.createdAt,
-        }),
-        new Promise<{ sent: boolean; reason: string }>((resolve) =>
-          setTimeout(() => resolve({ sent: false, reason: 'timeout' }), 10_000),
-        ),
-      ]);
-      emailSent = mailResult.sent;
-      emailError = mailResult.sent ? null : (mailResult.reason ?? 'send_failed');
+      const queued = await this.mailer.enqueueAuditionConfirmation({
+        applicantName: user?.name || 'Applicant',
+        applicantEmail: targetEmail,
+        applicantPhone: user?.phone,
+        serialNumber: created.serialNumber,
+        auditionTitle: opportunity?.title || 'Aditya Media Audition',
+        auditionCategory: opportunity?.type === 'casting' ? 'Casting Call' : 'Audition',
+        location: opportunity?.location,
+        registeredAt: created.createdAt,
+      });
+      emailQueued = queued.queued;
     }
 
     return {
       ...created,
-      emailSent,
+      emailSent: emailQueued,
+      emailQueued,
       emailTarget: targetEmail,
-      emailError,
+      emailError: null,
     };
   }
 
-  write(actorId: string, dto: OpportunityDto, id?: string) {
+  async write(actorId: string, dto: OpportunityDto, id?: string) {
     const deadline = new Date(dto.deadline);
     if (!/(Z|[+-]\d{2}:\d{2})$/i.test(dto.deadline) || !Number.isFinite(deadline.valueOf())) {
       throw new BadRequestException('Deadline must include a UTC offset');
     }
     const data = { ...dto, imageUrl: dto.imageUrl ?? null, deadline };
-    return this.db.$transaction(async (tx) => {
+    const saved = await this.db.$transaction(async (tx) => {
       if (
         id &&
         !(await tx.castingOpportunity.findUnique({ where: { id }, select: { id: true } }))
@@ -304,6 +337,8 @@ export class OpportunitiesService {
       });
       return row;
     });
+    await this.redis.bumpVersion('opportunities');
+    return saved;
   }
 
   async setStatus(id: string, actorId: string, status: (typeof publicationStates)[number]) {
@@ -312,7 +347,7 @@ export class OpportunitiesService {
       select: { id: true },
     });
     if (!existing) throw new NotFoundException('Opportunity not found');
-    return this.db.$transaction(async (tx) => {
+    const updated = await this.db.$transaction(async (tx) => {
       const row = await tx.castingOpportunity.update({ where: { id }, data: { status } });
       await tx.auditLog.create({
         data: {
@@ -325,6 +360,8 @@ export class OpportunitiesService {
       });
       return row;
     });
+    await this.redis.bumpVersion('opportunities');
+    return updated;
   }
 
   async applications({ page, limit, status, search }: AdminListDto) {

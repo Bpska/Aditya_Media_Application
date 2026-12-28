@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { ConfigModule } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ProxyAwareThrottlerGuard } from './common/throttler/proxy-throttler.guard';
+import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './common/prisma/prisma.module';
@@ -50,7 +52,18 @@ const hasPinoPretty = (() => {
         level: process.env.LOG_LEVEL ?? 'info',
         genReqId: (req) => (req as { id?: string }).id ?? randomUUID(),
         transport: hasPinoPretty ? { target: 'pino-pretty' } : undefined,
-        redact: ['req.headers.authorization', 'req.headers.cookie'],
+        redact: {
+          paths: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'req.body.password',
+            'req.body.code',
+            'req.body.refreshToken',
+          ],
+          censor: '[REDACTED]',
+        },
+        customProps: () => ({ service: 'aditya-media-api', env: process.env.NODE_ENV }),
+        formatters: { level: (label: string) => ({ level: label }) },
       },
     }),
     ThrottlerModule.forRootAsync({
@@ -83,7 +96,8 @@ const hasPinoPretty = (() => {
     FinanceModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: ProxyAwareThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

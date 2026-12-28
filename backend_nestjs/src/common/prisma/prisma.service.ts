@@ -14,12 +14,15 @@ import { Pool } from 'pg';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
   private readonly pool: Pool;
+  private readonly replicaPools: Pool[] = [];
+  private readonly replicas: PrismaClient[] = [];
+  private replicaCursor = 0;
 
   constructor(config: ConfigService) {
     const connectionString = config.get<string>('database.url') ?? process.env.DATABASE_URL;
     const pool = new Pool({
       connectionString,
-      max: Number(process.env.DB_POOL_MAX ?? 20),
+      max: Number(process.env.DB_POOL_MAX ?? 25),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
     });
@@ -30,11 +33,51 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const adapter = new PrismaPg(pool);
     super({ adapter });
     this.pool = pool;
+
+    // Optional Read Replicas (#22): comma-separated DATABASE_READ_URL
+    const replicaUrls = (process.env.DATABASE_READ_URL ?? '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter((u) => u.length > 0 && u !== connectionString);
+    for (const replicaUrl of replicaUrls) {
+      const rPool = new Pool({
+        connectionString: replicaUrl,
+        max: Number(process.env.DB_READ_POOL_MAX ?? 30),
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 5_000,
+      });
+      rPool.on('error', (err) => {
+        Logger.warn(`Postgres read-replica pool error: ${err.message}`, PrismaService.name);
+      });
+      this.replicaPools.push(rPool);
+      this.replicas.push(new PrismaClient({ adapter: new PrismaPg(rPool) }));
+    }
+  }
+
+  /**
+   * Round-robin read replica client (#22). Automatically falls back to the
+   * primary connection when no `DATABASE_READ_URL` replicas are configured.
+   */
+  get read(): PrismaClient {
+    if (this.replicas.length === 0) return this;
+    const idx = this.replicaCursor++ % this.replicas.length;
+    return this.replicas[idx];
   }
 
   async onModuleInit() {
     await this.$connect();
-    this.logger.log('Database pool connected');
+    await Promise.all(
+      this.replicas.map((r) =>
+        r
+          .$connect()
+          .catch((err: Error) =>
+            this.logger.warn(`Read replica connect failed (falling back): ${err.message}`),
+          ),
+      ),
+    );
+    this.logger.log(
+      `Database pool connected (${this.replicas.length} read replica${this.replicas.length === 1 ? '' : 's'})`,
+    );
   }
 
   async isHealthy(): Promise<boolean> {
@@ -47,6 +90,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleDestroy() {
+    await Promise.allSettled(this.replicas.map((r) => r.$disconnect()));
+    await Promise.allSettled(this.replicaPools.map((p) => p.end()));
     await this.$disconnect();
     await this.pool.end();
   }

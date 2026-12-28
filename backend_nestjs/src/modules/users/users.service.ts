@@ -6,8 +6,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { hashPasswordArgon2id, verifyPasswordHash } from '../../common/crypto/password-hash';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { paginate, skip } from '../../common/utils/pagination';
 import { SessionService } from '../auth/session.service';
@@ -66,10 +66,10 @@ export class UsersService {
   }
 
   private hashPassword(password: string) {
-    if (Buffer.byteLength(password, 'utf8') > 72) {
-      throw new BadRequestException('Password must be 72 bytes or fewer');
+    if (Buffer.byteLength(password, 'utf8') > 128) {
+      throw new BadRequestException('Password must be 128 bytes or fewer');
     }
-    return bcrypt.hash(password, 12);
+    return hashPasswordArgon2id(password);
   }
 
   async setPassword(id: string, sessionId: string, newPassword: string) {
@@ -111,7 +111,8 @@ export class UsersService {
         select: { user: { select: { passwordHash: true } } },
       });
       const hash = session?.user.passwordHash;
-      if (!hash || !(await bcrypt.compare(dto.currentPassword, hash))) {
+      const check = await verifyPasswordHash(dto.currentPassword, hash);
+      if (!check.valid) {
         throw new UnauthorizedException('Current password is incorrect');
       }
       await tx.user.update({

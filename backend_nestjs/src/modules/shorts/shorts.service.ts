@@ -1,46 +1,82 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisService } from '../../common/redis/redis.service';
 import { CreateShortDto } from './dto/create-short.dto';
-import { paginate, skip } from '../../common/utils/pagination';
+import { clampPagination, paginate, skip } from '../../common/utils/pagination';
 
 @Injectable()
 export class ShortsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
 
-  async feed(page: number, limit: number, userId?: string) {
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.jatraShort.findMany({
-        where: { status: 'published', deletedAt: null, videoMedia: { status: 'ready' } },
-        include: {
-          troupe: true,
-          reactions: userId ? { where: { userId }, select: { id: true } } : false,
-          bookmarks: userId ? { where: { userId }, select: { userId: true } } : false,
-          videoMedia: {
-            select: { hlsUrl: true, cdnUrl: true, posterUrl: true, durationSec: true },
-          },
-        },
-        skip: skip(page, limit),
-        take: limit,
-        orderBy: { publishedAt: 'desc' },
-      }),
-      this.prisma.jatraShort.count({
-        where: { status: 'published', deletedAt: null, videoMedia: { status: 'ready' } },
-      }),
-    ]);
+  async feed(rawPage: number, rawLimit: number, userId?: string) {
+    const { page, limit } = clampPagination(rawPage, rawLimit);
+    const ver = await this.redis.getVersion('shorts');
+    const basePage = await this.redis.getOrSet(
+      `shorts:feed:${ver}:p${page}:l${limit}`,
+      45,
+      async () => {
+        const db = this.prisma.read;
+        const where = {
+          status: 'published' as const,
+          deletedAt: null,
+          videoMedia: { status: 'ready' as const },
+        };
+        const [items, total] = await Promise.all([
+          db.jatraShort.findMany({
+            where,
+            include: {
+              troupe: true,
+              videoMedia: {
+                select: { hlsUrl: true, cdnUrl: true, posterUrl: true, durationSec: true },
+              },
+            },
+            skip: skip(page, limit),
+            take: limit,
+            orderBy: { publishedAt: 'desc' },
+          }),
+          db.jatraShort.count({ where }),
+        ]);
+        return { items, total };
+      },
+    );
+
+    // Batched user reaction/bookmark overlay (eliminates N+1 queries while keeping feed cached in Redis)
+    let likedIds = new Set<string>();
+    let savedIds = new Set<string>();
+    if (userId && basePage.items.length > 0) {
+      const shortIds = basePage.items.map((item) => item.id);
+      const [reactions, bookmarks] = await Promise.all([
+        this.prisma.read.reaction.findMany({
+          where: { userId, shortId: { in: shortIds } },
+          select: { shortId: true },
+        }),
+        this.prisma.read.shortBookmark.findMany({
+          where: { userId, shortId: { in: shortIds } },
+          select: { shortId: true },
+        }),
+      ]);
+      likedIds = new Set(reactions.map((r) => r.shortId));
+      savedIds = new Set(bookmarks.map((b) => b.shortId));
+    }
+
     return paginate(
-      items.map(({ reactions, bookmarks, ...item }) => ({
+      basePage.items.map((item) => ({
         ...item,
-        isLiked: Boolean(reactions?.length),
-        isSaved: Boolean(bookmarks?.length),
+        isLiked: likedIds.has(item.id),
+        isSaved: savedIds.has(item.id),
       })),
-      total,
+      basePage.total,
       page,
       limit,
     );
   }
 
   async item(id: string, userId?: string) {
-    const item = await this.prisma.jatraShort.findFirst({
+    const db = this.prisma.read;
+    const item = await db.jatraShort.findFirst({
       where: { id, status: 'published', deletedAt: null, videoMedia: { status: 'ready' } },
       include: {
         troupe: true,
@@ -55,7 +91,7 @@ export class ShortsService {
   }
 
   async toggleLike(shortId: string, userId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM jatra_shorts WHERE id = ${shortId}::uuid FOR UPDATE`;
       const short = await tx.jatraShort.findFirst({
         where: { id: shortId, status: 'published', deletedAt: null },
@@ -72,6 +108,8 @@ export class ShortsService {
       });
       return { liked, likeCount };
     });
+    await this.redis.bumpVersion('shorts');
+    return result;
   }
 
   async create(dto: CreateShortDto) {
@@ -89,6 +127,10 @@ export class ShortsService {
         data: { posterUrl: posterUrl.trim() },
       });
     }
-    return this.prisma.jatraShort.create({ data: { ...shortData, publishedAt: new Date() } });
+    const created = await this.prisma.jatraShort.create({
+      data: { ...shortData, publishedAt: new Date() },
+    });
+    await this.redis.bumpVersion('shorts');
+    return created;
   }
 }

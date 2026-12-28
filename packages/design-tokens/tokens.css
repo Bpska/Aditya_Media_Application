@@ -1,0 +1,34 @@
+/* ==========================================================================
+   Aditya Media — Shared Design Tokens (Web, Admin Panel & Mobile Parity)
+   Synchronized with flutter_app/lib/core/theme/app_colors.dart & app_spacing.dart
+   ========================================================================== */
+:root {
+  /* Brand Palette (WCAG AA/AAA Contrast Verified) */
+  --am-brand-primary: #002e9e;
+  --am-brand-deep: #001b5e;
+  --am-brand-cyan: #00baf2;
+  --am-brand-gold: #ffc107;
+  --am-brand-success: #009865;
+  --am-brand-danger: #dc2626;
+
+  /* Neutrals (Contrast >= 4.5:1 against surface/page) */
+  --am-ink: #0b1a33;          /* 16.8:1 on white */
+  --am-muted: #42526b;        /*  7.6:1 on white (AAA) */
+  --am-placeholder: #4b5b73;  /*  6.8:1 on white (AA+) */
+  --am-surface: #ffffff;
+  --am-page: #f7faff;
+  --am-subtle: #eaf2ff;
+  --am-line: #dce7f7;
+
+  /* Radii & Spacing */
+  --am-radius-sm: 8px;
+  --am-radius-md: 12px;
+  --am-radius-lg: 18px;
+  --am-radius-xl: 24px;
+  --am-radius-pill: 9999px;
+
+  /* Elevation & Motion */
+  --am-shadow-sm: 0 2px 10px rgb(11 26 51 / 5%);
+  --am-shadow-md: 0 12px 30px rgb(11 26 51 / 9%);
+  --am-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}

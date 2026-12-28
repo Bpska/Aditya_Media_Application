@@ -117,7 +117,7 @@ export default function VideoGalleryClient({ videos }: { videos: GalleryVideo[] 
           </p>
         </div>
       ) : (
-        <div className="video-grid grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="video-grid virtual-list grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((v, idx) => (
             <article
               key={v.id}

@@ -9,10 +9,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { randomInt, randomUUID, createHash } from 'crypto';
+import { randomBytes, randomInt, randomUUID, createHash } from 'crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { hashPasswordArgon2id, verifyPasswordHash } from '../../common/crypto/password-hash';
 import { RedisService } from '../../common/redis/redis.service';
 import { SmsService } from './sms/sms.service';
 import { isRenflairPhone } from './sms/renflair.provider';
@@ -262,14 +263,12 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findUnique({ where: { email } });
-    const valid =
-      user &&
-      !user.deletedAt &&
-      user.status === 'active' &&
-      user.passwordHash &&
-      (await bcrypt.compare(password, user.passwordHash));
+    const pwCheck =
+      user && !user.deletedAt && user.status === 'active'
+        ? await verifyPasswordHash(password, user.passwordHash)
+        : { valid: false, needsUpgrade: false };
 
-    if (!valid) {
+    if (!user || !pwCheck.valid) {
       await this.redis.set(failKey, fails + 1, 600);
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -278,6 +277,8 @@ export class AuthService {
     if (staffOnly && user.role === 'user') {
       throw new ForbiddenException('This account has no admin access');
     }
+
+    const upgradedHash = pwCheck.needsUpgrade ? await hashPasswordArgon2id(password) : null;
 
     return this.prisma.$transaction(async (tx) => {
       await this.sessions.lockUser(tx, user.id);
@@ -291,6 +292,12 @@ export class AuthService {
         (staffOnly && account.role === 'user')
       ) {
         throw new UnauthorizedException('Account is unavailable');
+      }
+      if (upgradedHash) {
+        await tx.user.update({
+          where: { id: account.id },
+          data: { passwordHash: upgradedHash },
+        });
       }
       await this.bindAndroidDevice(tx, account.id, androidId);
       return this.startSession(tx, account, account.role !== 'user' ? new Date() : undefined);
@@ -349,16 +356,91 @@ export class AuthService {
 
   async refresh(refreshToken: string) {
     const claims = await this.verifyRefresh(refreshToken);
-    return this.prisma.$transaction(async (tx) => {
+    let replayDetected = false;
+    const rotated = await this.prisma.$transaction(async (tx) => {
       await this.sessions.lockUser(tx, claims.sub);
       const session = await this.sessions.validate(claims, 'refresh', tx);
       const retired = await tx.refreshToken.updateMany({
         where: this.activeRefresh(refreshToken, claims),
         data: { revoked: true },
       });
-      if (retired.count !== 1) throw new UnauthorizedException('Invalid refresh token');
+      if (retired.count !== 1) {
+        // Reuse detection (#16): if an already-rotated/revoked refresh token is replayed,
+        // revoke the entire user session family immediately to neutralize token theft.
+        const previouslyUsed = await tx.refreshToken.findFirst({
+          where: {
+            tokenHash: this.hash(refreshToken),
+            userId: claims.sub,
+            revoked: true,
+          },
+          select: { id: true },
+        });
+        if (previouslyUsed) {
+          await this.sessions.revokeAll(tx, claims.sub);
+          replayDetected = true;
+          return null;
+        }
+        throw new UnauthorizedException('Invalid refresh token');
+      }
       return this.issueTokens(tx, session.user, session.id, session.expiresAt);
     });
+    if (replayDetected || !rotated) {
+      this.sessions.notifyRevoked(claims.sub);
+      throw new UnauthorizedException('Refresh token reuse detected. Please sign in again.');
+    }
+    return rotated;
+  }
+
+  /**
+   * Issues a cryptographically random one-time password reset token (#18).
+   * Stored only as a SHA-256 hash in Redis with a strict 15-minute TTL.
+   */
+  async requestPasswordReset(email: string) {
+    const normalized = email.trim().toLowerCase();
+    const user = await this.prisma.user.findFirst({
+      where: { email: normalized, status: 'active', deletedAt: null },
+      select: { id: true },
+    });
+    // Return uniform response to prevent account enumeration
+    if (!user) {
+      await delay(120);
+      return { sent: true };
+    }
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = this.hash(rawToken);
+    await this.redis.client.set(`auth:pwreset:${tokenHash}`, user.id, 'EX', 900);
+    return { sent: true, expiresInSeconds: 900 };
+  }
+
+  /**
+   * Atomically consumes a one-time password reset link token (#18) via Lua GET+DEL
+   * so the link works strictly ONCE even under concurrent replay attempts, then
+   * updates the password hash and revokes all prior sessions.
+   */
+  async confirmPasswordReset(rawToken: string, newPassword: string) {
+    const tokenHash = this.hash(rawToken.trim());
+    const key = `auth:pwreset:${tokenHash}`;
+    const userId = (await this.redis.client.eval(
+      "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]) end; return v",
+      1,
+      key,
+    )) as string | null;
+    if (!userId) {
+      throw new BadRequestException(
+        'This reset link is invalid, expired, or has already been used',
+      );
+    }
+    const passwordHash = await hashPasswordArgon2id(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockUser(tx, userId);
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      });
+      await this.sessions.revokeAll(tx, userId);
+    });
+    this.sessions.notifyRevoked(userId);
+    return { reset: true };
   }
 
   async logout(userId: string, sessionId: string) {

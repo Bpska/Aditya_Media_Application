@@ -1,0 +1,182 @@
+# Kubernetes Production Deployment + HorizontalPodAutoscaler (#20, #21, #27)
+# Scales stateless NestJS API & Next.js Website from 3 -> 30 pods automatically
+# based on CPU, Memory, and Graceful Shutdown draining.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aditya-backend
+  namespace: aditya-media
+  labels:
+    app: aditya-backend
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: aditya-backend
+  template:
+    metadata:
+      labels:
+        app: aditya-backend
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: backend
+          image: ghcr.io/aditya-media/backend:latest
+          ports:
+            - containerPort: 5100
+              name: http
+          envFrom:
+            - secretRef:
+                name: aditya-backend-secrets
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: '5100'
+            - name: MAX_INFLIGHT_REQUESTS
+              value: '1500'
+            - name: MAX_EVENT_LOOP_LAG_MS
+              value: '450'
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1536Mi
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 5100
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 5100
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ['/bin/sh', '-c', 'sleep 3']
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aditya-backend-hpa
+  namespace: aditya-media
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: aditya-backend
+  minReplicas: 3
+  maxReplicas: 30
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 180
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 75
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aditya-website
+  namespace: aditya-media
+  labels:
+    app: aditya-website
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: aditya-website
+  template:
+    metadata:
+      labels:
+        app: aditya-website
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: website
+          image: ghcr.io/aditya-media/website:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aditya-website-hpa
+  namespace: aditya-media
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: aditya-website
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aditya-backend-pdb
+  namespace: aditya-media
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: aditya-backend

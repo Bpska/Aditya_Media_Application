@@ -15,6 +15,7 @@ import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { skip } from '../../common/utils/pagination';
 import { identifyMedia, MEDIA_SIZE_LIMITS } from './media-signatures';
+import { convertImageToWebp } from './webp-converter';
 import { StorageService } from './storage/storage.service';
 import { VideoProviderService } from './storage/video-provider.service';
 import { transcodeVideo } from './video-upload';
@@ -61,13 +62,21 @@ export class MediaService {
     return { items, total, page, limit };
   }
 
-  uploadImage(userId: string, filename: string, data: string) {
-    const bytes = Buffer.from(data, 'base64');
-    if (bytes.length < 16 || bytes.length > MEDIA_SIZE_LIMITS.image) {
+  async uploadImage(userId: string, filename: string, data: string) {
+    const rawBytes = Buffer.from(data, 'base64');
+    if (rawBytes.length < 16 || rawBytes.length > MEDIA_SIZE_LIMITS.image) {
       throw new BadRequestException('Choose an image up to 20 MB');
     }
-    const contentType = identifyMedia('image', bytes)?.contentType;
-    if (!contentType) throw new BadRequestException('Choose a PNG, JPEG or WebP image');
+    const detectedType = identifyMedia('image', rawBytes)?.contentType;
+    if (!detectedType) throw new BadRequestException('Choose a PNG, JPEG or WebP image');
+
+    // Automatically convert uploaded JPEG/PNG photos to optimized WebP (#6)
+    const { bytes, contentType, converted } = await convertImageToWebp(rawBytes, detectedType);
+    const cleanName = filename.trim() || 'Image';
+    const normalizedName = converted
+      ? cleanName.replace(/\.(?:jpe?g|png)$/i, '') + '.webp'
+      : cleanName;
+
     const id = randomUUID();
     return this.prisma.mediaAsset.create({
       data: {
@@ -75,7 +84,7 @@ export class MediaService {
         type: 'image',
         status: 'ready',
         uploadedBy: userId,
-        originalUrl: filename.trim() || 'Image',
+        originalUrl: normalizedName,
         cdnUrl: '/media/' + id + '/image',
         sizeBytes: bytes.length,
         image: { create: { bytes: Uint8Array.from(bytes), contentType } },

@@ -1,11 +1,57 @@
+(security_and_cache) {
+  encode zstd gzip
+  header {
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+  @static path /_next/static/* /editorial/* /brands/* *.woff2 *.webp *.png *.jpeg *.jpg *.ico
+  header @static Cache-Control "public, max-age=31536000, immutable"
+}
+
+http://adityamedia.in, http://www.adityamedia.in, http://admin.adityamedia.in, http://api.adityamedia.in {
+  redir https://{host}{uri} permanent
+}
+
 adityamedia.in, www.adityamedia.in {
-  reverse_proxy website:3000
+  import security_and_cache
+  reverse_proxy website:3000 {
+    lb_policy least_conn
+    lb_try_duration 5s
+    fail_duration 15s
+    health_uri /
+    health_interval 15s
+    health_timeout 4s
+  }
 }
 
 admin.adityamedia.in {
-  reverse_proxy admin:3100
+  import security_and_cache
+  reverse_proxy admin:3100 {
+    lb_policy least_conn
+    lb_try_duration 5s
+    fail_duration 15s
+    health_uri /login
+    health_interval 20s
+    health_timeout 4s
+  }
 }
 
 api.adityamedia.in {
-  reverse_proxy backend:5100
+  encode zstd gzip
+  header {
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    -Server
+  }
+  reverse_proxy backend:5100 {
+    lb_policy least_conn
+    lb_try_duration 5s
+    fail_duration 10s
+    health_uri /api/v1/health/live
+    health_interval 10s
+    health_timeout 3s
+  }
 }
