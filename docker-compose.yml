@@ -36,7 +36,7 @@ services:
         esac
         password_hash="$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum)"
         acl_file="$$(mktemp)"
-        printf 'user default off resetpass -@all\nuser %s on #%s ~* &* +@read +@write +@scripting +@pubsub +@connection +@transaction +ping +info -@dangerous -flushall -flushdb -keys\n' \
+        printf 'user default off resetpass -@all\nuser %s on #%s ~* &* +@read +@write +@scripting +@pubsub +@connection +@transaction -@dangerous -flushall -flushdb -keys +ping +info +client|setinfo\n' \
           "$$REDIS_USERNAME" "$${password_hash%% *}" > "$$acl_file"
         chown redis:redis "$$acl_file"
         exec docker-entrypoint.sh redis-server --appendonly yes --aclfile "$$acl_file"
