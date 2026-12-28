@@ -14,6 +14,7 @@ import { Pool } from 'pg';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
   private readonly pool: Pool;
+  private readonly primaryClient: PrismaClient;
   private readonly replicaPools: Pool[] = [];
   private readonly replicas: PrismaClient[] = [];
   private replicaCursor = 0;
@@ -33,6 +34,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const adapter = new PrismaPg(pool);
     super({ adapter });
     this.pool = pool;
+    // Capture the proxied PrismaClient instance returned by Prisma 7's constructor.
+    // Returning raw `this` inside a getter loses all model delegates (article, appSetting, etc.).
+    this.primaryClient = this;
 
     // Optional Read Replicas (#22): comma-separated DATABASE_READ_URL
     const replicaUrls = (process.env.DATABASE_READ_URL ?? '')
@@ -59,7 +63,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    * primary connection when no `DATABASE_READ_URL` replicas are configured.
    */
   get read(): PrismaClient {
-    if (this.replicas.length === 0) return this;
+    if (this.replicas.length === 0) return this.primaryClient;
     const idx = this.replicaCursor++ % this.replicas.length;
     return this.replicas[idx];
   }
