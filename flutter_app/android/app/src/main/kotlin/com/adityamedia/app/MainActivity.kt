@@ -1,4 +1,4 @@
-package com.logisaar.adityamedia.aditya_media
+package com.adityamedia.app
 
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity

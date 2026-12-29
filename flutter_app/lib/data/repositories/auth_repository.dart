@@ -39,6 +39,7 @@ class AuthRepository {
     String? name,
     String? email,
     String? gender,
+    String? password,
   }) async {
     try {
       final androidId = await _androidId();
@@ -53,6 +54,7 @@ class AuthRepository {
             'email': email.trim().toLowerCase(),
           if (gender != null && gender.trim().isNotEmpty)
             'gender': gender.trim().toLowerCase(),
+          if (password != null && password.isNotEmpty) 'password': password,
         },
         options: _noAuth(),
       );

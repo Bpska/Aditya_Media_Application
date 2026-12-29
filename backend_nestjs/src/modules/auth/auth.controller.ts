@@ -52,6 +52,7 @@ export class AuthController {
       name: dto.name,
       email: dto.email,
       gender: dto.gender,
+      password: dto.password,
     });
   }
 

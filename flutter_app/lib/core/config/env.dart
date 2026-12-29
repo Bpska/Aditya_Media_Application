@@ -19,7 +19,7 @@ class Env {
   );
   static const String appDownloadUrl = String.fromEnvironment(
     'APP_DOWNLOAD_URL',
-    defaultValue: 'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media',
+    defaultValue: 'https://play.google.com/store/apps/details?id=com.adityamedia.app',
   );
 
   static String get privacyPolicyUrl => '$websiteBaseUrl/privacy';

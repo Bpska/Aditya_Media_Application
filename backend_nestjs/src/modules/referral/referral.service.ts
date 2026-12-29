@@ -31,7 +31,7 @@ export class ReferralService {
     ]);
     const base =
       this.config.get<string>('REFERRAL_LINK_BASE') ??
-      'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media';
+      'https://play.google.com/store/apps/details?id=com.adityamedia.app';
     const shareLink = base.includes('play.google.com/') ? base : `${base}/${user.referralCode}`;
     return {
       code: user.referralCode,

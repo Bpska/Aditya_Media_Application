@@ -9,7 +9,7 @@ import type { WebsiteCmsAbout, WebsiteCmsLinks } from '@/lib/api';
 
 const PLAY_STORE_URL =
   process.env.NEXT_PUBLIC_PLAY_STORE_URL ||
-  'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media';
+  'https://play.google.com/store/apps/details?id=com.adityamedia.app';
 
 export function PlayStoreBadge({
   className = '',

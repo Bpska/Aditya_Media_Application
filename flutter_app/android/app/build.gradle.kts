@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.logisaar.adityamedia.aditya_media"
+    namespace = "com.adityamedia.app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.logisaar.adityamedia.aditya_media"
+        applicationId = "com.adityamedia.app"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode

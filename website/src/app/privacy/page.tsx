@@ -207,7 +207,7 @@ export default function PrivacyPage() {
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             <strong>Aditya Media</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) acts as the{' '}
             <strong>Data Fiduciary</strong> under India&rsquo;s{' '}
-            <strong>Digital Personal Data Protection Act, 2023 (DPDP Act)</strong>, the DPDP Rules, the Information Technology Act, 2000, the IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, and CERT-In Cyber Security Directions. This Privacy Policy applies to <strong>adityamedia.in</strong> and the official <strong>Aditya Media Android Application</strong> (<code>com.logisaar.adityamedia.aditya_media</code>).
+            <strong>Digital Personal Data Protection Act, 2023 (DPDP Act)</strong>, the DPDP Rules, the Information Technology Act, 2000, the IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, and CERT-In Cyber Security Directions. This Privacy Policy applies to <strong>adityamedia.in</strong> and the official <strong>Aditya Media Android Application</strong> (<code>com.adityamedia.app</code>).
           </p>
         </section>
 

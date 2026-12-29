@@ -158,7 +158,7 @@ export class AuthService {
     rawPhone: string,
     code: string,
     androidId?: string,
-    profile?: { name?: string; email?: string; gender?: string },
+    profile?: { name?: string; email?: string; gender?: string; password?: string },
   ) {
     const phone = normalizePhone(rawPhone);
     const otp = await this.validateOtp({ phone, staffUserId: null }, code);
@@ -166,6 +166,10 @@ export class AuthService {
     const cleanName = profile?.name?.trim() || undefined;
     const cleanEmail = profile?.email?.trim().toLowerCase() || undefined;
     const cleanGender = profile?.gender?.trim().toLowerCase() || undefined;
+    const passwordHash =
+      profile?.password && profile.password.length >= 6
+        ? await hashPasswordArgon2id(profile.password)
+        : undefined;
 
     return this.prisma.$transaction(async (tx) => {
       if (cleanEmail) {
@@ -186,6 +190,7 @@ export class AuthService {
       if (cleanName) updateData.name = cleanName;
       if (cleanEmail) updateData.email = cleanEmail;
       if (cleanGender) updateData.gender = cleanGender;
+      if (passwordHash) updateData.passwordHash = passwordHash;
 
       const account = await tx.user.upsert({
         where: { phone },
@@ -195,6 +200,7 @@ export class AuthService {
           name: cleanName,
           email: cleanEmail,
           gender: cleanGender,
+          passwordHash,
           referralCode: generateReferralCode(),
         },
       });

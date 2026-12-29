@@ -22,7 +22,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneFocus = FocusNode();
   final _otpCtrl = TextEditingController();
   final _otpFocus = FocusNode();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
 
+  bool _emailMode = true;
+  bool _obscurePass = true;
+  bool _loggingIn = false;
   bool _sendingOtp = false;
   bool _verifying = false;
   bool _otpSent = false;
@@ -39,6 +44,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _phoneFocus.dispose();
     _otpCtrl.dispose();
     _otpFocus.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
     super.dispose();
   }
 
@@ -59,6 +66,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String get _normalizedPhone {
     final raw = _phoneCtrl.text.trim();
     return raw.startsWith('+') ? raw : '+91$raw';
+  }
+
+  Future<void> _loginWithEmail() async {
+    if (_loggingIn) return;
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final password = _passCtrl.text;
+    if (email.isEmpty ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = 'Enter a valid email address');
+      return;
+    }
+    if (password.length < 6) {
+      setState(() => _error = 'Enter your password (min 6 characters)');
+      return;
+    }
+    setState(() {
+      _loggingIn = true;
+      _error = null;
+    });
+    try {
+      final user = await ref
+          .read(authRepositoryProvider)
+          .loginWithEmail(email, password);
+      if (!mounted) return;
+      ref.read(authControllerProvider.notifier).setAuthenticated(user);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loggingIn = false);
+    }
   }
 
   Future<void> _requestOtp() async {
@@ -249,12 +286,183 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text(
                       AppLanguage.text(
                         context,
-                        'Enter your WhatsApp number to sign in.',
+                        _emailMode
+                            ? 'Sign in directly with your email and password.'
+                            : 'Enter your WhatsApp number to sign in.',
                       ),
                       textAlign: TextAlign.center,
                       style: t.bodyMedium?.copyWith(color: AppColors.muted),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
+
+                    // Segmented pill toggle: Email & Password | WhatsApp OTP
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.n50,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.outline),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() {
+                                _emailMode = true;
+                                _error = null;
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _emailMode
+                                      ? AppColors.brown
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  AppLanguage.text(context, 'Email Login'),
+                                  textAlign: TextAlign.center,
+                                  style: t.labelMedium?.copyWith(
+                                    color: _emailMode
+                                        ? Colors.white
+                                        : AppColors.muted,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() {
+                                _emailMode = false;
+                                _error = null;
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: !_emailMode
+                                      ? AppColors.brown
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  AppLanguage.text(context, 'WhatsApp OTP'),
+                                  textAlign: TextAlign.center,
+                                  style: t.labelMedium?.copyWith(
+                                    color: !_emailMode
+                                        ? Colors.white
+                                        : AppColors.muted,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    if (_emailMode) ...[
+                      TextField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        onChanged: (_) => setState(() => _error = null),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(
+                            Icons.mail_outline_rounded,
+                            color: AppColors.brown,
+                          ),
+                          hintText: AppLanguage.text(context, 'Email address'),
+                          filled: true,
+                          fillColor: AppColors.n50,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.outline,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.outline,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.amber,
+                              width: 1.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _passCtrl,
+                        obscureText: _obscurePass,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onChanged: (_) => setState(() => _error = null),
+                        onSubmitted: (_) => _loginWithEmail(),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(
+                            Icons.lock_outline_rounded,
+                            color: AppColors.brown,
+                          ),
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                setState(() => _obscurePass = !_obscurePass),
+                            icon: Icon(
+                              _obscurePass
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          hintText: AppLanguage.text(context, 'Password'),
+                          filled: true,
+                          fillColor: AppColors.n50,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.outline,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.outline,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: const BorderSide(
+                              color: AppColors.amber,
+                              width: 1.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      DesignButton(
+                        _loggingIn
+                            ? AppLanguage.text(context, 'Signing in…')
+                            : AppLanguage.text(context, 'Sign In'),
+                        icon: Icons.login_rounded,
+                        height: 50,
+                        onPressed: _loggingIn ? null : _loginWithEmail,
+                      ),
+                    ] else ...[
                     TextField(
                       controller: _phoneCtrl,
                       focusNode: _phoneFocus,
@@ -393,6 +601,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onPressed: _verifying ? null : _verifyOtp,
                       ),
                     ],
+                    ],
 
                     if (_error != null) ...[
                       const SizedBox(height: 12),
@@ -439,7 +648,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         foregroundColor: AppColors.brown,
                       ),
-                      onPressed: (_sendingOtp || _verifying)
+                      onPressed: (_sendingOtp || _verifying || _loggingIn)
                           ? null
                           : () => context.push('/register'),
                       icon: const Icon(

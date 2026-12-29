@@ -190,7 +190,7 @@ const DEFAULT_STATS: StatItem[] = [
 
 const DEFAULT_LINKS: LinksConfig = {
   appDownloadUrl:
-    'https://play.google.com/store/apps/details?id=com.logisaar.adityamedia.aditya_media',
+    'https://play.google.com/store/apps/details?id=com.adityamedia.app',
   youtube: 'https://youtube.com/@ss17523',
   instagram: '',
   facebook: '',

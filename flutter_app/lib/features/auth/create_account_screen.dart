@@ -26,10 +26,12 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   final _nameCtrl = TextEditingController();
   final _whatsappCtrl = TextEditingController();
   final _gmailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _otpFocus = FocusNode();
 
   bool _dpdpConsent = false;
+  bool _obscurePass = true;
   bool _sendingOtp = false;
   bool _verifying = false;
   bool _otpSent = false;
@@ -44,6 +46,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     _nameCtrl.dispose();
     _whatsappCtrl.dispose();
     _gmailCtrl.dispose();
+    _passCtrl.dispose();
     _otpCtrl.dispose();
     _otpFocus.dispose();
     super.dispose();
@@ -72,6 +75,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     final name = _nameCtrl.text.trim();
     final phone = _whatsappCtrl.text.trim();
     final gmail = _gmailCtrl.text.trim();
+    final pass = _passCtrl.text;
     if (name.length < 2) {
       return 'Enter your full name';
     }
@@ -81,6 +85,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     if (gmail.isEmpty ||
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(gmail)) {
       return 'Enter a valid Gmail address';
+    }
+    if (pass.length < 6) {
+      return 'Create a password (min 6 characters)';
     }
     if (!_dpdpConsent) {
       return 'Please accept the Privacy Policy & DPDP data consent to continue';
@@ -144,6 +151,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
             code,
             name: _nameCtrl.text.trim(),
             email: _gmailCtrl.text.trim().toLowerCase(),
+            password: _passCtrl.text,
           );
       if (!mounted) return;
       ref.read(authControllerProvider.notifier).setAuthenticated(user);
@@ -353,13 +361,42 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   TextField(
                     controller: _gmailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
+                    textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.email],
                     onChanged: (_) => setState(() => _error = null),
                     decoration: _pillDecoration(
                       hint: AppLanguage.text(context, 'Gmail Address'),
                       icon: Icons.mail_outline_rounded,
                       iconColor: AppColors.error,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Password (for direct Email + Password sign-in next time)
+                  TextField(
+                    controller: _passCtrl,
+                    obscureText: _obscurePass,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
+                    onChanged: (_) => setState(() => _error = null),
+                    decoration: _pillDecoration(
+                      hint: AppLanguage.text(
+                        context,
+                        'Create Password (min 6 chars)',
+                      ),
+                      icon: Icons.lock_outline_rounded,
+                      iconColor: AppColors.brown,
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            setState(() => _obscurePass = !_obscurePass),
+                        icon: Icon(
+                          _obscurePass
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: AppColors.muted,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
